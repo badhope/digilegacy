@@ -18,6 +18,13 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 
 ## Screenshots
 
+**Family drill (0.0.35)**
+
+| Six questions answered from the family's side | History and blocker comparison |
+| :---: | :---: |
+| ![Family drill form with six checks](docs/assets/screenshots/0.0.35/drill-form.png) | ![Drill history with blocker comparison](docs/assets/screenshots/0.0.35/drill-history-after.png) |
+| All six checks must be answered before saving; blockers and suggestions are kept | Two runs are compared directly on blockers |
+
 **Asset list and depth-field entry**
 
 | Asset list | Single-record form |
@@ -32,7 +39,7 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 | ![Asset detail with valuation basis and beneficiary](docs/assets/screenshots/0.0.34/asset-detail.png) | ![Permanent delete confirmation for an archived asset](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | Valuation basis, ownership and beneficiary details | Permanent delete after archive, with confirmation |
 
-Screens taken from the 0.0.34 browser acceptance run against an isolated demo database.
+Screens taken from the 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
 
 ## How it works
 

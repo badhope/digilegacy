@@ -33,6 +33,8 @@ describe("OverviewView", () => {
     expect(wrapper.text()).toContain("已登记资产");
     expect(wrapper.text()).toContain("18");
     expect(wrapper.text()).toContain("62");
+    expect(wrapper.text()).toContain("家人演练");
+    expect(wrapper.text()).toContain("已完成 1 次，0 次独立走通");
   });
 
   it("uses a skeleton instead of a full-page spinner while loading", async () => {

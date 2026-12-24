@@ -403,6 +403,22 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_unlock: true,
         audit: true,
     },
+    CommandSpec {
+        name: "drills.list",
+        domain: "drill",
+        permission: "read",
+        http: "GET /api/v1/drills",
+        requires_unlock: true,
+        audit: false,
+    },
+    CommandSpec {
+        name: "drills.record",
+        domain: "drill",
+        permission: "write",
+        http: "POST /api/v1/drills",
+        requires_unlock: true,
+        audit: true,
+    },
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

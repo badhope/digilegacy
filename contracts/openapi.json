@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DigiLegacy Platform API",
-    "version": "0.0.34",
+    "version": "0.0.35",
     "description": "Generated from contracts/commands.json. Platform API for web, CLI, MCP and agents."
   },
   "servers": [
@@ -3059,6 +3059,122 @@
           }
         ]
       }
+    },
+    "/api/v1/drills": {
+      "get": {
+        "operationId": "drills.list",
+        "summary": "读取家人演练历史：结果、平台数、卡点与耗时",
+        "tags": [
+          "drill"
+        ],
+        "x-command": "drills.list",
+        "x-permission": "read",
+        "x-requires-unlock": true,
+        "x-audit": false,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/drills.list.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "drills.record",
+        "summary": "记录一次家人视角演练的结果、卡点与改进建议",
+        "tags": [
+          "drill"
+        ],
+        "x-command": "drills.record",
+        "x-permission": "write",
+        "x-requires-unlock": true,
+        "x-audit": true,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/drill.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/schemas/drill.record.input"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4222,6 +4338,204 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"
       },
+      "drill.output": {
+        "title": "DrillRun",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "startedAt",
+          "finishedAt",
+          "result",
+          "platformCount",
+          "checkCount",
+          "blockerCount",
+          "checks",
+          "blockers",
+          "suggestions",
+          "durationSeconds",
+          "planComplete",
+          "locale",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "partial",
+              "blocked"
+            ]
+          },
+          "platformCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checkCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "blockerCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "ok",
+                "note"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "found_package",
+                    "understood_steps",
+                    "materials_ready",
+                    "reach_heir",
+                    "support_path",
+                    "independent"
+                  ]
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "blockers": {
+            "type": "string"
+          },
+          "suggestions": {
+            "type": "string"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "planComplete": {
+            "type": "boolean"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "zh-CN",
+              "en-US"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "drill.record.input": {
+        "title": "DrillRecordInput",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "checks"
+        ],
+        "properties": {
+          "checks": {
+            "type": "array",
+            "minItems": 6,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "ok"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "found_package",
+                    "understood_steps",
+                    "materials_ready",
+                    "reach_heir",
+                    "support_path",
+                    "independent"
+                  ]
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 300,
+                  "default": ""
+                }
+              }
+            }
+          },
+          "blockers": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": ""
+          },
+          "suggestions": {
+            "type": "string",
+            "maxLength": 1000,
+            "default": ""
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400,
+            "default": 0
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "zh-CN",
+              "en-US"
+            ],
+            "default": "zh-CN"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "drills.list.output": {
+        "title": "DrillsPage",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/drill.output"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
       "empty.input": {
         "title": "EmptyInput",
         "type": "object",
@@ -4766,7 +5080,10 @@
           "approvalsPending",
           "alerts",
           "modules",
-          "activity"
+          "activity",
+          "drillsTotal",
+          "drillsPassed",
+          "lastDrillAt"
         ],
         "properties": {
           "workspace": {
@@ -4792,6 +5109,17 @@
           "alerts": {
             "type": "integer",
             "minimum": 0
+          },
+          "drillsTotal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "drillsPassed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastDrillAt": {
+            "type": "string"
           },
           "modules": {
             "type": "array",

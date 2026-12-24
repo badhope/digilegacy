@@ -11,6 +11,7 @@ pub mod assets;
 pub mod audit;
 pub mod connections;
 pub mod discovery;
+pub mod drill;
 pub mod notify;
 pub mod overview;
 pub mod plan;

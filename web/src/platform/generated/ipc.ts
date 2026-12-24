@@ -53,6 +53,8 @@ export const COMMANDS = {
   skillsList: "skills.list",
   skillsUpsert: "skills.upsert",
   skillsDelete: "skills.delete",
+  drillsList: "drills.list",
+  drillsRecord: "drills.record",
 } as const;
 
 export type CommandName = (typeof COMMANDS)[keyof typeof COMMANDS];
@@ -107,6 +109,8 @@ export const COMMAND_PERMISSION: Record<CommandName, Permission> = {
   "skills.list": "read",
   "skills.upsert": "write",
   "skills.delete": "write",
+  "drills.list": "read",
+  "drills.record": "write",
 };
 
 export const COMMAND_HTTP: Record<CommandName, string> = {
@@ -159,6 +163,8 @@ export const COMMAND_HTTP: Record<CommandName, string> = {
   "skills.list": "GET /api/v1/agent/skills",
   "skills.upsert": "POST /api/v1/agent/skills",
   "skills.delete": "DELETE /api/v1/agent/skills/{id}",
+  "drills.list": "GET /api/v1/drills",
+  "drills.record": "POST /api/v1/drills",
 };
 
 export const COMMAND_REQUIRES_UNLOCK: Record<CommandName, boolean> = {
@@ -211,6 +217,8 @@ export const COMMAND_REQUIRES_UNLOCK: Record<CommandName, boolean> = {
   "skills.list": true,
   "skills.upsert": true,
   "skills.delete": true,
+  "drills.list": true,
+  "drills.record": true,
 };
 
 export const COMMAND_AUDIT: Record<CommandName, boolean> = {
@@ -263,6 +271,8 @@ export const COMMAND_AUDIT: Record<CommandName, boolean> = {
   "skills.list": false,
   "skills.upsert": true,
   "skills.delete": true,
+  "drills.list": false,
+  "drills.record": true,
 };
 
 export const COMMAND_TOOL: Record<CommandName, string | null> = {
@@ -315,6 +325,8 @@ export const COMMAND_TOOL: Record<CommandName, string | null> = {
   "skills.list": null,
   "skills.upsert": null,
   "skills.delete": null,
+  "drills.list": null,
+  "drills.record": null,
 };
 
 export const COMMAND_NAMES = Object.values(COMMANDS);

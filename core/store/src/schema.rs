@@ -1,10 +1,10 @@
-//! Schema v19: asset depth fields (ownership, beneficiary, credential location, expiry, quantity, value status).
+//! Schema v20: family drill runs (DOM-07), replacing the unused v1 `drill_runs` stub.
 
 use chrono::Utc;
 use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
 
-pub const SCHEMA_VERSION: i64 = 19;
+pub const SCHEMA_VERSION: i64 = 20;
 pub const SCHEMA_SQL: &str = include_str!("schema.sql");
 pub const EXPECTED_TABLES: i64 = 32;
 
@@ -41,6 +41,17 @@ fn add_column(
 
 /// 建表 + 补列 + 写 migration ledger + 默认工作区。幂等。
 pub fn apply_schema(conn: &Connection) -> rusqlite::Result<()> {
+    // v20 reuses the `drill_runs` table name from the original v1 sketch. That
+    // stub (scenario / score / findings_json) was never written by any command,
+    // so a v19 database drops it once and recreates the normative DOM-07 table.
+    let drill_table: i64 = conn.query_row(
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='drill_runs'",
+        [],
+        |row| row.get(0),
+    )?;
+    if drill_table > 0 && has_column(conn, "drill_runs", "scenario")? {
+        conn.execute_batch("DROP TABLE drill_runs")?;
+    }
     conn.execute_batch(SCHEMA_SQL)?;
 
     // v8 -> v9 additive columns. 旧库不重建，只补列。
@@ -133,7 +144,7 @@ pub fn apply_schema(conn: &Connection) -> rusqlite::Result<()> {
          VALUES (?1, ?2, ?3, ?4)",
         params![
             SCHEMA_VERSION,
-            "v19_asset_details",
+            "v20_family_drills",
             checksum(),
             Utc::now().to_rfc3339()
         ],
@@ -159,7 +170,7 @@ mod tests {
     use rusqlite::Connection;
 
     #[test]
-    fn schema_is_v19_and_has_32_tables() {
+    fn schema_is_v20_and_has_32_tables() {
         let conn = Connection::open_in_memory().unwrap();
         apply_schema(&conn).unwrap();
         let version: i64 = conn
@@ -174,21 +185,21 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(count, EXPECTED_TABLES, "schema v19 必须正好 32 张表");
+        assert_eq!(count, EXPECTED_TABLES, "schema v20 必须正好 32 张表");
     }
 
     #[test]
-    fn migration_ledger_records_v19() {
+    fn migration_ledger_records_v20() {
         let conn = Connection::open_in_memory().unwrap();
         apply_schema(&conn).unwrap();
         let name: String = conn
             .query_row(
-                "SELECT name FROM schema_migrations WHERE version = 19",
+                "SELECT name FROM schema_migrations WHERE version = 20",
                 [],
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(name, "v19_asset_details");
+        assert_eq!(name, "v20_family_drills");
     }
 
     #[test]
@@ -225,7 +236,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             builtin_after, 7,
-            "v19 seed must not resurrect deleted skills"
+            "v20 seed must not resurrect deleted skills"
         );
     }
 
@@ -280,5 +291,60 @@ mod tests {
         assert_eq!(row.4, "");
         assert_eq!(row.5, "");
         assert_eq!(row.6, "market");
+    }
+
+    #[test]
+    fn v19_stub_drill_table_is_replaced_without_losing_other_rows() {
+        let conn = Connection::open_in_memory().unwrap();
+        let new_table = "CREATE TABLE IF NOT EXISTS drill_runs (\n    id TEXT PRIMARY KEY,\n    started_at TEXT NOT NULL,\n    finished_at TEXT NOT NULL,\n    result TEXT NOT NULL,\n    platform_count INTEGER NOT NULL DEFAULT 0,\n    check_count INTEGER NOT NULL DEFAULT 0,\n    blocker_count INTEGER NOT NULL DEFAULT 0,\n    checks_json TEXT NOT NULL DEFAULT '[]',\n    blockers TEXT NOT NULL DEFAULT '',\n    suggestions TEXT NOT NULL DEFAULT '',\n    duration_seconds INTEGER NOT NULL DEFAULT 0,\n    plan_complete INTEGER NOT NULL DEFAULT 0,\n    locale TEXT NOT NULL DEFAULT 'zh-CN',\n    created_at TEXT NOT NULL\n);\n\nCREATE INDEX IF NOT EXISTS idx_drill_runs_created ON drill_runs(created_at DESC);\n";
+        let legacy_table = "CREATE TABLE IF NOT EXISTS drill_runs (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    started_at TEXT NOT NULL,\n    completed_at TEXT DEFAULT '',\n    scenario TEXT NOT NULL DEFAULT 'default',\n    status TEXT NOT NULL DEFAULT 'running',\n    score INTEGER NOT NULL DEFAULT 0,\n    findings_json TEXT NOT NULL DEFAULT '{}',\n    notes TEXT DEFAULT ''\n);\n";
+        assert!(SCHEMA_SQL.contains(new_table), "schema fixture drift");
+        let v19 = SCHEMA_SQL.replacen(new_table, legacy_table, 1);
+        assert!(!v19.contains("idx_drill_runs_created"));
+        conn.execute_batch(&v19).unwrap();
+        conn.execute(
+            "INSERT INTO drill_runs (started_at, scenario) VALUES ('2026-01-01T00:00:00+08:00', 'legacy')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO platforms (id, name, category) VALUES (30, '迁移前平台', 'account')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO digital_assets
+             (platform_id, account_description, category, estimated_value, created_at, updated_at, status)
+             VALUES (30, '迁移前资产', 'account', 10, '2026-11-01T00:00:00+08:00', '2026-11-01T00:00:00+08:00', 'active')",
+            [],
+        )
+        .unwrap();
+
+        apply_schema(&conn).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, 20);
+        let tables: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(tables, EXPECTED_TABLES);
+        assert!(has_column(&conn, "drill_runs", "checks_json").unwrap());
+        assert!(!has_column(&conn, "drill_runs", "scenario").unwrap());
+        let assets: i64 = conn
+            .query_row("SELECT count(*) FROM digital_assets", [], |r| r.get(0))
+            .unwrap();
+        let drills: i64 = conn
+            .query_row("SELECT count(*) FROM drill_runs", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(
+            (assets, drills),
+            (1, 0),
+            "legacy stub row is dropped, real rows kept"
+        );
     }
 }

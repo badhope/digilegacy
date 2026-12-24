@@ -1,0 +1,61 @@
+{
+  "title": "DrillRecordInput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["checks"],
+  "properties": {
+    "checks": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "ok"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "found_package",
+              "understood_steps",
+              "materials_ready",
+              "reach_heir",
+              "support_path",
+              "independent"
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "default": ""
+          }
+        }
+      }
+    },
+    "blockers": {
+      "type": "string",
+      "maxLength": 1000,
+      "default": ""
+    },
+    "suggestions": {
+      "type": "string",
+      "maxLength": 1000,
+      "default": ""
+    },
+    "durationSeconds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 86400,
+      "default": 0
+    },
+    "locale": {
+      "type": "string",
+      "enum": ["zh-CN", "en-US"],
+      "default": "zh-CN"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

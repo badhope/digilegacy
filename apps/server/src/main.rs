@@ -265,6 +265,7 @@ pub fn router(state: AppState) -> Router {
             get(agent_skills).post(agent_skill_upsert),
         )
         .route("/api/v1/agent/skills/{id}", delete(agent_skill_delete))
+        .route("/api/v1/drills", get(drills_list).post(drills_record))
         .route(
             "/api/v1/agent/approvals/{id}/decide",
             post(agent_approval_decide),
@@ -516,6 +517,18 @@ async fn agent_skill_delete(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     dispatch(&state, "skills.delete", json!({ "id": id }), Some(&headers))
+}
+
+async fn drills_list(State(state): State<AppState>) -> impl IntoResponse {
+    dispatch(&state, "drills.list", json!({}), None)
+}
+
+async fn drills_record(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(args): Json<Value>,
+) -> impl IntoResponse {
+    dispatch(&state, "drills.record", args, Some(&headers))
 }
 
 async fn notifications_list(
@@ -1017,7 +1030,7 @@ mod tests {
         assert_eq!(data["requests"]["total"], 1);
         assert_eq!(data["requests"]["status2xx"], 1);
         assert_eq!(data["latencyMs"]["p95"], 25);
-        assert_eq!(data["store"]["schemaVersion"], 19);
+        assert_eq!(data["store"]["schemaVersion"], 20);
         let text = data.to_string().to_lowercase();
         assert!(!text.contains("token"));
         assert!(!text.contains("secret"));
@@ -1227,7 +1240,7 @@ mod tests {
             .unwrap();
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["data"]["audit"]["valid"], true);
-        assert_eq!(body["data"]["store"]["schema_version"], 19);
+        assert_eq!(body["data"]["store"]["schema_version"], 20);
     }
 
     #[tokio::test]

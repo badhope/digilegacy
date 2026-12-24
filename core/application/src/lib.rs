@@ -14,6 +14,7 @@ use serde_json::{json, Value};
 pub mod builtin_mcp;
 pub mod connections_health;
 pub mod deliver;
+pub mod drills;
 pub mod harness;
 pub mod jobs;
 pub mod policy_sync;
@@ -322,6 +323,8 @@ impl Application {
             "skills.list" => self.skills_list(args),
             "skills.upsert" => self.skills_upsert(args),
             "skills.delete" => self.skills_delete(args),
+            "drills.list" => self.drills_list(args),
+            "drills.record" => self.drills_record(args),
             "jobs.get" => self.jobs_get(args),
             "jobs.cancel" => self.jobs_cancel(args),
             other => Err(PlatformError::unsupported(other)),
@@ -1270,6 +1273,63 @@ mod tests {
     }
 
     #[test]
+    fn drill_commands_record_history_audit_and_overview_counts() {
+        let app = app();
+        let checks: Vec<Value> = [
+            "found_package",
+            "understood_steps",
+            "materials_ready",
+            "reach_heir",
+            "support_path",
+            "independent",
+        ]
+        .iter()
+        .map(|id| json!({ "id": id, "ok": true, "note": "" }))
+        .collect();
+        let run = app
+            .dispatch(
+                "drills.record",
+                json!({
+                    "checks": checks,
+                    "blockers": "",
+                    "suggestions": "补齐每个平台的办理入口",
+                    "durationSeconds": 90
+                }),
+            )
+            .unwrap();
+        assert_eq!(run["result"], "passed");
+        assert_eq!(run["blockerCount"], 0);
+        assert_eq!(run["checkCount"], 6);
+        assert_eq!(run["durationSeconds"], 90);
+        assert_eq!(run["planComplete"], false);
+
+        let list = app.dispatch("drills.list", json!({})).unwrap();
+        assert_eq!(list["total"], 1);
+        assert_eq!(list["items"][0]["id"], run["id"]);
+        assert_eq!(list["items"][0]["suggestions"], "补齐每个平台的办理入口");
+
+        let overview = app.dispatch("app.overview", json!({})).unwrap();
+        assert_eq!(overview["drillsTotal"], 1);
+        assert_eq!(overview["drillsPassed"], 1);
+        assert_eq!(overview["lastDrillAt"], run["finishedAt"]);
+
+        let audit = app
+            .dispatch("audit.list", json!({ "kind": "drill.record" }))
+            .unwrap();
+        assert!(audit["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["kind"] == "drill.record"));
+
+        let invalid = app
+            .dispatch("drills.record", json!({ "checks": [] }))
+            .unwrap_err();
+        assert_eq!(invalid.code, "INVALID_ARGS");
+        assert_eq!(app.dispatch("drills.list", json!({})).unwrap()["total"], 1);
+    }
+
+    #[test]
     fn unlock_guard_blocks_after_five_failures() {
         let mut guard = UnlockGuard::default();
         for _ in 0..4 {
@@ -1343,7 +1403,7 @@ mod tests {
 
         let meta = app.security_checkpoint("before-upgrade").unwrap();
         let id = meta["id"].as_str().unwrap().to_string();
-        assert_eq!(meta["schema_version"], 19);
+        assert_eq!(meta["schema_version"], 20);
         assert_eq!(
             app.security_checkpoints()
                 .unwrap()
@@ -1969,7 +2029,7 @@ mod tests {
         let app = app();
         let data = app.dispatch("diagnostics.export", json!({})).unwrap();
         assert_eq!(data["audit"]["valid"], true);
-        assert_eq!(data["store"]["schema_version"], 19);
+        assert_eq!(data["store"]["schema_version"], 20);
         assert_eq!(data["store"]["table_count"], 32);
         assert!(data["rows"].get("audit_log").is_some());
         let text = data.to_string();

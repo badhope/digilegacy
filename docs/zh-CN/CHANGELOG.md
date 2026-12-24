@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.0.35] - 2026-12-25
+
+### 新增
+
+- **家人演练（DOM-07）**：交付页新增「家人演练」区，站在家人视角回答六个固定检查项——找到交付包、看懂步骤、材料齐全、找到继承人或执行人、知道求助路径、能独立走完；每项选“能 / 不能”，并可留下卡点与改进建议。
+- **服务端推导结果与背景**：服务端按答案推导 `passed / partial / blocked`，并记录涉及平台数（在用的资产按平台去重）、卡点数、耗时、语言，以及演练当时规划是否完整（有档案姓名、至少一位继承人、至少一条在用资产、已启用 DMS 触发）。
+- **演练历史与对比**：保存后立即出现在历史里；有两次及以上记录时，直接对比最近两次——“比上次少 / 多 N 个卡点”或持平，并标出在规划不完整时留下的演练。
+- **概览演练条**：概览页显示演练总次数、独立走通次数与最近演练时间，点击直达 `#drill`；从未演练时在「接下来」提示完成第一次家人演练。
+- **契约**：`drills.list`（读，HTTP `GET /api/v1/drills`）与 `drills.record`（写、需审批边界、写 `drill.record` 审计，HTTP `POST /api/v1/drills`）；CLI 可通过 `invoke` 调用，两者都不暴露为 MCP 工具。
+- **Schema v20**：把 v1 就存在、从未被任何命令写入过的空壳表 `drill_runs`（scenario / score / findings_json）替换为真正的演练记录表。升级只丢弃这张草稿表，其余表数据保留；表数仍为 32。
+
+### 验证
+
+- `./tools/verify.sh` exit 0：**219 Rust + 102 Web**；契约 **51 命令 / 23 工具 / 70 schema / 21 错误码**；schema **v20 / 32 表**。
+- Web 构建：入口 92.26/95 KB，vendor 101.41/130 KB，单路由最大 22.48/24 KB；JS gzip **124.82/128 KB**，CSS **22.95/23 KB**，总 **147.77/151 KB**。体积预算因本次新增演练区而上调，并在 `tools/bench/budgets.json` 里写明了原因。
+- 隔离库真实 API + Chromium：六题未答满不能保存、部分走通（2 个卡点、2 个平台）、独立走通、“比上次少 2 个卡点”、概览演练条、390px 无横向溢出、缺少写令牌返回 401、缺题返回 400 `INVALID_ARGS`、`drill.record` 审计行。证据：`docs/operations/measurements/drill-e2e-0.0.35-2026-12-25.json`；截图在 `docs/assets/screenshots/0.0.35/`。
+- 真实 Chromium 全路由：18/18 通过，axe 0 违规，页面/API 0 错误，无横向溢出。证据：`docs/operations/measurements/live-browser-0.0.35-2026-12-25.json`。
+- 归档：`packages/digilegacy-0.0.35-linux-x86_64.tar.gz`；同目录 `.sha256` 为准，归档内也有 `SHA256SUMS`。干净机演练 12/12 PASS；证据 `docs/operations/measurements/install-0.0.35-2026-12-25.json`。
+
+### 边界
+
+- 演练只记录家人视角的观察与卡点，不改动资产、继承人、释放链，也不读取任何凭证。
+- 历史接口最多返回最近 50 次（`total` 仍为全量计数）；单次演练没有编辑或删除入口，保持记录不可篡改。
+- `drills.record` 继续停在常规写令牌与审批边界之后，不通过 MCP 暴露给只读 Agent。
+
 ## [0.0.34] - 2026-11-22
 
 ### 新增

@@ -1,0 +1,60 @@
+{
+  "title": "DrillRun",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "startedAt",
+    "finishedAt",
+    "result",
+    "platformCount",
+    "checkCount",
+    "blockerCount",
+    "checks",
+    "blockers",
+    "suggestions",
+    "durationSeconds",
+    "planComplete",
+    "locale",
+    "createdAt"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "startedAt": { "type": "string" },
+    "finishedAt": { "type": "string" },
+    "result": { "type": "string", "enum": ["passed", "partial", "blocked"] },
+    "platformCount": { "type": "integer", "minimum": 0 },
+    "checkCount": { "type": "integer", "minimum": 0 },
+    "blockerCount": { "type": "integer", "minimum": 0 },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "ok", "note"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "found_package",
+              "understood_steps",
+              "materials_ready",
+              "reach_heir",
+              "support_path",
+              "independent"
+            ]
+          },
+          "ok": { "type": "boolean" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "blockers": { "type": "string" },
+    "suggestions": { "type": "string" },
+    "durationSeconds": { "type": "integer", "minimum": 0 },
+    "planComplete": { "type": "boolean" },
+    "locale": { "type": "string", "enum": ["zh-CN", "en-US"] },
+    "createdAt": { "type": "string" }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

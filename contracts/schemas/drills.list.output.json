@@ -1,0 +1,14 @@
+{
+  "title": "DrillsPage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items", "total"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": { "$ref": "drill.output.json" }
+    },
+    "total": { "type": "integer", "minimum": 0 }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

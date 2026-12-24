@@ -10,7 +10,10 @@
     "approvalsPending",
     "alerts",
     "modules",
-    "activity"
+    "activity",
+    "drillsTotal",
+    "drillsPassed",
+    "lastDrillAt"
   ],
   "properties": {
     "workspace": {
@@ -36,6 +39,17 @@
     "alerts": {
       "type": "integer",
       "minimum": 0
+    },
+    "drillsTotal": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "drillsPassed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "lastDrillAt": {
+      "type": "string"
     },
     "modules": {
       "type": "array",

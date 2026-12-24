@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { onUnmounted, reactive, ref } from "vue";
+import { onMounted, onUnmounted, reactive, ref } from "vue";
+import { useRoute } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
+import DrillSection from "./DrillSection.vue";
 import { useI18n } from "@/platform/i18n";
 import { platformClient } from "@/platform/client";
 import type { DeliverableExport, JobDetail } from "@/platform/types";
 import type { IconName } from "@/shared/icons/paths";
 
 const { t, locale } = useI18n();
+const route = useRoute();
 
 const kinds: Array<{ kind: "report" | "checklist" | "legal" | "toolkit"; key: string; icon: IconName }> = [
   { kind: "report", key: "deliverables.kind.report", icon: "deliverables" },
@@ -147,6 +150,16 @@ onUnmounted(() => {
   for (const source of streams.values()) source.close();
   streams.clear();
 });
+
+onMounted(() => {
+  if (route.hash !== "#drill") return;
+  window.setTimeout(() => {
+    const title = document.getElementById("drill-title");
+    if (title && typeof title.scrollIntoView === "function") {
+      title.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, 0);
+});
 </script>
 
 <template>
@@ -204,6 +217,8 @@ onUnmounted(() => {
         </div>
       </article>
     </div>
+
+    <DrillSection />
   </div>
 </template>
 

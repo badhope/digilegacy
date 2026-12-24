@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.0.35] - 2026-12-25
+
+### Added
+
+- **Family readiness drill (DOM-07).** The Deliverables page now has a “家人演练” section (English UI: “Family drill”) with six fixed checks answered from the family's point of view: find the package, understand the steps, materials ready, reach the heir or executor, know where to ask for help, and finish independently. Every check takes yes/no plus optional blockers and suggestions.
+- **Server-derived outcome and context.** The server derives `passed`, `partial` or `blocked` from the answers and stores the active platform count, blocker count, duration, locale, and whether the plan was complete at drill time (profile name, at least one heir, at least one active asset, and a configured DMS trigger).
+- **Drill history and comparison.** A saved drill appears in history immediately. With two or more runs, the section compares the latest run with the previous one (“2 fewer blockers” / more / same) and marks runs recorded while the plan was incomplete.
+- **Overview drill strip.** The overview shows total drills, independent passes and the latest drill time, links straight to `#drill`, and adds a “next step” hint when no drill has ever been recorded.
+- **Contracts.** `drills.list` (read, HTTP `GET /api/v1/drills`) and `drills.record` (write, approval boundary, audited as `drill.record`, HTTP `POST /api/v1/drills`); both are available through CLI `invoke` and deliberately not exposed as MCP tools.
+- **Schema v20.** The never-used v1 stub table `drill_runs` (scenario / score / findings_json) is replaced by a real `drill_runs` table. Upgrading drops only that stub and keeps every other row; table count stays 32.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **219 Rust + 102 Web** tests; **51 commands / 23 tools / 70 schemas / 21 error codes**; schema **v20 / 32 tables**.
+- Web build: entry 92.26/95 KB, vendor 101.41/130 KB, route max 22.48/24 KB; JS gzip **124.82/128 KB**, CSS **22.95/23 KB**, total **147.77/151 KB**. The budget file was raised deliberately for this feature and documents why.
+- Isolated live API and Chromium: six-check submit gate, partial run (2 blockers, 2 platforms), passed run, “2 fewer blockers”, overview strip, 390px layout, 401 on missing write token, 400 `INVALID_ARGS` on missing checks, `drill.record` audit row. Evidence: `docs/operations/measurements/drill-e2e-0.0.35-2026-12-25.json`; screenshots in `docs/assets/screenshots/0.0.35/`.
+- Real Chromium smoke: 18/18 routes, zero axe violations, zero page/API errors, no horizontal overflow. Evidence: `docs/operations/measurements/live-browser-0.0.35-2026-12-25.json`.
+- Archive: `packages/digilegacy-0.0.35-linux-x86_64.tar.gz`; the sidecar `.sha256` is authoritative and the archive carries `SHA256SUMS`. Clean-host drill 12/12 PASS; evidence `docs/operations/measurements/install-0.0.35-2026-12-25.json`.
+
+### Boundary
+
+- A drill records what a family member observed and where they got stuck. It never edits assets, heirs or release chains, and it never reads credentials.
+- History returns the latest 50 runs while `total` counts all of them; individual runs cannot be edited or deleted, keeping the record tamper-evident.
+- `drills.record` stays behind the normal write-token and approval boundary and is not exposed to read-only agents over MCP.
+
 ## [0.0.34] - November 2026
 
 ### Added

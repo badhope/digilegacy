@@ -1,0 +1,55 @@
+{
+  "generatedAt": "2026-12-24T18:45:55.095059+00:00",
+  "version": "0.0.35",
+  "schemaVersion": 20,
+  "tables": 32,
+  "api": {
+    "unauthorizedWrite": {
+      "status": 401,
+      "code": "AUTH_REQUIRED"
+    },
+    "invalidChecks": {
+      "status": 400,
+      "code": "INVALID_ARGS"
+    },
+    "history": [
+      {
+        "result": "passed",
+        "blockerCount": 0,
+        "platformCount": 2,
+        "planComplete": false,
+        "durationSeconds": 1
+      },
+      {
+        "result": "partial",
+        "blockerCount": 2,
+        "platformCount": 2,
+        "planComplete": false,
+        "durationSeconds": 180
+      }
+    ],
+    "total": 2,
+    "overview": {
+      "drillsTotal": 2,
+      "drillsPassed": 1,
+      "lastDrillAt": "2026-12-24T18:44:23.653181490+00:00"
+    },
+    "auditRows": 2
+  },
+  "browser": {
+    "overviewStrip": true,
+    "drillFlow": true,
+    "historyTotal": 2,
+    "comparison": "比上次少 2 个卡点",
+    "saveDisabledUntilAllAnswered": true,
+    "mobile390NoOverflow": true,
+    "pageErrors": []
+  },
+  "screenshots": [
+    "docs/assets/screenshots/0.0.35/drill-form.png",
+    "docs/assets/screenshots/0.0.35/drill-history-after.png",
+    "docs/assets/screenshots/0.0.35/drill-history.png",
+    "docs/assets/screenshots/0.0.35/drill-mobile.png",
+    "docs/assets/screenshots/0.0.35/overview-drill-strip.png"
+  ]
+}

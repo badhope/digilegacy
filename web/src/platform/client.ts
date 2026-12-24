@@ -1,7 +1,7 @@
 import { COMMAND_PERMISSION, COMMANDS, INVOKE_PATH, type CommandName } from "./generated/ipc";
 import { mockInvoke } from "./generated/mock";
 import { cachedQuery, clearQueryCache, invalidateQuery, queryCacheKey } from "./queryCache";
-import type { HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, LocalModelsPayload, ConnectionKind,
+import type { DrillPage, DrillRecordInput, DrillRun, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, LocalModelsPayload, ConnectionKind,
   ConnectionItem,
   ConnectionUpsertInput,
   ConnectionDeleteResult, ConnectionPage, ConnectionTestResult, DiscoveryResult, HarnessStatus, AgentSkillPage, AgentSkill, SkillUpsertInput, SkillDeleteResult, BulkCreateResult, AuditPage, CheckinResult, DeliverableExport, Envelope, JobDetail, NotificationPage, NotificationSendResult, Overview, Plan, PoliciesPage, Policy, PolicyCandidate, PolicyCandidatePage, PolicySyncResult, RunDetail, RunPlan, SecurityStatus, Trigger, TriggerEventPage } from "./types";
@@ -226,6 +226,9 @@ export const platformClient = {
     write<ConnectionDeleteResult>(COMMANDS.connectionsDelete, { id }, ["connections", "overview"]),
   harnessStatus: () => read<HarnessStatus>(COMMANDS.agentHarnessStatus, {}, "harness"),
   listSkills: () => read<AgentSkillPage>(COMMANDS.skillsList, {}, "skills"),
+  listDrills: () => read<DrillPage>(COMMANDS.drillsList, {}, "drills"),
+  recordDrill: (args: DrillRecordInput) =>
+    write<DrillRun>(COMMANDS.drillsRecord, { ...args } as Record<string, unknown>, ["drills", "overview"]),
   saveSkill: (args: SkillUpsertInput) =>
     write<AgentSkill>(COMMANDS.skillsUpsert, { ...args } as Record<string, unknown>, ["skills", "harness"]),
   deleteSkill: (id: string) =>

@@ -35,6 +35,9 @@ pub struct Overview {
     pub heirs_total: i64,
     pub approvals_pending: i64,
     pub alerts: i64,
+    pub drills_total: i64,
+    pub drills_passed: i64,
+    pub last_drill_at: String,
     pub modules: Vec<ModuleStatus>,
     pub activity: Vec<ActivityItem>,
 }
@@ -87,6 +90,7 @@ pub fn get(store: &Store) -> Result<Overview, DomainError> {
             }
             let alerts =
                 approvals_pending + i64::from(!profile_exists) + i64::from(heirs_total == 0);
+            let (drills_total, drills_passed, last_drill_at) = crate::drill::summary(conn)?;
 
             Ok(Overview {
                 workspace: "默认工作区".to_string(),
@@ -95,6 +99,9 @@ pub fn get(store: &Store) -> Result<Overview, DomainError> {
                 heirs_total,
                 approvals_pending,
                 alerts,
+                drills_total,
+                drills_passed,
+                last_drill_at,
                 modules: vec![
                     ModuleStatus {
                         id: "assets".to_string(),

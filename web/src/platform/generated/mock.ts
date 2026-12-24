@@ -143,7 +143,10 @@ const MOCK_DATA: Record<string, unknown> = {
         "title": "导出「家庭执行清单」草稿",
         "kind": "deliverable"
       }
-    ]
+    ],
+    "drillsTotal": 1,
+    "drillsPassed": 0,
+    "lastDrillAt": "2026-11-18T10:12:00+08:00"
   },
   "audit.list": {
     "items": [
@@ -884,6 +887,105 @@ const MOCK_DATA: Record<string, unknown> = {
   "skills.delete": {
     "id": "1",
     "name": "研究助手"
+  },
+  "drills.list": {
+    "items": [
+      {
+        "id": "drill_demo_01",
+        "startedAt": "2026-11-18T10:00:00+08:00",
+        "finishedAt": "2026-11-18T10:12:00+08:00",
+        "result": "partial",
+        "platformCount": 6,
+        "checkCount": 6,
+        "blockerCount": 2,
+        "checks": [
+          {
+            "id": "found_package",
+            "ok": true,
+            "note": "工具包在下载目录"
+          },
+          {
+            "id": "understood_steps",
+            "ok": true,
+            "note": ""
+          },
+          {
+            "id": "materials_ready",
+            "ok": false,
+            "note": "不知道要带哪些证件"
+          },
+          {
+            "id": "reach_heir",
+            "ok": true,
+            "note": ""
+          },
+          {
+            "id": "support_path",
+            "ok": true,
+            "note": ""
+          },
+          {
+            "id": "independent",
+            "ok": false,
+            "note": ""
+          }
+        ],
+        "blockers": "材料清单不够具体，卡在“要带哪些证件”这一步。",
+        "suggestions": "在执行清单里为每个平台补上所需证件与办理入口。",
+        "durationSeconds": 720,
+        "planComplete": false,
+        "locale": "zh-CN",
+        "createdAt": "2026-11-18T10:12:00+08:00"
+      }
+    ],
+    "total": 1
+  },
+  "drills.record": {
+    "id": "drill_demo_02",
+    "startedAt": "2026-11-20T09:40:00+08:00",
+    "finishedAt": "2026-11-20T09:52:00+08:00",
+    "result": "passed",
+    "platformCount": 6,
+    "checkCount": 6,
+    "blockerCount": 0,
+    "checks": [
+      {
+        "id": "found_package",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "id": "understood_steps",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "id": "materials_ready",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "id": "reach_heir",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "id": "support_path",
+        "ok": true,
+        "note": ""
+      },
+      {
+        "id": "independent",
+        "ok": true,
+        "note": ""
+      }
+    ],
+    "blockers": "",
+    "suggestions": "",
+    "durationSeconds": 720,
+    "planComplete": true,
+    "locale": "zh-CN",
+    "createdAt": "2026-11-20T09:52:00+08:00"
   }
 };
 

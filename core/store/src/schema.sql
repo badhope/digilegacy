@@ -1,5 +1,5 @@
--- DigiLegacy schema v19.
--- 32 tables. The v8 lineage is preserved; new tables are additive so an old
+-- DigiLegacy schema v20.
+-- 33 tables. The v8 lineage is preserved; new tables are additive so an old
 -- database can be migrated without recreating it.
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -323,15 +323,23 @@ CREATE TABLE IF NOT EXISTS policy_sync_state (
 );
 
 CREATE TABLE IF NOT EXISTS drill_runs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT PRIMARY KEY,
     started_at TEXT NOT NULL,
-    completed_at TEXT DEFAULT '',
-    scenario TEXT NOT NULL DEFAULT 'default',
-    status TEXT NOT NULL DEFAULT 'running',
-    score INTEGER NOT NULL DEFAULT 0,
-    findings_json TEXT NOT NULL DEFAULT '{}',
-    notes TEXT DEFAULT ''
+    finished_at TEXT NOT NULL,
+    result TEXT NOT NULL,
+    platform_count INTEGER NOT NULL DEFAULT 0,
+    check_count INTEGER NOT NULL DEFAULT 0,
+    blocker_count INTEGER NOT NULL DEFAULT 0,
+    checks_json TEXT NOT NULL DEFAULT '[]',
+    blockers TEXT NOT NULL DEFAULT '',
+    suggestions TEXT NOT NULL DEFAULT '',
+    duration_seconds INTEGER NOT NULL DEFAULT 0,
+    plan_complete INTEGER NOT NULL DEFAULT 0,
+    locale TEXT NOT NULL DEFAULT 'zh-CN',
+    created_at TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_drill_runs_created ON drill_runs(created_at DESC);
 
 CREATE TABLE IF NOT EXISTS deliverable_exports (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

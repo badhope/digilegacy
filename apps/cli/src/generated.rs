@@ -50,6 +50,8 @@ pub const COMMAND_LINES: &[&str] = &[
     "invoke skills.list",
     "invoke skills.upsert",
     "invoke skills.delete",
+    "invoke drills.list",
+    "invoke drills.record",
 ];
 
 pub fn print_help() {

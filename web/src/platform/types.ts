@@ -30,8 +30,56 @@ export interface Overview {
   heirsTotal: number;
   approvalsPending: number;
   alerts: number;
+  drillsTotal: number;
+  drillsPassed: number;
+  lastDrillAt: string;
   modules: OverviewModule[];
   activity: OverviewActivity[];
+}
+
+export type DrillResult = "passed" | "partial" | "blocked";
+export type DrillCheckId =
+  | "found_package"
+  | "understood_steps"
+  | "materials_ready"
+  | "reach_heir"
+  | "support_path"
+  | "independent";
+
+export interface DrillCheck {
+  id: DrillCheckId;
+  ok: boolean;
+  note: string;
+}
+
+export interface DrillRun {
+  id: string;
+  startedAt: string;
+  finishedAt: string;
+  result: DrillResult;
+  platformCount: number;
+  checkCount: number;
+  blockerCount: number;
+  checks: DrillCheck[];
+  blockers: string;
+  suggestions: string;
+  durationSeconds: number;
+  planComplete: boolean;
+  locale: string;
+  createdAt: string;
+}
+
+export interface DrillPage {
+  items: DrillRun[];
+  total: number;
+}
+
+export interface DrillRecordInput {
+  checks: Array<{ id: DrillCheckId; ok: boolean; note?: string }>;
+  blockers?: string;
+  suggestions?: string;
+  durationSeconds?: number;
+  locale?: "zh-CN" | "en-US";
 }
 
 export type AssetKind =

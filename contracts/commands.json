@@ -1210,6 +1210,55 @@
         "STORE_NOT_READY",
         "INTERNAL"
       ]
+    },
+    {
+      "name": "drills.list",
+      "domain": "drill",
+      "summary": "读取家人演练历史：结果、平台数、卡点与耗时",
+      "permission": "read",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/drills.list.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke drills.list",
+        "http": "GET /api/v1/drills",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": false,
+      "errors": [
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "drills.record",
+      "domain": "drill",
+      "summary": "记录一次家人视角演练的结果、卡点与改进建议",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": false,
+      "input": "schemas/drill.record.input.json",
+      "output": "schemas/drill.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke drills.record",
+        "http": "POST /api/v1/drills",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
     }
   ]
 }

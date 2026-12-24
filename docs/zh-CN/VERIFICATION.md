@@ -48,6 +48,18 @@
 8. Web `npm run build`
 9. `node tools/bench/web-budget.mjs`
 
+## 0.0.35 家人演练（DOM-07）（2026-12-25）
+
+- 交付页新增「家人演练」：六个固定问题（找到交付包、看懂步骤、材料齐全、找到继承人、知道求助路径、独立走完），每项“能 / 不能”，可填卡点与建议；六题未答满时保存按钮禁用，服务端同样拒绝缺题或重复题的提交。
+- 服务端按答案推导 `passed / partial / blocked`，并记录涉及平台数（在用资产按平台去重）、卡点数、耗时、语言与演练时规划是否完整；历史返回最近 50 条，两次及以上时界面直接显示“比上次少 / 多 N 个卡点”。概览页显示演练总次数、独立走通次数与最近时间，并新增 `overview.next.drill` 提示。
+- 新命令：`drills.list`（读）与 `drills.record`（写、审批边界、写 `drill.record` 审计）；HTTP `GET /api/v1/drills`、`POST /api/v1/drills`；CLI `invoke` 可用；两者都不暴露为 MCP 工具。
+- Schema v20 替换 v1 遗留且从未使用的 `drill_runs` 草稿表；迁移测试覆盖“旧草稿被丢弃、其余行保留”；表数仍为 32。
+- 隔离库真实 API + Chromium：未授权写入 401 `AUTH_REQUIRED`，缺题 400 `INVALID_ARGS`，部分走通（2 个卡点、2 个平台）→ 独立走通（0 个卡点），“比上次少 2 个卡点”，保存后历史局部插入，概览演练条更新，390px 无横向溢出，无页面异常。证据：`docs/operations/measurements/drill-e2e-0.0.35-2026-12-25.json`；截图在 `docs/assets/screenshots/0.0.35/`。
+- 门禁：`./tools/verify.sh` exit 0；**219 Rust + 102 Web**；**51 命令 / 23 工具 / 70 schema / 21 错误码**；schema v20 / 32 表；入口 92.26/95 KB，vendor 101.41/130 KB，单路由最大 22.48/24 KB，JS gzip 124.82/128 KB，CSS 22.95/23 KB，总 147.77/151 KB。
+- 真实 Chromium：18/18 路由，axe 0 违规，页面/API 0 错误，无横向溢出。证据：`docs/operations/measurements/live-browser-0.0.35-2026-12-25.json`。
+- 归档：`packages/digilegacy-0.0.35-linux-x86_64.tar.gz`；同目录 `.sha256` 为准，归档内也有 `SHA256SUMS`。干净机演练 12/12 PASS；证据 `docs/operations/measurements/install-0.0.35-2026-12-25.json`。
+- 边界：演练只记录家人视角的观察，不改动资产、继承人或释放链，不读取凭证；单次演练无编辑/删除入口。
+
 ## 0.0.34 资产深度录入（2026-11-22）
 
 - Schema v19 给 `digital_assets` 增加 `ownership_share`、`credential_location`、`expires_at`、`quantity`、`unit`、`value_status` 六列，表数仍为 32。单条表单展开八个选填字段；详情页如实展示，不为空值补造内容。

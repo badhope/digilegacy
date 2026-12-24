@@ -28,6 +28,9 @@ const nextItems = computed(() => {
   if (data.value.heirsTotal === 0) {
     items.push({ key: "overview.next.heir", path: "/planning" });
   }
+  if (data.value.drillsTotal === 0) {
+    items.push({ key: "overview.next.drill", path: "/deliverables#drill" });
+  }
   if (items.length < 3) {
     items.push({ key: "overview.next.checkin", path: "/planning" });
   }
@@ -133,6 +136,21 @@ function formatTime(value: string): string {
           <template #icon><AppIcon name="agent" :size="16" /></template>
         </MetricCard>
       </section>
+
+      <button class="drill-strip" type="button" @click="router.push('/deliverables#drill')">
+        <span class="drill-strip-mark"><AppIcon name="check" :size="15" /></span>
+        <span class="drill-strip-copy">
+          <strong>{{ t("overview.drill.title") }}</strong>
+          <span v-if="data.drillsTotal > 0">
+            {{ t("overview.drill.summary", { total: data.drillsTotal, passed: data.drillsPassed, when: formatTime(data.lastDrillAt) }) }}
+          </span>
+          <span v-else>{{ t("overview.drill.empty") }}</span>
+        </span>
+        <span class="drill-strip-action">
+          {{ data.drillsTotal > 0 ? t("overview.drill.open") : t("overview.drill.start") }}
+          <AppIcon name="arrow-right" :size="14" />
+        </span>
+      </button>
 
       <section class="overview-grid">
         <SectionCard :title="t('overview.next.title')" :subtitle="t('overview.next.subtitle')">
@@ -250,6 +268,67 @@ function formatTime(value: string): string {
   font-size: 9px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.drill-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease);
+}
+
+.drill-strip:hover {
+  border-color: var(--accent);
+}
+
+.drill-strip-mark {
+  display: grid;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  place-items: center;
+}
+
+.drill-strip-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.drill-strip-copy strong {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.drill-strip-copy span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.drill-strip-action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .next-list {
