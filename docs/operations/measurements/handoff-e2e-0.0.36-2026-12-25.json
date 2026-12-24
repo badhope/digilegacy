@@ -1,0 +1,177 @@
+{
+  "generatedAt": "2026-12-24T19:40:16.368125+00:00",
+  "result": "PASS",
+  "version": "0.0.36",
+  "schemaVersion": 21,
+  "tables": 33,
+  "checks": [
+    {
+      "name": "health 0.0.36 / v21 / 33 tables",
+      "ok": true,
+      "detail": "{\"contracts\": 53, \"mode\": \"m2\", \"schemaVersion\": 21, \"status\": \"ok\", \"store\": \"Ready\", \"tables\": 33, \"version\": \"0.0.36\"}"
+    },
+    {
+      "name": "overview exposes triggerEnabled false and heirsMissingEmail 1",
+      "ok": true,
+      "detail": "False/1"
+    },
+    {
+      "name": "handoff pending status",
+      "ok": true,
+      "detail": "{\"channelConfigured\": false, \"heirsWithEmail\": 0, \"links\": [], \"publicBaseUrl\": \"https://legacy.example.com\", \"released\": false, \"triggerEnabled\": false}"
+    },
+    {
+      "name": "overview next shows heir email + trigger",
+      "ok": true,
+      "detail": "[\"01\\n给继承人补上邮箱，否则最终通知发不到 TA 手里\", \"02\\n启用触发链（DMS），否则家人永远等不到领取页\"]"
+    },
+    {
+      "name": "pending handoff checklist shows 4 rows: 1 ready (public URL) + 3 todo",
+      "ok": true,
+      "detail": "ok=1 todo=3"
+    },
+    {
+      "name": "heir email saved",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "trigger enabled",
+      "ok": true,
+      "detail": "200 {'days': 30, 'lastCheckIn': '', 'mode': 'dms', 'nextCheckAt': '', 'pausedUntil': '', 'stage': 0, 'status': 'armed', 'triggeredAt': ''}"
+    },
+    {
+      "name": "handoff ready but not released",
+      "ok": true,
+      "detail": "{\"channelConfigured\": false, \"heirsWithEmail\": 1, \"links\": [], \"publicBaseUrl\": \"https://legacy.example.com\", \"released\": false, \"triggerEnabled\": true}"
+    },
+    {
+      "name": "ready checklist shows 3 ready / 1 todo",
+      "ok": true,
+      "detail": "ok_pills=3"
+    },
+    {
+      "name": "evaluate reaches stage 4",
+      "ok": true,
+      "detail": "200 {'days': 30, 'lastCheckIn': '', 'mode': 'dms', 'nextCheckAt': '', 'pausedUntil': '', 'stage': 4, 'status': 'triggered', 'triggeredAt': '2026-09-01T00:00:00+08:00'}"
+    },
+    {
+      "name": "handoff released with one link",
+      "ok": true,
+      "detail": "{\"channelConfigured\": false, \"heirsWithEmail\": 1, \"links\": [{\"createdAt\": \"2026-12-24T19:40:06.616436957+00:00\", \"id\": 1, \"lastUsedAt\": \"\", \"revokedAt\": \"\", \"triggerEventId\": 5, \"useCount\": 0}], \"publicBaseUrl\": \"https://legacy.example.com\", \"released\": true, \"triggerEnabled\": true}"
+    },
+    {
+      "name": "final notification carries handoff URL",
+      "ok": true,
+      "detail": "[[\"DigiLegacy 最终交付通知\", \"sister@example.com\", \"pending\"]]"
+    },
+    {
+      "name": "token is 43 chars base64url",
+      "ok": true,
+      "detail": "len=43"
+    },
+    {
+      "name": "final notice lists heir email & safety note",
+      "ok": true,
+      "detail": "recipient=sister@example.com status=pending"
+    },
+    {
+      "name": "family page 200 html",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "family page privacy headers",
+      "ok": true,
+      "detail": "{\"content-type\": \"text/html; charset=utf-8\", \"cache-control\": \"no-store\", \"referrer-policy\": \"no-referrer\", \"x-robots-tag\": \"noindex, nofollow\", \"x-content-type-options\": \"nosniff\", \"x-frame-options\": \"DENY\", \"content-security-policy\": \"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\", \"content-length\": \"6425\", \"connection\": \"close\", \"date\": \"Thu, 24 Dec 2026 19:40:06 GMT\"}"
+    },
+    {
+      "name": "family page content",
+      "ok": true,
+      "detail": "{\"heir\": true, \"report\": true, \"checklist\": true, \"legal\": true, \"toolkit\": true, \"no_secret_claim\": true, \"no_legal_advice\": true, \"no_script_tag\": true, \"email_listed\": true, \"print_css\": true, \"viewport\": true}"
+    },
+    {
+      "name": "family page via vite proxy renders notice",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "family page mobile has no horizontal overflow",
+      "ok": true,
+      "detail": "overflow=False"
+    },
+    {
+      "name": "access counted for API fetch + desktop + mobile",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "released section shows link meta and channel warning",
+      "ok": true,
+      "detail": "接只在最终阶段开放；持有人签到或手动撤销后立即失效。页面里不会出现任何密码、私钥或恢复码。\n\n没有配置通知渠道，最终通知会停在发件箱里，需要手动转给家人。\n\n领取链接\n共 1 条\n有效\n生成于 12/25 03:40\n访问 3 次\n最近访问 12/25 03:40\n\n链接明文只在发出时出现一次，系统只保存它的哈希，无法在控制台再次查看。家人没收到通知时，可以请 TA 翻看消息记录。\n\n撤销领取链接"
+    },
+    {
+      "name": "revoke requires confirmation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "revoke UI shows revoked state",
+      "ok": true,
+      "detail": "后立即失效。页面里不会出现任何密码、私钥或恢复码。\n\n没有配置通知渠道，最终通知会停在发件箱里，需要手动转给家人。\n\n领取链接\n共 1 条\n已撤销\n生成于 12/25 03:40\n访问 3 次\n最近访问 12/25 03:40\n撤销于 12/25 03:40\n\n链接明文只在发出时出现一次，系统只保存它的哈希，无法在控制台再次查看。家人没收到通知时，可以请 TA 翻看消息记录。\n\n已撤销 1 条链接"
+    },
+    {
+      "name": "revoked link returns plain 404 page",
+      "ok": true,
+      "detail": "404 None"
+    },
+    {
+      "name": "unknown well-formed token returns 404",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "malformed token returns 404 html",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audit records handoff.access and deliver.handoff.revoke",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audit never stores raw token",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no page errors in console flow",
+      "ok": true,
+      "detail": "[]"
+    }
+  ],
+  "screenshots": [
+    "01-overview-next.png",
+    "02-handoff-pending.png",
+    "03-handoff-ready.png",
+    "04-family-desktop.png",
+    "05-family-mobile.png",
+    "06-handoff-released.png",
+    "07-handoff-revoked.png"
+  ],
+  "finalNoticePreview": {
+    "recipient": "sister@example.com",
+    "status": "pending",
+    "body": "林知远 的数字遗产触发链已进入最终交付阶段（2026-12-24T19:40:06.616436957+00:00）。\n\n当前登记的有效资产：2 项。请打开家人领取页查看资产清单、办理步骤与交付物。本页只读，不包含密码、私钥或恢复码，请仅转发给信任的家人。\n\n家人领取页（只读，无需登录）：https://legacy.example.com/family/<token>\n\n也可以登录控制台查看完整信息。"
+  },
+  "familyHeaders": {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer",
+    "x-robots-tag": "noindex, nofollow",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  }
+}

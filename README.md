@@ -11,12 +11,23 @@ Self-hosted digital legacy planning for the accounts, files and property you lea
 - **Assets.** A practical inventory of accounts, subscriptions, devices and other digital property, with the inheritance rules for each platform.
 - **Planning.** Heirs, an executor and a release chain that records check-ins and can pause before anything is delivered.
 - **Delivery.** Reports, checklists, legal templates and a family toolkit generated from the same records.
+- **Handoff.** When the trigger chain reaches final delivery, the final notice carries a read-only family link: no account needed to read the asset list, steps and deliverables. A check-in or manual revoke closes it immediately.
 - **Automation.** An Agent that can read, plan and draft. Any action that changes data waits for human approval.
 - **Operations.** Encrypted connections, notification channels, background jobs and an audit hash chain.
 
 Sensitive fields are encrypted before they reach the database, and exports are blocked while the vault is locked.
 
 ## Screenshots
+
+**Family handoff (0.0.36)**
+
+| Handoff section after trigger | The page a family member opens |
+| :---: | :---: |
+| ![Handoff links with access counts and revoke action](docs/assets/screenshots/0.0.36/handoff-released.png) | ![Family handoff page on desktop](docs/assets/screenshots/0.0.36/family-desktop.png) |
+| Link state, access count and two-step revoke | Holder, boundary notice, heir contacts and all four deliverables, no account needed |
+| **Readiness checklist before trigger** | **Family page on a phone** |
+| ![Handoff readiness checklist before final delivery](docs/assets/screenshots/0.0.36/handoff-pending.png) | ![Family handoff page at 390px](docs/assets/screenshots/0.0.36/family-mobile.png) |
+| Four prerequisites, each linked to where it is fixed | Print-friendly and readable at 390px |
 
 **Family drill (0.0.35)**
 
@@ -39,7 +50,7 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 | ![Asset detail with valuation basis and beneficiary](docs/assets/screenshots/0.0.34/asset-detail.png) | ![Permanent delete confirmation for an archived asset](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | Valuation basis, ownership and beneficiary details | Permanent delete after archive, with confirmation |
 
-Screens taken from the 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
+Screens taken from the 0.0.36, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
 
 ## How it works
 
@@ -67,6 +78,7 @@ node tools/generate.mjs
 
 DIGILEGACY_BIND=127.0.0.1:8787 \
 DIGILEGACY_API_TOKEN=change-me \
+DIGILEGACY_PUBLIC_URL=https://digilegacy.example.com \
 cargo run -p digilegacy-server
 
 cd web
@@ -74,7 +86,7 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. Write actions use the token configured in **Settings → Connections**.
+Open `http://127.0.0.1:5173`. Write actions use the token configured in **Settings → Connections**. `DIGILEGACY_PUBLIC_URL` is the public origin of the deployment (no trailing slash); the family handoff link in the final notice is prefixed with it. Without it the notice only carries the relative path `/family/<token>`, which you must join with your platform URL before forwarding.
 
 CLI and MCP are local entry points too:
 

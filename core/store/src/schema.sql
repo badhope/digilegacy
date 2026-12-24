@@ -1,4 +1,4 @@
--- DigiLegacy schema v20.
+-- DigiLegacy schema v21.
 -- 33 tables. The v8 lineage is preserved; new tables are additive so an old
 -- database can be migrated without recreating it.
 
@@ -350,6 +350,21 @@ CREATE TABLE IF NOT EXISTS deliverable_exports (
     file_hash TEXT NOT NULL,
     path TEXT DEFAULT ''
 );
+
+-- DOM-08 family handoff: one bearing token per final trigger event.
+-- Only the SHA-256 hash is stored; the bearer URL is shown once in the
+-- final notification body and is never returned by any read command.
+CREATE TABLE IF NOT EXISTS handoff_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT NOT NULL UNIQUE,
+    trigger_event_id INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT DEFAULT '',
+    use_count INTEGER NOT NULL DEFAULT 0,
+    revoked_at TEXT DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_handoff_links_event ON handoff_links(trigger_event_id);
 
 CREATE TABLE IF NOT EXISTS llm_usage (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

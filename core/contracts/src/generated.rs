@@ -172,6 +172,22 @@ pub const COMMANDS: &[CommandSpec] = &[
         audit: true,
     },
     CommandSpec {
+        name: "deliver.handoff.list",
+        domain: "deliver",
+        permission: "read",
+        http: "GET /api/v1/handoff",
+        requires_unlock: true,
+        audit: false,
+    },
+    CommandSpec {
+        name: "deliver.handoff.revoke",
+        domain: "deliver",
+        permission: "write",
+        http: "POST /api/v1/handoff/revoke",
+        requires_unlock: true,
+        audit: true,
+    },
+    CommandSpec {
         name: "agent.runs.list",
         domain: "agent",
         permission: "read",

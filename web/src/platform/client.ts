@@ -1,7 +1,7 @@
 import { COMMAND_PERMISSION, COMMANDS, INVOKE_PATH, type CommandName } from "./generated/ipc";
 import { mockInvoke } from "./generated/mock";
 import { cachedQuery, clearQueryCache, invalidateQuery, queryCacheKey } from "./queryCache";
-import type { DrillPage, DrillRecordInput, DrillRun, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, LocalModelsPayload, ConnectionKind,
+import type { DrillPage, DrillRecordInput, DrillRun, HandoffRevokeResult, HandoffStatus, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, LocalModelsPayload, ConnectionKind,
   ConnectionItem,
   ConnectionUpsertInput,
   ConnectionDeleteResult, ConnectionPage, ConnectionTestResult, DiscoveryResult, HarnessStatus, AgentSkillPage, AgentSkill, SkillUpsertInput, SkillDeleteResult, BulkCreateResult, AuditPage, CheckinResult, DeliverableExport, Envelope, JobDetail, NotificationPage, NotificationSendResult, Overview, Plan, PoliciesPage, Policy, PolicyCandidate, PolicyCandidatePage, PolicySyncResult, RunDetail, RunPlan, SecurityStatus, Trigger, TriggerEventPage } from "./types";
@@ -229,13 +229,16 @@ export const platformClient = {
   listDrills: () => read<DrillPage>(COMMANDS.drillsList, {}, "drills"),
   recordDrill: (args: DrillRecordInput) =>
     write<DrillRun>(COMMANDS.drillsRecord, { ...args } as Record<string, unknown>, ["drills", "overview"]),
+  handoffStatus: () => read<HandoffStatus>(COMMANDS.deliverHandoffList, {}, "handoff"),
+  revokeHandoff: () =>
+    write<HandoffRevokeResult>(COMMANDS.deliverHandoffRevoke, {}, ["handoff", "overview", "audit"]),
   saveSkill: (args: SkillUpsertInput) =>
     write<AgentSkill>(COMMANDS.skillsUpsert, { ...args } as Record<string, unknown>, ["skills", "harness"]),
   deleteSkill: (id: string) =>
     write<SkillDeleteResult>(COMMANDS.skillsDelete, { id }, ["skills", "harness"]),
   listNotifications: (args: Record<string, unknown> = {}) => read<NotificationPage>(COMMANDS.notificationsList, args, "notifications"),
   sendNotifications: (args: Record<string, unknown> = {}) => write<NotificationSendResult>(COMMANDS.notificationsSend, args, ["notifications"]),
-  checkin: () => write<CheckinResult>(COMMANDS.triggerCheckin, {}, ["plan", "trigger.events", "overview", "audit"]),
+  checkin: () => write<CheckinResult>(COMMANDS.triggerCheckin, {}, ["plan", "trigger.events", "overview", "audit", "handoff"]),
   listPolicies: (args: Record<string, unknown> = {}) => read<PoliciesPage>(COMMANDS.policiesList, args, "policies"),
   getPolicy: (id: string) => read<Policy>(COMMANDS.policiesGet, { id }, "policies"),
   setPolicyProvenance: (args: { id: string; status: string; sourceUrl?: string; note?: string }) =>

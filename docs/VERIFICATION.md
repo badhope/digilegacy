@@ -52,14 +52,15 @@ node tools/bench/web-budget.mjs
 - **Application tests** exercise use cases without HTTP.
 - **Network guard tests** cover metadata/private/link-local URL rejection, loopback allowance and signed policy-feed transport against a local HTTP server.
 - **SMTP TLS tests** start local STARTTLS and implicit TLS servers with a test certificate, then verify the full mail dialog and UTF-8 body.
-- **Live Chromium smoke** renders 18 route/theme/viewport combinations against the real API and Vue dev server. It requires a `main` element, no horizontal overflow, no page exceptions, no API 5xx and no console errors, and runs axe WCAG A/AA/2.2 AA with colour contrast enabled in the real browser. The first run found two `label-content-name-mismatch` violations in the topbar (search and language buttons); both were fixed. The 0.0.34 run and the 0.0.35 run both passed all 18 with zero axe violations; evidence is `docs/operations/measurements/live-browser-0.0.34-2026-11-22.json` and `docs/operations/measurements/live-browser-0.0.35-2026-12-25.json`. This supplements, but does not replace, human screen-reader review.
-- **Release package drill** builds a versioned tar archive, unpacks it under a fresh HOME, prefix and data directory, installs, starts, checks health and metrics, runs `diagnostics export`, creates and verifies a checkpoint, uninstalls while preserving data, reinstalls against the preserved database and finally purges. Evidence: `docs/operations/measurements/install-0.0.35-2026-12-25.json` (0.0.34: `install-0.0.34-2026-11-22.json`; the 0.0.19 drill remains as historical evidence).
+- **Live Chromium smoke** renders 18 route/theme/viewport combinations against the real API and Vue dev server. It requires a `main` element, no horizontal overflow, no page exceptions, no API 5xx and no console errors, and runs axe WCAG A/AA/2.2 AA with colour contrast enabled in the real browser. The first run found two `label-content-name-mismatch` violations in the topbar (search and language buttons); both were fixed. The 0.0.34, 0.0.35 and 0.0.36 runs all passed all 18 with zero axe violations; evidence is `docs/operations/measurements/live-browser-0.0.34-2026-11-22.json`, `live-browser-0.0.35-2026-12-25.json` and `live-browser-0.0.36-2026-12-25.json`. This supplements, but does not replace, human screen-reader review.
+- **Release package drill** builds a versioned tar archive, unpacks it under a fresh HOME, prefix and data directory, installs, starts, checks health and metrics, runs `diagnostics export`, creates and verifies a checkpoint, uninstalls while preserving data, reinstalls against the preserved database and finally purges. Evidence: `docs/operations/measurements/install-0.0.36-2026-12-25.json` (0.0.35: `install-0.0.35-2026-12-25.json`; 0.0.34: `install-0.0.34-2026-11-22.json`; the 0.0.19 drill remains as historical evidence).
 - **Outbound resolution tests** resolve a loopback URL, assert every returned address passes the block rules, and reject metadata, CGNAT, benchmarking, reserved and documentation ranges. The HTTP, policy-sync and SMTP paths then connect to the resolved address list instead of resolving the hostname again.
 - **Fuzz smoke tests** use fixed seeds and 45,000 inputs across five public boundaries: URL validation, recovery seals, paper shares, KDF parameters and HTML escaping. They are deterministic regression tests, not coverage-guided fuzzing.
 - **Checkpoint CLI test** creates a checkpoint in a temporary encrypted store, lists it, verifies its manifest, and confirms `security status` sees the audit record.
 - **Connections route test** mounts `Settings/Settings/connections` with the handoff guide and connection form, then runs the same axe gate used by every other route.
 - **Server tests** cover transport behavior, error mapping, the metrics snapshot, middleware counting of both handled routes and fallback 404s, and the absence of secrets or asset names in the output.
-- **Diagnostics test** exports the structural snapshot and requires `audit.valid`, the current schema version (v20 since 0.0.35), 32 tables and no row values.
+- **Diagnostics test** exports the structural snapshot and requires `audit.valid`, the current schema version (v21 since 0.0.36), 33 tables and no row values.
+- **Family handoff tests** cover 256-bit tokens with only a SHA-256 hash stored, idempotent issue per trigger event, the stage-4 requirement, identical not-found results for unknown, malformed and revoked tokens, access counts, revocation by check-in, HTML escaping on the public page, the public-route headers and body, and `/family/` endpoint behaviour through the real router.
 - **Family drill tests** cover server-derived outcomes (passed / partial / blocked), six-check completeness and order normalisation, invalid input rejection, plan completeness, platform counting, history order and summary counts; the application test asserts the `drill.record` audit row and overview totals, the store test covers the v1 stub replacement, and the Web test covers history comparison, the submit gate and error retention.
 - **Capacity drill** seeds 1,000 assets, 250 heirs and 10,000 audit rows, then runs 1,200 reads and 120 writes over real HTTP. The 2026-11-20 result was read p95 9.54 ms / p99 11.09 ms and write p95 3.70 ms with zero errors.
 - **Restore drill** copies a verified 3.5 MB checkpoint to a new path, starts a temporary instance, probes health, reads counts and verifies 10,120 audit rows. The 2026-11-20 result was healthy in 158 ms.
@@ -87,8 +88,8 @@ review worklist, not a verification result.
 - Boundary: the script does not edit policy data or provenance. A reachable
   home page does not prove the page contains the cited rule.
 - The verify gate now byte-compiles the policy audit, clean-host drill and
-  capacity scripts; the 0.0.34 full run is **211 Rust + 99 Web** tests, with
-  **49 commands / 23 tools / 67 schemas / 21 errors** and schema v19 / 32 tables.
+  capacity scripts; the 0.0.36 full run is **233 Rust + 107 Web** tests, with
+  **53 commands / 23 tools / 72 schemas / 21 errors** and schema v21 / 33 tables.
 
 ## Manual smoke before release
 
@@ -121,6 +122,18 @@ review worklist, not a verification result.
 - [ ] A verified checkpoint exists before any migration or destructive repair; restore follows the offline runbook.
 
 The detailed Chinese verification record keeps the historical evidence for each delivery. The English page describes the gates and the expected behavior, not a running tally.
+
+## 0.0.36 family handoff
+
+- Schema v21 adds `handoff_links` (token hash only, trigger event, created/last-used timestamps, use count, revoked timestamp), taking the table count to 33. A v20 database with 32 tables upgrades in place and keeps its assets, heirs and drill rows.
+- At trigger stage 4 the final notification includes `/family/<token>` built from `DIGILEGACY_PUBLIC_URL` (or a relative path with an explicit warning when unset). The page renders the holder, asset count, boundary notice, heir contacts and the four deliverables from the same renderer as the console, with no password, private key, recovery code or script.
+- A check-in or a second-confirmed owner revoke closes active links; unknown, malformed and revoked tokens share one 404 page that does not name the holder; the page is served with no-store, no-referrer, noindex, DENY, nosniff and `default-src 'none'`.
+- Commands: `deliver.handoff.list` and `deliver.handoff.revoke` (CLI and HTTP, not MCP); overview gains `triggerEnabled` and `heirsMissingEmail` so next steps point at the blocking items first. `install.sh` accepts `--public-url`.
+- Real API + Chromium on an isolated upgraded database: 29/29 checks. Evidence: `docs/operations/measurements/handoff-e2e-0.0.36-2026-12-25.json`; screenshots in `docs/assets/screenshots/0.0.36/`.
+- Gate: `./tools/verify.sh` exit 0; **233 Rust + 107 Web**; **53 commands / 23 tools / 72 schemas / 21 errors**; schema v21 / 33 tables; entry 98.04/99 KB, vendor 101.41/130 KB, route max 22.48/24 KB, JS gzip 127.99/128 KB, CSS 23.30/23.5 KB, total 151.29/152 KB.
+- Live Chromium: 18/18 routes, 0 axe violations, 0 page or API errors, no horizontal overflow. Evidence: `docs/operations/measurements/live-browser-0.0.36-2026-12-25.json`.
+- Archive: `packages/digilegacy-0.0.36-linux-x86_64.tar.gz`; the sidecar `.sha256` is authoritative and the archive carries `SHA256SUMS`. Clean-host drill 12/12 PASS; evidence `docs/operations/measurements/install-0.0.36-2026-12-25.json`.
+- Boundary: the page is only reachable while the self-hosted instance is running; the link is a bearer link with no family accounts; the 152 policies remain `unverified` and the page repeats that; it is not a legal opinion and has not been tried with a real family outside the project.
 
 ## 0.0.34 asset depth
 

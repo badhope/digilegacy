@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DigiLegacy Platform API",
-    "version": "0.0.35",
+    "version": "0.0.36",
     "description": "Generated from contracts/commands.json. Platform API for web, CLI, MCP and agents."
   },
   "servers": [
@@ -1246,6 +1246,124 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/schemas/export.input"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/handoff": {
+      "get": {
+        "operationId": "deliver.handoff.list",
+        "summary": "读取家人领取页状态：是否已触发、就绪检查与已发链接",
+        "tags": [
+          "deliver"
+        ],
+        "x-command": "deliver.handoff.list",
+        "x-permission": "read",
+        "x-requires-unlock": true,
+        "x-audit": false,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/handoff.list.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/handoff/revoke": {
+      "post": {
+        "operationId": "deliver.handoff.revoke",
+        "summary": "撤销全部尚未失效的家人领取链接（持有人仍健在时使用）",
+        "tags": [
+          "deliver"
+        ],
+        "x-command": "deliver.handoff.revoke",
+        "x-permission": "write",
+        "x-requires-unlock": true,
+        "x-audit": true,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/handoff.revoke.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/schemas/empty.input"
               }
             }
           }
@@ -4575,6 +4693,93 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"
       },
+      "handoff.list.output": {
+        "title": "HandoffStatus",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "released",
+          "triggerEnabled",
+          "heirsWithEmail",
+          "channelConfigured",
+          "publicBaseUrl",
+          "links"
+        ],
+        "properties": {
+          "released": {
+            "type": "boolean"
+          },
+          "triggerEnabled": {
+            "type": "boolean"
+          },
+          "heirsWithEmail": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "channelConfigured": {
+            "type": "boolean"
+          },
+          "publicBaseUrl": {
+            "type": "string"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "triggerEventId",
+                "createdAt",
+                "lastUsedAt",
+                "useCount",
+                "revokedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "triggerEventId": {
+                  "type": "integer"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "lastUsedAt": {
+                  "type": "string"
+                },
+                "useCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "revokedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "handoff.revoke.output": {
+        "title": "HandoffRevoke",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revoked",
+          "revokedAt"
+        ],
+        "properties": {
+          "revoked": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revokedAt": {
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
       "harness.status.output": {
         "title": "AgentHarnessStatus",
         "type": "object",
@@ -5083,7 +5288,9 @@
           "activity",
           "drillsTotal",
           "drillsPassed",
-          "lastDrillAt"
+          "lastDrillAt",
+          "triggerEnabled",
+          "heirsMissingEmail"
         ],
         "properties": {
           "workspace": {
@@ -5169,6 +5376,13 @@
                 }
               }
             }
+          },
+          "triggerEnabled": {
+            "type": "boolean"
+          },
+          "heirsMissingEmail": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"

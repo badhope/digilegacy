@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.0.36] - 2026-12-25
+
+### Added
+
+- **Family handoff page (DOM-08).** When the release chain enters final delivery, the final notice now carries a read-only link (`/family/<token>`) that a family member can open without an account. It shows the holder name, the asset count and trigger time, a plain notice of what the page cannot do, heir contacts (name, relation, role, phone, email, personal note), and all four deliverables rendered from the same records as the console: report, checklist, legal templates and family toolkit. No password, private key or recovery code is ever included; empty fields are shown as a dash, never guessed.
+- **One link per trigger, closable at any time.** The token is 256 bits of randomness and only its SHA-256 hash is stored. Issuing is idempotent per trigger event. A check-in revokes every active link in the same transaction; the owner can also revoke all links from the deliverables page after a second confirmation. Every open records `handoff.access` (link id and running count, never the token) and revoke records `deliver.handoff.revoke`.
+- **Hostile-by-default page.** The page ships no script and is served with `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and a `default-src 'none'` CSP. Before final delivery the link returns 409, a locked vault returns 423, and unknown, malformed or revoked tokens all return the same “领取链接无效或已撤销” 404 page without naming the holder. Print styles keep it usable on paper; tables scroll horizontally on a phone instead of wrapping character by character.
+- **Readiness checklist in the console.** The deliverables page has a “家人领取页” section that says whether final delivery has started and, if not, lists the four prerequisites with a link to where each is fixed: DMS enabled, at least one heir with an email, a notification channel, and `DIGILEGACY_PUBLIC_URL`. After trigger it lists the latest links with access counts, last-used time and state.
+- **Next-step hints that point at real blockers.** Overview now warns when heirs have no email or the DMS trigger is off before suggesting a check-in. An incomplete-family-drill row in history links straight to `/planning`.
+- **Contracts and schema.** `deliver.handoff.list` (read, HTTP `GET /api/v1/handoff`) and `deliver.handoff.revoke` (write, approval boundary, audit on, HTTP `POST /api/v1/handoff/revoke`), available via CLI and HTTP and not exposed as MCP tools. Schema v21 adds `handoff_links`, taking the table count to 33. `app.overview` gains `triggerEnabled` and `heirsMissingEmail`.
+- **Deployment support.** `install.sh --public-url`, the nginx sample and the Vite dev proxy route `/family/` to the API; the installer README and both READMEs explain that without `DIGILEGACY_PUBLIC_URL` the notice only contains a relative path.
+
+### Fixed
+
+- The final trigger notice no longer sends family members to a console they cannot sign in to.
+- Overview’s “next steps” no longer recommends a quarterly check-in when the trigger is disabled or an heir is unreachable for lack of an email.
+- An incomplete drill in history now tells the user what is missing and links to the planning page.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **233 Rust + 107 Web** tests; **53 commands / 23 tools / 72 schemas / 21 error codes**; schema **v21 / 33 tables**.
+- Web build: entry 98.04/99 KB, vendor 101.41/130 KB, route max 22.48/24 KB (SettingsView; DeliverablesView 16.41); JS gzip **127.99/128 KB**, CSS **23.30/23.5 KB**, total **151.29/152 KB**.
+- Isolated live API + Chromium (upgrading a v20/32-table database in place): 29/29 checks — pending overview next steps, readiness checklist, trigger to stage 4, notice containing a full `/family/<token>` URL, family page 200 with every security header and no script, desktop and 390px layouts without overflow, access count, second-confirm revoke, revoked link 404 without the holder’s name, same 404 for unknown and malformed tokens, audit rows without the raw token. Evidence: `docs/operations/measurements/handoff-e2e-0.0.36-2026-12-25.json`; screenshots in `docs/assets/screenshots/0.0.36/`.
+- Real Chromium smoke: 18/18 routes, zero axe violations, zero page/API errors, no horizontal overflow. Evidence: `docs/operations/measurements/live-browser-0.0.36-2026-12-25.json`.
+- Archive: `packages/digilegacy-0.0.36-linux-x86_64.tar.gz`; the sidecar `.sha256` is authoritative and the archive carries `SHA256SUMS`. Clean-host drill 12/12 PASS; evidence `docs/operations/measurements/install-0.0.36-2026-12-25.json`.
+
+### Boundary
+
+- The page lives on the self-hosted instance. If that machine is off, offline or unreachable, family members cannot open it until it is back; DigiLegacy does not send the deliverables as attachments or host them elsewhere.
+- The link is a bearer link: anyone who receives the forwarded URL can read the page until it is revoked or a check-in closes it. There is no family account system.
+- The 152 platform policies are still `unverified` and are not an official legal position; the page repeats that warning at the top.
+- The page cannot confirm that a record is current, complete, or legally valid. It has not yet been tested with a real family outside the project.
+
 ## [0.0.35] - 2026-12-25
 
 ### Added

@@ -190,7 +190,7 @@ def main() -> int:
         }
         if health.get("code") != "OK" or not checks["health"]["version"]:
             raise RuntimeError(f"health returned {health.get('code')}")
-        if checks["health"]["schemaVersion"] != 20 or checks["health"]["tables"] != 32:
+        if checks["health"]["schemaVersion"] != 21 or checks["health"]["tables"] != 33:
             raise RuntimeError(f"unexpected store shape: {checks['health']}")
         steps.append({"name": "health", "status": "done", "durationMs": 0, "detail": "HTTP /api/v1/health and /api/v1/metrics"})
 

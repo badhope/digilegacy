@@ -1,0 +1,19 @@
+{
+  "title": "HandoffRevoke",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "revoked",
+    "revokedAt"
+  ],
+  "properties": {
+    "revoked": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "revokedAt": {
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

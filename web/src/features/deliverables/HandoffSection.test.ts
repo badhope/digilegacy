@@ -1,0 +1,139 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryHistory, createRouter } from "vue-router";
+import type { Envelope, HandoffRevokeResult, HandoffStatus } from "@/platform/types";
+import { platformClient } from "@/platform/client";
+import { clearQueryCache } from "@/platform/queryCache";
+import HandoffSection from "./HandoffSection.vue";
+
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    { path: "/", component: { template: "<div />" } },
+    { path: "/planning", component: { template: "<div />" } },
+    { path: "/settings", component: { template: "<div />" } },
+  ],
+});
+
+function envelope<T>(data: T): Envelope<T> {
+  return { success: true, code: "OK", message: "mock", data, details: null, traceId: "test" };
+}
+
+function status(overrides: Partial<HandoffStatus> = {}): HandoffStatus {
+  return {
+    released: false,
+    triggerEnabled: false,
+    heirsWithEmail: 0,
+    channelConfigured: false,
+    publicBaseUrl: "",
+    links: [],
+    ...overrides,
+  };
+}
+
+function mountSection() {
+  return mount(HandoffSection, { global: { plugins: [router] } });
+}
+
+describe("HandoffSection", () => {
+  beforeEach(() => {
+    clearQueryCache();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearQueryCache();
+  });
+
+  it("shows the readiness checklist while the handoff page is not open yet", async () => {
+    vi.spyOn(platformClient, "handoffStatus").mockResolvedValue(envelope(status()));
+    const wrapper = mountSection();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("家人领取页");
+    expect(wrapper.text()).toContain("尚未触发");
+    expect(wrapper.text()).toContain("启用触发链（DMS）");
+    expect(wrapper.text()).toContain("至少一位继承人填了邮箱");
+    expect(wrapper.text()).toContain("配置通知渠道");
+    expect(wrapper.text()).toContain("DIGILEGACY_PUBLIC_URL");
+    expect(wrapper.findAll(".handoff-ready-row").length).toBe(4);
+    expect(wrapper.findAll(".handoff-ready-row .status-pill.tone-planned").length).toBe(4);
+
+    await wrapper.find(".handoff-fix").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/planning");
+  });
+
+  it("lists issued links and revokes them only after confirmation", async () => {
+    vi.spyOn(platformClient, "handoffStatus").mockResolvedValue(
+      envelope(
+        status({
+          released: true,
+          triggerEnabled: true,
+          heirsWithEmail: 1,
+          channelConfigured: true,
+          publicBaseUrl: "https://legacy.example.com",
+          links: [
+            {
+              id: 7,
+              triggerEventId: 3,
+              createdAt: "2026-12-25T10:00:00+08:00",
+              lastUsedAt: "2026-12-25T10:30:00+08:00",
+              useCount: 2,
+              revokedAt: "",
+            },
+          ],
+        }),
+      ),
+    );
+    const revoke = vi
+      .spyOn(platformClient, "revokeHandoff")
+      .mockResolvedValue(envelope<HandoffRevokeResult>({ revoked: 1, revokedAt: "2026-12-25T18:00:00+08:00" }));
+    const wrapper = mountSection();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("已进入最终阶段");
+    expect(wrapper.text()).toContain("有效");
+    expect(wrapper.text()).toContain("访问 2 次");
+    expect(wrapper.text()).toContain("最近访问");
+    expect(wrapper.text()).toContain("撤销领取链接");
+
+    await wrapper.find(".handoff-revoke button").trigger("click");
+    expect(revoke).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("撤销后");
+
+    await wrapper.findAll(".handoff-actions button")[0].trigger("click");
+    await flushPromises();
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).toContain("已撤销 1 条链接");
+    expect(wrapper.text()).toContain("已撤销");
+    expect(wrapper.find(".handoff-revoke").exists()).toBe(false);
+  });
+
+  it("warns when no heir has an email or no channel is configured after release", async () => {
+    vi.spyOn(platformClient, "handoffStatus").mockResolvedValue(
+      envelope(status({ released: true, triggerEnabled: true })),
+    );
+    const wrapper = mountSection();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("还没有继承人填写邮箱");
+    expect(wrapper.text()).toContain("没有配置通知渠道");
+    expect(wrapper.text()).toContain("还没有签发链接");
+  });
+
+  it("surfaces a read error with retry", async () => {
+    vi.spyOn(platformClient, "handoffStatus").mockResolvedValue({
+      success: false,
+      code: "INTERNAL",
+      message: "读取失败",
+      data: null as never,
+      details: null,
+      traceId: "test",
+    });
+    const wrapper = mountSection();
+    await flushPromises();
+    expect(wrapper.text()).toContain("读取失败");
+    expect(wrapper.find(".handoff-retry").exists()).toBe(true);
+  });
+});

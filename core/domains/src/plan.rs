@@ -979,6 +979,31 @@ mod tests {
             })
             .unwrap();
         assert_eq!(notifications, 2);
+        let (links, body): (i64, String) = store
+            .read(|conn| {
+                let links =
+                    conn.query_row("SELECT count(*) FROM handoff_links", [], |r| r.get(0))?;
+                let body = conn.query_row(
+                    "SELECT body FROM notification_outbox ORDER BY id LIMIT 1",
+                    [],
+                    |r| r.get(0),
+                )?;
+                Ok((links, body))
+            })
+            .unwrap();
+        assert_eq!(links, 1, "final stage issues exactly one handoff link");
+        assert!(
+            body.contains("/family/"),
+            "final notice carries the handoff URL"
+        );
+
+        // Re-evaluating an already-final trigger must not mint another link.
+        let again = evaluate(&store).unwrap();
+        assert_eq!(again.stage, 4);
+        let links_after: i64 = store
+            .read(|conn| conn.query_row("SELECT count(*) FROM handoff_links", [], |r| r.get(0)))
+            .unwrap();
+        assert_eq!(links_after, 1);
     }
 
     #[test]

@@ -1,0 +1,406 @@
+//! DOM-08 family handoff: a read-only bearer link issued at the final trigger stage.
+//!
+//! The token is 256 bits of OS randomness encoded as base64url (43 chars). Only its
+//! SHA-256 hex digest is persisted; the plaintext appears once in the final
+//! notification body and is never returned by any read command. The link stays
+//! closed (409) until the trigger chain reaches stage 4, and a check-in or an
+//! explicit revoke closes it permanently.
+
+use chrono::Utc;
+use rand::RngCore;
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+
+use digilegacy_store::Store;
+
+use crate::assets::DomainError;
+
+pub const HANDOFF_PREFIX: &str = "/family/";
+pub const TOKEN_BYTES: usize = 32;
+pub const TOKEN_LEN: usize = 43;
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HandoffLink {
+    pub id: i64,
+    pub trigger_event_id: i64,
+    pub created_at: String,
+    pub last_used_at: String,
+    pub use_count: i64,
+    pub revoked_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HandoffView {
+    pub released: bool,
+    pub trigger_enabled: bool,
+    pub heirs_with_email: i64,
+    pub links: Vec<HandoffLink>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Resolved {
+    pub id: i64,
+    pub use_count: i64,
+    pub created_at: String,
+}
+
+pub fn generate_token() -> String {
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64::Engine;
+    let mut bytes = [0u8; TOKEN_BYTES];
+    rand::rng().fill_bytes(&mut bytes);
+    URL_SAFE_NO_PAD.encode(bytes)
+}
+
+pub fn hash_token(token: &str) -> String {
+    let digest = Sha256::digest(token.as_bytes());
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn valid_token(token: &str) -> bool {
+    token.len() == TOKEN_LEN
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Public origin configured for the deployment, without a trailing slash.
+pub fn public_base_url() -> String {
+    std::env::var("DIGILEGACY_PUBLIC_URL")
+        .unwrap_or_default()
+        .trim()
+        .trim_end_matches('/')
+        .to_string()
+}
+
+pub fn family_url(base: &str, token: &str) -> String {
+    let base = base.trim().trim_end_matches('/');
+    if base.is_empty() {
+        format!("{HANDOFF_PREFIX}{token}")
+    } else {
+        format!("{base}{HANDOFF_PREFIX}{token}")
+    }
+}
+
+/// Issue one link per final trigger event. Called inside the stage-4 transaction;
+/// re-evaluating the same event returns `None` so the plaintext token is never
+/// regenerated or leaked twice.
+pub fn issue_for_event(
+    conn: &Connection,
+    at: &str,
+    event_id: i64,
+) -> rusqlite::Result<Option<String>> {
+    let existing: i64 = conn.query_row(
+        "SELECT count(*) FROM handoff_links WHERE trigger_event_id=?1",
+        [event_id],
+        |row| row.get(0),
+    )?;
+    if existing > 0 {
+        return Ok(None);
+    }
+    let token = generate_token();
+    conn.execute(
+        "INSERT INTO handoff_links (token_hash, trigger_event_id, created_at) VALUES (?1,?2,?3)",
+        params![hash_token(&token), event_id, at],
+    )?;
+    Ok(Some(token))
+}
+
+fn link_rows(conn: &Connection) -> rusqlite::Result<Vec<HandoffLink>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, trigger_event_id, created_at, coalesce(last_used_at,''),
+                use_count, coalesce(revoked_at,'')
+         FROM handoff_links ORDER BY id DESC LIMIT 10",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok(HandoffLink {
+            id: row.get(0)?,
+            trigger_event_id: row.get(1)?,
+            created_at: row.get(2)?,
+            last_used_at: row.get(3)?,
+            use_count: row.get(4)?,
+            revoked_at: row.get(5)?,
+        })
+    })?;
+    rows.collect()
+}
+
+pub fn status(store: &Store) -> Result<HandoffView, DomainError> {
+    store
+        .read(|conn| {
+            let (enabled, stage): (i64, i64) = conn
+                .query_row(
+                    "SELECT coalesce(enabled,0), coalesce(trigger_stage,0) FROM dms_config WHERE id=1",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?
+                .unwrap_or((0, 0));
+            let heirs_with_email: i64 = conn.query_row(
+                "SELECT count(*) FROM heirs WHERE trim(coalesce(email,'')) != ''",
+                [],
+                |row| row.get(0),
+            )?;
+            Ok(HandoffView {
+                released: stage >= 4,
+                trigger_enabled: enabled > 0,
+                heirs_with_email,
+                links: link_rows(conn)?,
+            })
+        })
+        .map_err(DomainError::from)
+}
+
+pub fn resolve(store: &Store, token: &str) -> Result<Resolved, DomainError> {
+    let invalid = || DomainError::NotFound("领取链接无效或已撤销".to_string());
+    if !valid_token(token) {
+        return Err(invalid());
+    }
+    let hash = hash_token(token);
+    let row = store
+        .read(|conn| {
+            let link = conn
+                .query_row(
+                    "SELECT id, created_at, use_count, coalesce(revoked_at,'')
+                     FROM handoff_links WHERE token_hash=?1",
+                    [&hash],
+                    |row| {
+                        Ok((
+                            row.get::<_, i64>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, i64>(2)?,
+                            row.get::<_, String>(3)?,
+                        ))
+                    },
+                )
+                .optional()?;
+            let stage: i64 = conn
+                .query_row(
+                    "SELECT coalesce(trigger_stage,0) FROM dms_config WHERE id=1",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()?
+                .unwrap_or(0);
+            Ok((link, stage))
+        })
+        .map_err(DomainError::from)?;
+    let (link, stage) = row;
+    let Some((id, created_at, use_count, revoked_at)) = link else {
+        return Err(invalid());
+    };
+    if !revoked_at.is_empty() {
+        return Err(invalid());
+    }
+    if stage < 4 {
+        return Err(DomainError::Conflict(
+            "触发链尚未进入最终交付阶段，领取页暂未开放".to_string(),
+        ));
+    }
+    Ok(Resolved {
+        id,
+        use_count,
+        created_at,
+    })
+}
+
+pub fn record_access(store: &Store, id: i64, at: &str) -> Result<i64, DomainError> {
+    store
+        .write(|conn| {
+            conn.execute(
+                "UPDATE handoff_links SET use_count = use_count + 1, last_used_at=?1 WHERE id=?2",
+                params![at, id],
+            )?;
+            let count: i64 = conn.query_row(
+                "SELECT use_count FROM handoff_links WHERE id=?1",
+                [id],
+                |row| row.get(0),
+            )?;
+            Ok(count)
+        })
+        .map_err(DomainError::from)
+}
+
+pub fn revoke_all(store: &Store, at: &str) -> Result<usize, DomainError> {
+    store
+        .write(|conn| {
+            let changed = conn.execute(
+                "UPDATE handoff_links SET revoked_at=?1 WHERE coalesce(revoked_at,'') = ''",
+                [at],
+            )?;
+            Ok(changed)
+        })
+        .map_err(DomainError::from)
+}
+
+/// Revoke all links inside an existing transaction (used by check-in, which
+/// proves the holder is still alive).
+pub fn revoke_all_in(conn: &Connection, at: &str) -> rusqlite::Result<usize> {
+    conn.execute(
+        "UPDATE handoff_links SET revoked_at=?1 WHERE coalesce(revoked_at,'') = ''",
+        [at],
+    )
+}
+
+pub fn now() -> String {
+    Utc::now().to_rfc3339()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn store() -> Store {
+        Store::open_in_memory(None).unwrap()
+    }
+
+    fn set_stage(store: &Store, enabled: i64, stage: i64) {
+        store
+            .write(|conn| {
+                conn.execute(
+                    "UPDATE dms_config SET enabled=?1, trigger_stage=?2 WHERE id=1",
+                    params![enabled, stage],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+    }
+
+    fn issue(store: &Store, event_id: i64) -> String {
+        store
+            .write(|conn| {
+                let token = issue_for_event(conn, "2026-12-25T10:00:00+08:00", event_id)?;
+                Ok(token.unwrap_or_default())
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn token_is_256_bit_urlsafe_and_only_its_hash_is_stored() {
+        let token = generate_token();
+        assert!(valid_token(&token));
+        assert_eq!(token.len(), TOKEN_LEN);
+        assert!(!valid_token("short"));
+        assert!(!valid_token(&format!("{token}!{}", "x".repeat(10))));
+        let hash = hash_token(&token);
+        assert_eq!(hash.len(), 64);
+        assert_ne!(hash, token);
+
+        let store = store();
+        set_stage(&store, 1, 4);
+        let issued = issue(&store, 7);
+        assert!(valid_token(&issued));
+        let stored: String = store
+            .read(|conn| conn.query_row("SELECT token_hash FROM handoff_links", [], |r| r.get(0)))
+            .unwrap();
+        assert_eq!(stored, hash_token(&issued));
+        assert!(!stored.contains(&issued));
+    }
+
+    #[test]
+    fn issuing_twice_for_the_same_event_returns_none() {
+        let store = store();
+        let first = store
+            .write(|conn| {
+                Ok(issue_for_event(conn, "2026-12-25T10:00:00+08:00", 9)?.unwrap_or_default())
+            })
+            .unwrap();
+        assert_eq!(first.len(), TOKEN_LEN);
+        let second = store
+            .write(|conn| Ok(issue_for_event(conn, "2026-12-25T10:00:00+08:00", 9)?))
+            .unwrap();
+        assert!(second.is_none());
+        let count: i64 = store
+            .read(|conn| conn.query_row("SELECT count(*) FROM handoff_links", [], |r| r.get(0)))
+            .unwrap();
+        assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn link_is_closed_until_stage_four_then_resolves() {
+        let store = store();
+        let token = issue(&store, 1);
+        set_stage(&store, 1, 3);
+        let err = resolve(&store, &token).unwrap_err();
+        assert!(matches!(err, DomainError::Conflict(_)));
+        set_stage(&store, 1, 4);
+        let resolved = resolve(&store, &token).unwrap();
+        assert_eq!(resolved.use_count, 0);
+    }
+
+    #[test]
+    fn unknown_malformed_and_revoked_links_look_the_same() {
+        let store = store();
+        set_stage(&store, 1, 4);
+        let token = issue(&store, 2);
+        assert!(matches!(
+            resolve(&store, "not-a-token").unwrap_err(),
+            DomainError::NotFound(_)
+        ));
+        assert!(matches!(
+            resolve(&store, &generate_token()).unwrap_err(),
+            DomainError::NotFound(_)
+        ));
+        let revoked = revoke_all(&store, "2026-12-25T11:00:00+08:00").unwrap();
+        assert_eq!(revoked, 1);
+        let err = resolve(&store, &token).unwrap_err();
+        match err {
+            DomainError::NotFound(message) => {
+                assert!(message.contains("无效或已撤销"));
+            }
+            other => panic!("expected NotFound, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn access_is_counted_and_status_reports_readiness() {
+        let store = store();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "INSERT INTO heirs (name, email, is_executor, created_at, updated_at)
+                     VALUES ('林若岚', 'heir@example.com', 1, 'now', 'now')",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT INTO heirs (name, email, is_executor, created_at, updated_at)
+                     VALUES ('无邮箱继承人', '', 0, 'now', 'now')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let before = status(&store).unwrap();
+        assert!(!before.released);
+        assert!(!before.trigger_enabled);
+        assert_eq!(before.heirs_with_email, 1);
+        assert!(before.links.is_empty());
+
+        set_stage(&store, 1, 4);
+        let token = issue(&store, 3);
+        let resolved = resolve(&store, &token).unwrap();
+        let first = record_access(&store, resolved.id, "2026-12-25T12:00:00+08:00").unwrap();
+        let second = record_access(&store, resolved.id, "2026-12-25T12:05:00+08:00").unwrap();
+        assert_eq!((first, second), (1, 2));
+
+        let after = status(&store).unwrap();
+        assert!(after.released);
+        assert!(after.trigger_enabled);
+        assert_eq!(after.links.len(), 1);
+        assert_eq!(after.links[0].use_count, 2);
+        assert_eq!(after.links[0].last_used_at, "2026-12-25T12:05:00+08:00");
+    }
+
+    #[test]
+    fn family_url_handles_empty_and_trailing_slash_base() {
+        let token = "a".repeat(TOKEN_LEN);
+        assert_eq!(family_url("", &token), format!("/family/{token}"));
+        assert_eq!(
+            family_url("https://legacy.example.com/", &token),
+            format!("https://legacy.example.com/family/{token}")
+        );
+    }
+}

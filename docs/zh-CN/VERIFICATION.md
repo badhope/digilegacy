@@ -48,6 +48,20 @@
 8. Web `npm run build`
 9. `node tools/bench/web-budget.mjs`
 
+## 0.0.36 家人领取页（DOM-08）（2026-12-25）
+
+- 目标：补上家人拿到通知之后的最后一公里。触发链进入阶段 4 时，最终通知正文附带只读领取页 `/family/<token>`；家人无需账号即可看到持有人、有效资产数、继承人联系人（姓名/关系/角色/电话/邮箱/说明）以及报告、清单、法律模板、家庭工具包四份交付物，全部复用后台同一渲染逻辑，页面不出现密码、私钥、恢复码或脚本。
+- 令牌与撤销：每次触发事件签发一次 256 位随机令牌，库里只存 SHA-256；同一事件重复求值幂等。安全签到在同一事务内撤销所有有效链接；持有人可在交付页二次确认后全部撤销。每次打开写 `handoff.access`、撤销写 `deliver.handoff.revoke` 审计，均不含原始令牌。
+- 访问控制：页面响应带 `no-store`、`no-referrer`、`noindex, nofollow`、`DENY`、`nosniff` 与 `default-src 'none'` CSP；未到阶段 4 返回 409，保险库锁定返回 423，未知、畸形、已撤销令牌统一返回同一 404“领取链接无效或已撤销”页且不含持有人姓名。
+- 控制台与概览：交付页新增“家人领取页”区，未触发时给出 DMS、继承人邮箱、通知渠道、`DIGILEGACY_PUBLIC_URL` 四项就绪清单及对应跳转；触发后列出链接状态、访问次数、最近访问与撤销结果。概览“接下来”先提示继承人缺邮箱与 DMS 未启用，再考虑签到推荐；历史里“非完整演练”可直达 `/planning`。
+- 新命令：`deliver.handoff.list`（读，`GET /api/v1/handoff`）与 `deliver.handoff.revoke`（写、审批边界、写审计，`POST /api/v1/handoff/revoke`），CLI 与 HTTP 可用，不暴露为 MCP 工具；`app.overview` 增 `triggerEnabled` 与 `heirsMissingEmail`。
+- Schema v21 新增 `handoff_links`（token_hash UNIQUE、trigger_event_id、created_at、last_used_at、use_count、revoked_at），表数 33；从 v20 / 32 表旧库启动自动迁移，原有 2 条资产、2 条演练与继承人数据保留。
+- 隔离库真实 API + Chromium：29/29 通过，覆盖旧库原地升级、未触发概览下一步、就绪清单 4 项、`PATCH /api/v1/trigger` 启用并触发进入阶段 4、通知正文含完整 `/family/<token>`（43 位 base64url）、领取页 200 与全部安全头且无脚本、桌面与 390px 无横向溢出、访问计数、二次确认撤销、旧链接 404 且不含“林若岚”、未知 43 位令牌与 `/family/short` 均 404 HTML、审计含 `handoff.access` 与 `deliver.handoff.revoke` 且不含原始令牌。证据：`docs/operations/measurements/handoff-e2e-0.0.36-2026-12-25.json`；截图在 `docs/assets/screenshots/0.0.36/`。
+- 门禁：`./tools/verify.sh` exit 0；**233 Rust + 107 Web**；**53 命令 / 23 工具 / 72 schema / 21 错误码**；schema v21 / 33 表；入口 98.04/99 KB，vendor 101.41/130 KB，单路由最大 22.48/24 KB（SettingsView；DeliverablesView 16.41 KB），JS gzip 127.99/128 KB，CSS 23.30/23.5 KB，总 151.29/152 KB。视觉基线仅 `deliverables-light.webp`（新增“去补全规划”链接）与 `overview-mobile.webp`（重编码差异）更新。
+- 真实 Chromium：18/18 路由，axe 0 违规，页面/API 0 错误，无横向溢出。证据：`docs/operations/measurements/live-browser-0.0.36-2026-12-25.json`。
+- 归档：`packages/digilegacy-0.0.36-linux-x86_64.tar.gz`（sha256 `4898d36f27b9b0c69cd76a1e9b686a33c0059b978c13bafc66753be60ada17b4`）；同目录 `.sha256` 为准，归档内也有 `SHA256SUMS`。干净机演练 12/12 PASS；证据 `docs/operations/measurements/install-0.0.36-2026-12-25.json`。`install.sh` 新增 `--public-url`，nginx 示例与 Vite 代理转发 `/family/`。
+- 边界：领取页依赖自托管实例在线，机器离线或断电时家人拿不到；链接是 bearer 链接，转发即视为持有，直到签到或撤销；无家属账号体系；152 条政策仍为 `unverified`，不构成法律意见；尚未在真实家庭试点。
+
 ## 0.0.35 家人演练（DOM-07）（2026-12-25）
 
 - 交付页新增「家人演练」：六个固定问题（找到交付包、看懂步骤、材料齐全、找到继承人、知道求助路径、独立走完），每项“能 / 不能”，可填卡点与建议；六题未答满时保存按钮禁用，服务端同样拒绝缺题或重复题的提交。

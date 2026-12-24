@@ -12,6 +12,7 @@ Usage: ./install.sh [options]
   --data-dir <dir>  Database, keys and checkpoints (default: <prefix>/data)
   --bind <addr>     API bind address (default: 127.0.0.1:8787)
   --token <token>   Platform write token; generated when omitted
+  --public-url <url> Public origin used in family handoff links (optional)
   --help            Show this help
 
 The installer keeps an existing etc/digilegacy.env on upgrade. It never prints
@@ -23,6 +24,7 @@ PREFIX=/opt/digilegacy
 DATA_DIR=
 BIND=127.0.0.1:8787
 TOKEN=
+PUBLIC_URL=
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -40,6 +42,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --token)
       TOKEN=${2:?--token requires a value}
+      shift 2
+      ;;
+    --public-url)
+      PUBLIC_URL=${2:?--public-url requires a value}
       shift 2
       ;;
     --help|-h)
@@ -69,6 +75,13 @@ DATA_DIR=${DATA_DIR%/}
   echo "bind must be host:port" >&2
   exit 2
 }
+if [[ -n "$PUBLIC_URL" ]]; then
+  [[ "$PUBLIC_URL" == http://* || "$PUBLIC_URL" == https://* ]] || {
+    echo "public URL must start with http:// or https://" >&2
+    exit 2
+  }
+  PUBLIC_URL=${PUBLIC_URL%/}
+fi
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 for required in \
@@ -127,6 +140,9 @@ done
 ENV_FILE="$PREFIX/etc/digilegacy.env"
 if [[ -f "$ENV_FILE" ]]; then
   echo "keeping existing $ENV_FILE"
+  if [[ -n "$PUBLIC_URL" ]]; then
+    echo "note: --public-url is only written to a new env file; add DIGILEGACY_PUBLIC_URL=$PUBLIC_URL to $ENV_FILE if it is missing"
+  fi
 else
   if [[ -z "$TOKEN" ]]; then
     TOKEN=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
@@ -137,8 +153,11 @@ DIGILEGACY_DB_KEY_FILE=$PREFIX/etc/db.key
 DIGILEGACY_CONFIG_KEY_FILE=$PREFIX/etc/config.key
 DIGILEGACY_BIND=$BIND
 DIGILEGACY_API_TOKEN=$TOKEN
-RUST_LOG=info
 EOF
+  if [[ -n "$PUBLIC_URL" ]]; then
+    echo "DIGILEGACY_PUBLIC_URL=$PUBLIC_URL" >> "$ENV_FILE"
+  fi
+  echo "RUST_LOG=info" >> "$ENV_FILE"
   chmod 0600 "$ENV_FILE"
   echo "wrote $ENV_FILE (mode 0600); the write token is not printed"
 fi

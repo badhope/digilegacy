@@ -501,6 +501,54 @@
       ]
     },
     {
+      "name": "deliver.handoff.list",
+      "domain": "deliver",
+      "summary": "读取家人领取页状态：是否已触发、就绪检查与已发链接",
+      "permission": "read",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/handoff.list.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke deliver.handoff.list",
+        "http": "GET /api/v1/handoff",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": false,
+      "errors": [
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "deliver.handoff.revoke",
+      "domain": "deliver",
+      "summary": "撤销全部尚未失效的家人领取链接（持有人仍健在时使用）",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/handoff.revoke.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke deliver.handoff.revoke",
+        "http": "POST /api/v1/handoff/revoke",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
       "name": "agent.runs.list",
       "domain": "agent",
       "summary": "列出 Agent 运行记录",

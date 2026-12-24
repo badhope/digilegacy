@@ -16,3 +16,17 @@ The sample does not terminate TLS itself; add `listen 443 ssl`,
 an upstream load balancer. If a proxy is placed in front of the outbound
 connection probes, see the runbook: those probes deliberately bypass
 `HTTP_PROXY` and `HTTPS_PROXY`.
+
+## Family handoff page (`/family/`)
+
+Set `DIGILEGACY_PUBLIC_URL` to the public origin of this deployment (for
+example `https://digilegacy.example.com`, no trailing slash) when starting the
+API. The final trigger notice embeds `<DIGILEGACY_PUBLIC_URL>/family/<token>`;
+without the variable the notice only carries the relative path, which the
+family cannot open on its own.
+
+`/family/` must be proxied to the API (the example block does this) instead of
+falling through to the SPA. The page is read-only, requires no login, and is
+served with `Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
+`X-Robots-Tag: noindex, nofollow` and a no-script CSP. A check-in or a manual
+revoke closes the link; an unknown or revoked link returns a plain 404 page.

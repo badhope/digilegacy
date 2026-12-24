@@ -28,10 +28,16 @@ const nextItems = computed(() => {
   if (data.value.heirsTotal === 0) {
     items.push({ key: "overview.next.heir", path: "/planning" });
   }
+  if (data.value.heirsMissingEmail > 0) {
+    items.push({ key: "overview.next.heirEmail", path: "/planning" });
+  }
+  if (!data.value.triggerEnabled) {
+    items.push({ key: "overview.next.trigger", path: "/planning" });
+  }
   if (data.value.drillsTotal === 0) {
     items.push({ key: "overview.next.drill", path: "/deliverables#drill" });
   }
-  if (items.length < 3) {
+  if (data.value.triggerEnabled && items.length < 3) {
     items.push({ key: "overview.next.checkin", path: "/planning" });
   }
   return items.slice(0, 3);

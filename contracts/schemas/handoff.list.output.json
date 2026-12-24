@@ -1,0 +1,68 @@
+{
+  "title": "HandoffStatus",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "released",
+    "triggerEnabled",
+    "heirsWithEmail",
+    "channelConfigured",
+    "publicBaseUrl",
+    "links"
+  ],
+  "properties": {
+    "released": {
+      "type": "boolean"
+    },
+    "triggerEnabled": {
+      "type": "boolean"
+    },
+    "heirsWithEmail": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "channelConfigured": {
+      "type": "boolean"
+    },
+    "publicBaseUrl": {
+      "type": "string"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "triggerEventId",
+          "createdAt",
+          "lastUsedAt",
+          "useCount",
+          "revokedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "triggerEventId": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "type": "string"
+          },
+          "useCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revokedAt": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -243,6 +243,9 @@ pub fn router(state: AppState) -> Router {
             patch(policy_provenance_set),
         )
         .route("/api/v1/deliverables/export", post(deliver_export))
+        .route("/api/v1/handoff", get(handoff_list))
+        .route("/api/v1/handoff/revoke", post(handoff_revoke))
+        .route("/family/{token}", get(family_handoff))
         .route("/api/v1/diagnostics/export", post(diagnostics_export))
         .route("/api/v1/exports/{job_id}", get(download_export))
         .route("/api/v1/jobs/{id}", get(job_detail))
@@ -746,6 +749,71 @@ async fn diagnostics_export(
     dispatch(&state, "diagnostics.export", json!({}), Some(&headers))
 }
 
+async fn handoff_list(State(state): State<AppState>) -> impl IntoResponse {
+    dispatch(&state, "deliver.handoff.list", json!({}), None)
+}
+
+async fn handoff_revoke(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
+    dispatch(&state, "deliver.handoff.revoke", json!({}), Some(&headers))
+}
+
+/// Public read-only family handoff page. The bearer token is the credential;
+/// every response is HTML, never JSON, and is marked no-store/no-referrer/noindex.
+async fn family_handoff(State(state): State<AppState>, Path(token): Path<String>) -> Response {
+    match state.app.family_handoff(&token) {
+        Ok(html) => family_html_response(StatusCode::OK, html),
+        Err(error) => {
+            let status = StatusCode::from_u16(error.http_status)
+                .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+            let (title, message) = match error.code.as_str() {
+                "NOT_FOUND" => ("领取链接无效或已撤销", error.message.clone()),
+                "CONFLICT" => ("领取页暂未开放", error.message.clone()),
+                "VAULT_LOCKED" => ("领取页暂时关闭", error.message.clone()),
+                _ => (
+                    "领取页暂时无法打开",
+                    "系统暂时无法打开领取页，请稍后再试。".to_string(),
+                ),
+            };
+            family_html_response(status, family_message_page(title, &message))
+        }
+    }
+}
+
+fn escape_family_text(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+fn family_html_response(status: StatusCode, html: String) -> Response {
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(header::CACHE_CONTROL, "no-store")
+        .header("referrer-policy", "no-referrer")
+        .header("x-robots-tag", "noindex, nofollow")
+        .header("x-content-type-options", "nosniff")
+        .header("x-frame-options", "DENY")
+        .header(
+            "content-security-policy",
+            "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        )
+        .body(Body::from(html))
+        .unwrap_or_else(|error| {
+            error_response(PlatformError::new("INTERNAL", error.to_string())).into_response()
+        })
+}
+
+fn family_message_page(title: &str, message: &str) -> String {
+    format!(
+        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"referrer\" content=\"no-referrer\"><title>{title}</title><style>body{{margin:0;background:#f4f2ec;color:#1f2a22;font-family:system-ui,-apple-system,'Noto Sans SC',sans-serif;line-height:1.75}}.box{{max-width:560px;margin:12vh auto 0;padding:0 20px}}h1{{font-family:Georgia,'Noto Serif SC',serif;font-size:24px;margin:0 0 10px}}.eyebrow{{margin:0 0 8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#667069}}p{{margin:0 0 12px}}a{{color:#2f4a38}}</style></head><body><main class=\"box\"><p class=\"eyebrow\">DigiLegacy · 家人领取页</p><h1>{title}</h1><p>{message}</p><p><a href=\"/\">返回 DigiLegacy 首页</a></p></main></body></html>",
+        title = escape_family_text(title),
+        message = escape_family_text(message),
+    )
+}
+
 async fn download_export(State(state): State<AppState>, Path(job_id): Path<String>) -> Response {
     match state.app.security_status() {
         Ok(status) if status["locked"].as_bool() == Some(true) => {
@@ -1030,7 +1098,7 @@ mod tests {
         assert_eq!(data["requests"]["total"], 1);
         assert_eq!(data["requests"]["status2xx"], 1);
         assert_eq!(data["latencyMs"]["p95"], 25);
-        assert_eq!(data["store"]["schemaVersion"], 20);
+        assert_eq!(data["store"]["schemaVersion"], 21);
         let text = data.to_string().to_lowercase();
         assert!(!text.contains("token"));
         assert!(!text.contains("secret"));
@@ -1240,7 +1308,7 @@ mod tests {
             .unwrap();
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["data"]["audit"]["valid"], true);
-        assert_eq!(body["data"]["store"]["schema_version"], 20);
+        assert_eq!(body["data"]["store"]["schema_version"], 21);
     }
 
     #[tokio::test]
@@ -1549,5 +1617,185 @@ mod tests {
         let (status, envelope) = dispatch(&app, "plan.get", json!({}), None);
         assert_eq!(status, StatusCode::OK);
         assert_eq!(envelope.0.data.as_ref().unwrap()["trigger"]["days"], 30);
+    }
+    #[tokio::test]
+    async fn handoff_routes_list_status_and_gate_revoke() {
+        let state = test_app_with_token(Some("test-token"));
+        let response = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/handoff")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        let data = &body["data"];
+        assert_eq!(data["released"], false);
+        assert_eq!(data["triggerEnabled"], false);
+        assert_eq!(data["heirsWithEmail"], 0);
+        assert_eq!(data["channelConfigured"], false);
+        assert_eq!(data["publicBaseUrl"], "");
+        assert!(data["links"].as_array().unwrap().is_empty());
+
+        let unauthorized = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/handoff/revoke")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from("{}"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(unauthorized.status(), StatusCode::UNAUTHORIZED);
+
+        let authorized = router(state)
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/handoff/revoke")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .header(header::AUTHORIZATION, "Bearer test-token")
+                    .body(Body::from("{}"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(authorized.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(authorized.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["data"]["revoked"], 0);
+    }
+
+    #[tokio::test]
+    async fn family_handoff_page_is_private_html_and_closes_on_stage_or_revoke() {
+        let state = test_app();
+        let token = "A".repeat(43);
+        let digest: String = {
+            use sha2::{Digest, Sha256};
+            Sha256::digest(token.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect()
+        };
+        state
+            .app
+            .store()
+            .write(|conn| {
+                conn.execute(
+                    "INSERT INTO heirs (name,email,is_executor,created_at,updated_at)
+                     VALUES ('林若岚','sister@example.com',1,'now','now')",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT INTO handoff_links (token_hash, trigger_event_id, created_at)
+                     VALUES (?1, 1, '2026-12-25T10:00:00+08:00')",
+                    [&digest],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+
+        // Issued but trigger not final yet: 409 HTML, never JSON.
+        let early = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/family/{token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(early.status(), StatusCode::CONFLICT);
+        assert_eq!(
+            early.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/html; charset=utf-8"
+        );
+        let bytes = axum::body::to_bytes(early.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("领取页暂未开放"));
+
+        state
+            .app
+            .store()
+            .write(|conn| {
+                conn.execute(
+                    "UPDATE dms_config SET enabled=1, trigger_stage=4 WHERE id=1",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let ok = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/family/{token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ok.status(), StatusCode::OK);
+        assert_eq!(
+            ok.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/html; charset=utf-8"
+        );
+        assert_eq!(ok.headers().get(header::CACHE_CONTROL).unwrap(), "no-store");
+        assert_eq!(ok.headers().get("referrer-policy").unwrap(), "no-referrer");
+        assert_eq!(
+            ok.headers().get("x-robots-tag").unwrap(),
+            "noindex, nofollow"
+        );
+        let bytes = axum::body::to_bytes(ok.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("林若岚"));
+        assert!(html.contains("不包含任何密码、私钥或恢复码"));
+        assert!(!html.contains("<script"));
+
+        let status = state.app.handoff_status(json!({})).unwrap();
+        assert_eq!(status["links"][0]["useCount"], 1);
+        assert_eq!(status["released"], true);
+
+        let (code, _) = dispatch(
+            &state,
+            "deliver.handoff.revoke",
+            json!({}),
+            Some(&write_headers("test-token")),
+        );
+        assert_eq!(
+            code,
+            StatusCode::UNAUTHORIZED,
+            "test_app has no write token"
+        );
+        state.app.handoff_revoke(json!({})).unwrap();
+        let gone = router(state)
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/family/{token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+        let bytes = axum::body::to_bytes(gone.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("领取链接无效或已撤销"));
+        assert!(!html.contains("林若岚"));
     }
 }

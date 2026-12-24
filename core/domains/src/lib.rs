@@ -1,4 +1,4 @@
-//! Domain services (DOM-01..07).
+//! Domain services (DOM-01..08).
 //!
 //! M0 only declares the domain map. Each domain gets its own module in M2 and
 //! may not import another domain's repository; cross-domain work goes through
@@ -12,6 +12,7 @@ pub mod audit;
 pub mod connections;
 pub mod discovery;
 pub mod drill;
+pub mod handoff;
 pub mod notify;
 pub mod overview;
 pub mod plan;
@@ -31,6 +32,7 @@ pub const DOMAINS: &[(&str, &str)] = &[
     ("DOM-05", "deliver"),
     ("DOM-06", "review"),
     ("DOM-07", "drill"),
+    ("DOM-08", "handoff"),
 ];
 
 pub const STATUS: &str = "m2-assets-plan-policy";

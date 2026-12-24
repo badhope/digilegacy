@@ -146,7 +146,9 @@ const MOCK_DATA: Record<string, unknown> = {
     ],
     "drillsTotal": 1,
     "drillsPassed": 0,
-    "lastDrillAt": "2026-11-18T10:12:00+08:00"
+    "lastDrillAt": "2026-11-18T10:12:00+08:00",
+    "triggerEnabled": true,
+    "heirsMissingEmail": 1
   },
   "audit.list": {
     "items": [
@@ -689,6 +691,18 @@ const MOCK_DATA: Record<string, unknown> = {
     "fileName": "job_demo_01.html",
     "downloadUrl": "/api/v1/exports/job_demo_01",
     "generatedAt": "2026-11-19T10:00:00+08:00"
+  },
+  "deliver.handoff.list": {
+    "released": false,
+    "triggerEnabled": true,
+    "heirsWithEmail": 2,
+    "channelConfigured": true,
+    "publicBaseUrl": "https://legacy.example.com",
+    "links": []
+  },
+  "deliver.handoff.revoke": {
+    "revoked": 1,
+    "revokedAt": "2026-12-25T17:30:00+08:00"
   },
   "agent.runs.list": {
     "items": [

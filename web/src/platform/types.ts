@@ -33,6 +33,8 @@ export interface Overview {
   drillsTotal: number;
   drillsPassed: number;
   lastDrillAt: string;
+  triggerEnabled: boolean;
+  heirsMissingEmail: number;
   modules: OverviewModule[];
   activity: OverviewActivity[];
 }
@@ -80,6 +82,29 @@ export interface DrillRecordInput {
   suggestions?: string;
   durationSeconds?: number;
   locale?: "zh-CN" | "en-US";
+}
+
+export interface HandoffLink {
+  id: number;
+  triggerEventId: number;
+  createdAt: string;
+  lastUsedAt: string;
+  useCount: number;
+  revokedAt: string;
+}
+
+export interface HandoffStatus {
+  released: boolean;
+  triggerEnabled: boolean;
+  heirsWithEmail: number;
+  channelConfigured: boolean;
+  publicBaseUrl: string;
+  links: HandoffLink[];
+}
+
+export interface HandoffRevokeResult {
+  revoked: number;
+  revokedAt: string;
 }
 
 export type AssetKind =

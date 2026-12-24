@@ -1,12 +1,12 @@
-//! Schema v20: family drill runs (DOM-07), replacing the unused v1 `drill_runs` stub.
+//! Schema v21: family handoff links (DOM-08) on top of v20 family drills.
 
 use chrono::Utc;
 use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
 
-pub const SCHEMA_VERSION: i64 = 20;
+pub const SCHEMA_VERSION: i64 = 21;
 pub const SCHEMA_SQL: &str = include_str!("schema.sql");
-pub const EXPECTED_TABLES: i64 = 32;
+pub const EXPECTED_TABLES: i64 = 33;
 
 fn checksum() -> String {
     let digest = Sha256::digest(SCHEMA_SQL.as_bytes());
@@ -144,7 +144,7 @@ pub fn apply_schema(conn: &Connection) -> rusqlite::Result<()> {
          VALUES (?1, ?2, ?3, ?4)",
         params![
             SCHEMA_VERSION,
-            "v20_family_drills",
+            "v21_family_handoff",
             checksum(),
             Utc::now().to_rfc3339()
         ],
@@ -170,7 +170,7 @@ mod tests {
     use rusqlite::Connection;
 
     #[test]
-    fn schema_is_v20_and_has_32_tables() {
+    fn schema_is_v21_and_has_33_tables() {
         let conn = Connection::open_in_memory().unwrap();
         apply_schema(&conn).unwrap();
         let version: i64 = conn
@@ -185,21 +185,21 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(count, EXPECTED_TABLES, "schema v20 必须正好 32 张表");
+        assert_eq!(count, EXPECTED_TABLES, "schema v21 必须正好 33 张表");
     }
 
     #[test]
-    fn migration_ledger_records_v20() {
+    fn migration_ledger_records_v21() {
         let conn = Connection::open_in_memory().unwrap();
         apply_schema(&conn).unwrap();
         let name: String = conn
             .query_row(
-                "SELECT name FROM schema_migrations WHERE version = 20",
+                "SELECT name FROM schema_migrations WHERE version = 21",
                 [],
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(name, "v20_family_drills");
+        assert_eq!(name, "v21_family_handoff");
     }
 
     #[test]
@@ -236,7 +236,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             builtin_after, 7,
-            "v20 seed must not resurrect deleted skills"
+            "builtin seed must not resurrect deleted skills"
         );
     }
 
@@ -324,7 +324,7 @@ mod tests {
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 20);
+        assert_eq!(version, SCHEMA_VERSION);
         let tables: i64 = conn
             .query_row(
                 "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
@@ -346,5 +346,57 @@ mod tests {
             (1, 0),
             "legacy stub row is dropped, real rows kept"
         );
+    }
+
+    #[test]
+    fn v20_database_gains_handoff_links_without_losing_rows() {
+        let conn = Connection::open_in_memory().unwrap();
+        let handoff_table = "\n-- DOM-08 family handoff: one bearing token per final trigger event.\n-- Only the SHA-256 hash is stored; the bearer URL is shown once in the\n-- final notification body and is never returned by any read command.\nCREATE TABLE IF NOT EXISTS handoff_links (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    token_hash TEXT NOT NULL UNIQUE,\n    trigger_event_id INTEGER NOT NULL DEFAULT 0,\n    created_at TEXT NOT NULL,\n    last_used_at TEXT DEFAULT '',\n    use_count INTEGER NOT NULL DEFAULT 0,\n    revoked_at TEXT DEFAULT ''\n);\n\nCREATE INDEX IF NOT EXISTS idx_handoff_links_event ON handoff_links(trigger_event_id);\n";
+        assert!(SCHEMA_SQL.contains(handoff_table), "schema fixture drift");
+        let v20 = SCHEMA_SQL.replacen(handoff_table, "", 1);
+        assert!(!v20.contains("handoff_links"));
+        conn.execute_batch(&v20).unwrap();
+        conn.execute(
+            "INSERT INTO platforms (id, name, category) VALUES (41, '升级前平台', 'account')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO digital_assets
+             (platform_id, account_description, category, estimated_value, created_at, updated_at, status)
+             VALUES (41, '升级前资产', 'account', 20, '2026-12-01T00:00:00+08:00', '2026-12-01T00:00:00+08:00', 'active')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO drill_runs (id, started_at, finished_at, result, check_count, checks_json, created_at)
+             VALUES ('drill_v20', '2026-12-25T02:40:00+08:00', '2026-12-25T02:44:00+08:00', 'passed', 6, '[]', '2026-12-25T02:44:00+08:00')",
+            [],
+        )
+        .unwrap();
+
+        apply_schema(&conn).unwrap();
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, 21);
+        let tables: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(tables, 33);
+        let assets: i64 = conn
+            .query_row("SELECT count(*) FROM digital_assets", [], |r| r.get(0))
+            .unwrap();
+        let drills: i64 = conn
+            .query_row("SELECT count(*) FROM drill_runs", [], |r| r.get(0))
+            .unwrap();
+        let links: i64 = conn
+            .query_row("SELECT count(*) FROM handoff_links", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!((assets, drills, links), (1, 1, 0));
     }
 }

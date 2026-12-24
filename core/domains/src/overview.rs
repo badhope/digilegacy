@@ -38,6 +38,8 @@ pub struct Overview {
     pub drills_total: i64,
     pub drills_passed: i64,
     pub last_drill_at: String,
+    pub trigger_enabled: bool,
+    pub heirs_missing_email: i64,
     pub modules: Vec<ModuleStatus>,
     pub activity: Vec<ActivityItem>,
 }
@@ -91,6 +93,10 @@ pub fn get(store: &Store) -> Result<Overview, DomainError> {
             let alerts =
                 approvals_pending + i64::from(!profile_exists) + i64::from(heirs_total == 0);
             let (drills_total, drills_passed, last_drill_at) = crate::drill::summary(conn)?;
+            let heirs_missing_email = count(
+                conn,
+                "SELECT count(*) FROM heirs WHERE trim(coalesce(email,'')) = ''",
+            )?;
 
             Ok(Overview {
                 workspace: "默认工作区".to_string(),
@@ -102,6 +108,8 @@ pub fn get(store: &Store) -> Result<Overview, DomainError> {
                 drills_total,
                 drills_passed,
                 last_drill_at,
+                trigger_enabled,
+                heirs_missing_email,
                 modules: vec![
                     ModuleStatus {
                         id: "assets".to_string(),
@@ -187,6 +195,8 @@ mod tests {
         assert_eq!(overview.assets_total, 1);
         assert_eq!(overview.heirs_total, 1);
         assert_eq!(overview.completion, 50);
+        assert!(!overview.trigger_enabled);
+        assert_eq!(overview.heirs_missing_email, 1);
         assert_eq!(overview.activity.len(), 1);
     }
 }

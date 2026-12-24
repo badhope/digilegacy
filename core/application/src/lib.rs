@@ -15,6 +15,7 @@ pub mod builtin_mcp;
 pub mod connections_health;
 pub mod deliver;
 pub mod drills;
+pub mod handoff;
 pub mod harness;
 pub mod jobs;
 pub mod policy_sync;
@@ -305,6 +306,8 @@ impl Application {
             "notifications.list" => self.notifications_list(args),
             "notifications.send" => self.notifications_send(args),
             "deliver.export" => self.deliver_export(args),
+            "deliver.handoff.list" => self.handoff_status(args),
+            "deliver.handoff.revoke" => self.handoff_revoke(args),
             "diagnostics.export" => self.diagnostics_export(),
             "security.status" => self.security_status(),
             "security.unlock" => self.security_unlock(args),
@@ -513,7 +516,8 @@ impl Application {
             .unwrap_or(30);
         let checked = now.to_rfc3339();
         let next = (now + chrono::Duration::days(interval)).to_rfc3339();
-        self.store
+        let revoked = self
+            .store
             .write(|conn| {
                 let tx = conn.transaction()?;
                 tx.execute(
@@ -528,11 +532,18 @@ impl Application {
                     "INSERT INTO trigger_events (created_at, kind, stage, detail) VALUES (?1,'checkin',0,'签到，重置触发计时')",
                     [&checked],
                 )?;
+                let revoked = digilegacy_domains::handoff::revoke_all_in(&tx, &checked)?;
                 tx.commit()?;
-                Ok(())
+                Ok(revoked)
             })
             .map_err(|e| PlatformError::new("INTERNAL", e.to_string()))?;
         self.audit("trigger.checkin", "")?;
+        if revoked > 0 {
+            self.audit(
+                "deliver.handoff.revoke",
+                &format!("by=checkin;revoked={revoked}"),
+            )?;
+        }
         Ok(json!({
             "checkedInAt": checked,
             "nextCheckAt": next,
@@ -1403,7 +1414,7 @@ mod tests {
 
         let meta = app.security_checkpoint("before-upgrade").unwrap();
         let id = meta["id"].as_str().unwrap().to_string();
-        assert_eq!(meta["schema_version"], 20);
+        assert_eq!(meta["schema_version"], 21);
         assert_eq!(
             app.security_checkpoints()
                 .unwrap()
@@ -2029,8 +2040,8 @@ mod tests {
         let app = app();
         let data = app.dispatch("diagnostics.export", json!({})).unwrap();
         assert_eq!(data["audit"]["valid"], true);
-        assert_eq!(data["store"]["schema_version"], 20);
-        assert_eq!(data["store"]["table_count"], 32);
+        assert_eq!(data["store"]["schema_version"], 21);
+        assert_eq!(data["store"]["table_count"], 33);
         assert!(data["rows"].get("audit_log").is_some());
         let text = data.to_string();
         assert!(!text.contains("secret_value"));

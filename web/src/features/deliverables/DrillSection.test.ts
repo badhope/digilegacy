@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { RouterLinkStub, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DrillPage, DrillRun, Envelope } from "@/platform/types";
 import { platformClient } from "@/platform/client";
@@ -51,7 +51,7 @@ describe("DrillSection", () => {
         total: 2,
       }),
     );
-    const wrapper = mount(DrillSection);
+    const wrapper = mount(DrillSection, { global: { stubs: { RouterLink: RouterLinkStub } } });
     await flushPromises();
 
     expect(wrapper.text()).toContain("演练历史");
@@ -65,7 +65,7 @@ describe("DrillSection", () => {
     const record = vi.spyOn(platformClient, "recordDrill").mockResolvedValue(
       envelope(run({ id: "drill_saved", result: "passed", blockerCount: 0 })),
     );
-    const wrapper = mount(DrillSection);
+    const wrapper = mount(DrillSection, { global: { stubs: { RouterLink: RouterLinkStub } } });
     await flushPromises();
     expect(wrapper.text()).toContain("还没有演练记录");
 
@@ -104,7 +104,7 @@ describe("DrillSection", () => {
       details: null,
       traceId: "test",
     });
-    const wrapper = mount(DrillSection);
+    const wrapper = mount(DrillSection, { global: { stubs: { RouterLink: RouterLinkStub } } });
     await flushPromises();
     await wrapper.find(".drill-head button").trigger("click");
     for (const question of wrapper.findAll(".drill-question")) {

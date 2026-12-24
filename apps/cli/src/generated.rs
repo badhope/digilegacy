@@ -21,6 +21,8 @@ pub const COMMAND_LINES: &[&str] = &[
     "policies candidates decide",
     "trigger checkin",
     "deliver export",
+    "invoke deliver.handoff.list",
+    "invoke deliver.handoff.revoke",
     "runs list",
     "runs get",
     "runs start",

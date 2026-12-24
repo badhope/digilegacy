@@ -6,6 +6,7 @@ import AppIcon from "@/shared/icons/AppIcon.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import DrillSection from "./DrillSection.vue";
+import HandoffSection from "./HandoffSection.vue";
 import { useI18n } from "@/platform/i18n";
 import { platformClient } from "@/platform/client";
 import type { DeliverableExport, JobDetail } from "@/platform/types";
@@ -219,6 +220,8 @@ onMounted(() => {
     </div>
 
     <DrillSection />
+
+    <HandoffSection />
   </div>
 </template>
 

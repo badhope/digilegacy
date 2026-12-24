@@ -178,9 +178,24 @@ pub fn enqueue_final(conn: &Connection, at: &str, event_id: i64) -> rusqlite::Re
         [],
         |r| r.get(0),
     )?;
+    let handoff_token = crate::handoff::issue_for_event(conn, at, event_id)?;
+    let handoff_block = match handoff_token {
+        Some(token) => {
+            let base = crate::handoff::public_base_url();
+            let url = crate::handoff::family_url(&base, &token);
+            if base.is_empty() {
+                format!(
+                    "\n\n家人领取页（只读，无需登录）：{url}\n\n注意：平台尚未配置对外地址（DIGILEGACY_PUBLIC_URL），请把上面的路径接在平台对外地址之后，再发给家人。"
+                )
+            } else {
+                format!("\n\n家人领取页（只读，无需登录）：{url}")
+            }
+        }
+        None => String::new(),
+    };
     let subject = "DigiLegacy 最终交付通知".to_string();
     let body = format!(
-        "{holder} 的数字遗产触发链已进入最终交付阶段（{at}）。\n\n当前登记的有效资产：{asset_count} 项。请按平台内的资产清单、继承人与交付物执行；登录控制台查看完整信息。"
+        "{holder} 的数字遗产触发链已进入最终交付阶段（{at}）。\n\n当前登记的有效资产：{asset_count} 项。请打开家人领取页查看资产清单、办理步骤与交付物。本页只读，不包含密码、私钥或恢复码，请仅转发给信任的家人。{handoff_block}\n\n也可以登录控制台查看完整信息。"
     );
 
     let mut recipients = recipient_rows(conn)?;

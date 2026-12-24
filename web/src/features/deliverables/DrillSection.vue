@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
+import { RouterLink } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
@@ -239,7 +240,10 @@ onUnmounted(() => {
             <StatusPill :tone="toneFor(run.result)" :label="t(`drills.result.${run.result}`)" />
             <span class="mono drill-run-time">{{ formatTime(run.finishedAt) }}</span>
             <span class="drill-run-meta">{{ t("drills.run.meta", { platforms: run.platformCount, blockers: run.blockerCount }) }}</span>
-            <span v-if="!run.planComplete" class="drill-run-flag">{{ t("drills.incomplete") }}</span>
+            <span v-if="!run.planComplete" class="drill-run-flag">
+              {{ t("drills.incomplete") }}
+              <RouterLink class="drill-run-fix" to="/planning">{{ t("drills.planFix") }}</RouterLink>
+            </span>
           </div>
           <p v-if="run.blockers" class="drill-run-text"><strong>{{ t("drills.blockers") }}</strong>{{ run.blockers }}</p>
           <p v-if="run.suggestions" class="drill-run-text"><strong>{{ t("drills.suggestions") }}</strong>{{ run.suggestions }}</p>
@@ -470,6 +474,12 @@ onUnmounted(() => {
   border-radius: 999px;
   color: var(--muted);
   font-size: 10px;
+}
+
+.drill-run-fix {
+  margin-left: 6px;
+  color: var(--accent-strong);
+  text-decoration: underline;
 }
 
 .drill-run-text {

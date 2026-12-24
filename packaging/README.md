@@ -74,3 +74,12 @@ The archive includes `tools/policies/source_audit.py`. It needs Python 3 and the
 
 The default keeps the database and checkpoints. Add `--purge-data` only after a
 verified backup exists.
+
+## Family handoff URL
+
+Pass `--public-url https://your.domain` to `install.sh` (new installs only; on
+upgrade add `DIGILEGACY_PUBLIC_URL=https://your.domain` to
+`etc/digilegacy.env` and restart). This is the public origin used in the final
+trigger notice's read-only family link. Without it the notice carries only the
+relative path `/family/<token>`, which family members cannot open by
+themselves. The nginx sample already proxies `/family/` to the API.
