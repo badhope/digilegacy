@@ -10,7 +10,7 @@ import SkeletonBlock from "@/shared/ui/SkeletonBlock.vue";
 import { useI18n } from "@/platform/i18n";
 import { platformClient } from "@/platform/client";
 import { useResource } from "@/platform/useResource";
-import type { AssetKind, HandoffStatus, OverviewActivity } from "@/platform/types";
+import type { Approval, AssetKind, DemoStatus, DemoTriggerResult, HandoffCheckup, HandoffStatus, OverviewActivity } from "@/platform/types";
 import type { IconName } from "@/shared/icons/paths";
 import { assetKindLabel } from "@/features/assets/model";
 import { loadOverview } from "./api";
@@ -21,8 +21,74 @@ const { data, loading, error, reload } = useResource(loadOverview);
 
 const handoff = ref<HandoffStatus | null>(null);
 const handoffLoading = ref(true);
+const demo = ref<DemoStatus | null>(null);
+const demoBusy = ref<"" | "load" | "reset" | "trigger">("");
+const demoError = ref("");
+const triggerResult = ref<DemoTriggerResult | null>(null);
+const copied = ref(false);
+const checkup = ref<HandoffCheckup | null>(null);
+const checkupLoading = ref(true);
+const checkupError = ref("");
+const fixBusy = ref(false);
+const fixError = ref("");
+const fixNotice = ref("");
+const fixDone = ref(false);
+const pendingLabel = ref("");
+const activeRunId = ref("");
+const activeApproval = ref<Approval | null>(null);
+const approveBusy = ref(false);
 const RING_RADIUS = 50;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+const checkupRingOffset = computed(() => {
+  const value = Math.min(100, Math.max(0, checkup.value?.score ?? 0));
+  return RING_CIRCUMFERENCE * (1 - value / 100);
+});
+
+const gradeLabel = computed(() => {
+  const score = checkup.value?.score ?? 0;
+  if (score >= 85) return t("overview.checkup.grade.ready");
+  if (score >= 60) return t("overview.checkup.grade.steady");
+  return t("overview.checkup.grade.needsWork");
+});
+
+const demoSteps = computed(() => {
+  const active = demo.value;
+  if (!active) return [];
+  return [
+    { key: "seed", label: t("overview.demo.step.seed"), done: active.demoMode },
+    {
+      key: "checkup",
+      label: t("overview.demo.step.checkup"),
+      done: active.demoMode && (fixDone.value || (!!checkup.value && checkup.value.fixSteps.length === 0)),
+    },
+    { key: "trigger", label: t("overview.demo.step.trigger"), done: active.triggered },
+    { key: "family", label: t("overview.demo.step.family"), done: active.triggered && active.familyPath !== "" },
+  ];
+});
+
+function severityLabel(severity: string): string {
+  if (severity === "critical") return t("overview.checkup.severity.critical");
+  if (severity === "warning") return t("overview.checkup.severity.warning");
+  return t("overview.checkup.severity.info");
+}
+
+function severityIcon(severity: string): IconName {
+  if (severity === "critical") return "alert";
+  if (severity === "warning") return "shield";
+  return "info";
+}
+
+function severityCount(severity: string): number {
+  return checkup.value?.findings.filter((finding) => finding.severity === severity).length ?? 0;
+}
+
+function severityWidth(severity: string): string {
+  const total = checkup.value?.findings.length ?? 0;
+  const count = severityCount(severity);
+  if (!total || !count) return "0%";
+  return `${Math.max(8, Math.round((count / total) * 100))}%`;
+}
 
 const nextItems = computed(() => {
   if (!data.value) return [];
@@ -214,8 +280,205 @@ async function loadHandoff() {
   }
 }
 
+async function loadCheckup() {
+  checkupLoading.value = true;
+  checkupError.value = "";
+  try {
+    const envelope = await platformClient.handoffCheckup();
+    if (envelope.success && envelope.data) {
+      checkup.value = envelope.data;
+      if (!envelope.data.fixSteps.length) activeApproval.value = null;
+    } else {
+      checkupError.value = envelope.message || envelope.code;
+    }
+  } catch {
+    checkupError.value = t("error.generic");
+  } finally {
+    checkupLoading.value = false;
+  }
+}
+
+async function loadDemo() {
+  try {
+    const envelope = await platformClient.getDemo();
+    if (envelope.success && envelope.data) demo.value = envelope.data;
+  } catch {
+    // Demo entry is optional; the normal overview stays usable without it.
+  }
+}
+
+async function loadPendingApproval(runId: string) {
+  try {
+    const envelope = await platformClient.listApprovals({ status: "pending", limit: 50 });
+    if (envelope.success && envelope.data) {
+      activeApproval.value = envelope.data.items.find((item) => item.runId === runId && item.status === "pending") ?? null;
+    }
+  } catch {
+    activeApproval.value = null;
+  }
+}
+
+async function loadSample() {
+  if (demoBusy.value) return;
+  demoBusy.value = "load";
+  demoError.value = "";
+  const envelope = await platformClient.loadDemo();
+  if (envelope.success && envelope.data) {
+    demo.value = envelope.data;
+    triggerResult.value = null;
+    fixNotice.value = "";
+    fixDone.value = false;
+    activeApproval.value = null;
+    pendingLabel.value = "";
+    activeRunId.value = "";
+    await Promise.all([loadCheckup(), loadHandoff(), reload()]);
+  } else {
+    demoError.value = t("overview.demo.error", { message: envelope.message || envelope.code });
+  }
+  demoBusy.value = "";
+}
+
+async function resetSample() {
+  if (demoBusy.value) return;
+  demoBusy.value = "reset";
+  demoError.value = "";
+  const envelope = await platformClient.resetDemo();
+  if (envelope.success && envelope.data) {
+    demo.value = envelope.data;
+    triggerResult.value = null;
+    fixNotice.value = "";
+    fixDone.value = false;
+    activeApproval.value = null;
+    pendingLabel.value = "";
+    activeRunId.value = "";
+    await Promise.all([loadCheckup(), loadHandoff(), reload()]);
+  } else {
+    demoError.value = t("overview.demo.error", { message: envelope.message || envelope.code });
+  }
+  demoBusy.value = "";
+}
+
+async function triggerSample() {
+  if (demoBusy.value) return;
+  demoBusy.value = "trigger";
+  demoError.value = "";
+  const envelope = await platformClient.triggerDemo();
+  if (envelope.success && envelope.data) {
+    triggerResult.value = envelope.data;
+    await Promise.all([loadDemo(), loadHandoff(), reload()]);
+    if (demo.value) demo.value = { ...demo.value, triggered: true, familyPath: envelope.data.familyPath };
+  } else {
+    demoError.value = t("overview.demo.error", { message: envelope.message || envelope.code });
+  }
+  demoBusy.value = "";
+}
+
+async function copyFamilyLink() {
+  const path = demo.value?.familyPath ?? "";
+  if (!path) return;
+  const absolute = `${window.location.origin}${path}`;
+  try {
+    await navigator.clipboard.writeText(absolute);
+    copied.value = true;
+    window.setTimeout(() => {
+      copied.value = false;
+    }, 1800);
+  } catch {
+    copied.value = false;
+  }
+}
+
+async function startFix() {
+  const steps = checkup.value?.fixSteps ?? [];
+  if (!steps.length || fixBusy.value) return;
+  fixBusy.value = true;
+  fixError.value = "";
+  fixNotice.value = "";
+  fixDone.value = false;
+  activeApproval.value = null;
+  pendingLabel.value = steps[0]?.label ?? "";
+  try {
+    const envelope = await platformClient.startRun(
+      t("overview.checkup.agentTask"),
+      steps.map((step) => ({ tool: step.tool, args: step.args })),
+      20,
+      Math.max(1, steps.length),
+    );
+    if (!envelope.success || !envelope.data) {
+      fixError.value = t("overview.checkup.agentError", { message: envelope.message || envelope.code });
+      return;
+    }
+    const run = envelope.data;
+    activeRunId.value = run.id;
+    if (run.status === "waiting_approval") {
+      await loadPendingApproval(run.id);
+      if (!activeApproval.value) {
+        fixError.value = t("overview.checkup.agentError", { message: t("overview.checkup.approvalMissing") });
+      }
+    } else if (run.status === "succeeded") {
+      fixDone.value = true;
+      fixNotice.value = t("overview.checkup.fixedNotice");
+      await Promise.all([loadCheckup(), reload()]);
+    } else {
+      fixError.value = t("overview.checkup.agentError", { message: run.finalText || run.status });
+    }
+  } catch {
+    fixError.value = t("overview.checkup.agentError", { message: t("error.generic") });
+  } finally {
+    fixBusy.value = false;
+  }
+}
+
+async function waitForFixRun(runId: string): Promise<string> {
+  if (!runId || runId.startsWith("run_fix")) return "succeeded";
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    const envelope = await platformClient.getRun(runId);
+    if (envelope.success && envelope.data) {
+      const status = envelope.data.status;
+      if (status === "succeeded" || status === "failed" || status === "rejected" || status === "cancelled") {
+        return status;
+      }
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 150));
+  }
+  return "";
+}
+
+async function decideFix(decision: "approve" | "reject") {
+  const approval = activeApproval.value;
+  if (!approval || approveBusy.value) return;
+  approveBusy.value = true;
+  fixError.value = "";
+  try {
+    const envelope = await platformClient.decideApproval(approval.id, decision, t("overview.checkup.decisionReason"));
+    if (!envelope.success) {
+      fixError.value = t("overview.checkup.agentError", { message: envelope.message || envelope.code });
+      return;
+    }
+    activeApproval.value = null;
+    if (decision === "approve") {
+      const outcome = await waitForFixRun(activeRunId.value);
+      if (outcome === "failed" || outcome === "cancelled" || outcome === "rejected") {
+        fixError.value = t("overview.checkup.agentError", { message: outcome });
+      } else {
+        fixDone.value = true;
+        fixNotice.value = t("overview.checkup.fixedNotice");
+      }
+    } else {
+      fixNotice.value = t("overview.checkup.rejectedNotice");
+    }
+    await Promise.all([loadCheckup(), reload()]);
+  } catch {
+    fixError.value = t("overview.checkup.agentError", { message: t("error.generic") });
+  } finally {
+    approveBusy.value = false;
+  }
+}
+
 onMounted(() => {
   void loadHandoff();
+  void loadCheckup();
+  void loadDemo();
 });
 </script>
 
@@ -259,50 +522,224 @@ onMounted(() => {
     />
 
     <template v-else-if="data">
-      <section class="hero-card" aria-labelledby="hero-title">
-        <div class="hero-ring">
-          <div
-            class="ring-wrap"
-            role="img"
-            :aria-label="`${t('overview.hero.score')} ${data.completion}%`"
-          >
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="ring-track" cx="60" cy="60" :r="RING_RADIUS" />
-              <circle
-                class="ring-value"
-                cx="60"
-                cy="60"
-                :r="RING_RADIUS"
-                :stroke-dasharray="RING_CIRCUMFERENCE"
-                :stroke-dashoffset="ringOffset"
-                transform="rotate(-90 60 60)"
-              />
-            </svg>
-            <div class="ring-copy">
-              <strong>{{ data.completion }}</strong>
-              <small>%</small>
+      <section v-if="demo && demo.demoMode" class="demo-panel" aria-labelledby="demo-title">
+        <div class="demo-head">
+          <div>
+            <span class="demo-kicker">{{ t("overview.demo.eyebrow") }}</span>
+            <h2 id="demo-title">{{ t("overview.demo.title") }}</h2>
+            <p>{{ t("overview.demo.desc") }}</p>
+          </div>
+          <div class="demo-actions">
+            <AppButton variant="ghost" :disabled="demoBusy !== ''" @click="resetSample">
+              {{ demoBusy === "reset" ? t("overview.demo.working") : t("overview.demo.reset") }}
+            </AppButton>
+            <AppButton v-if="!demo.triggered" variant="primary" :disabled="demoBusy !== ''" @click="triggerSample">
+              {{ demoBusy === "trigger" ? t("overview.demo.triggering") : t("overview.demo.trigger") }}
+            </AppButton>
+            <a v-else class="demo-open" :href="demo.familyPath" target="_blank" rel="noopener">
+              {{ t("overview.demo.openFamily") }}
+              <AppIcon name="external" :size="15" />
+            </a>
+          </div>
+        </div>
+        <ol class="demo-steps">
+          <li v-for="(step, index) in demoSteps" :key="step.key" :class="{ 'is-done': step.done }">
+            <span class="demo-step-node">
+              <AppIcon v-if="step.done" name="check" :size="13" />
+              <template v-else>{{ index + 1 }}</template>
+            </span>
+            {{ step.label }}
+          </li>
+        </ol>
+        <div v-if="demo.triggered" class="demo-result">
+          <div>
+            <strong>{{ t("overview.demo.triggeredTitle") }}</strong>
+            <p v-if="triggerResult">
+              {{
+                t("overview.demo.triggeredMeta", {
+                  notifications: triggerResult.notifications,
+                  events: triggerResult.events,
+                })
+              }}
+            </p>
+            <p v-else>{{ t("overview.demo.triggeredMetaSimple") }}</p>
+            <code>{{ demo.familyPath }}</code>
+          </div>
+          <button type="button" class="visual-link copy-link" @click="copyFamilyLink">
+            {{ copied ? t("overview.demo.copied") : t("overview.demo.copy") }}
+          </button>
+        </div>
+        <p v-else class="demo-hint">{{ t("overview.demo.triggerHint") }}</p>
+        <p v-if="demoError" class="inline-error" role="alert">{{ demoError }}</p>
+      </section>
+
+      <section v-else-if="demo && !demo.hasData && data.assetsTotal === 0" class="demo-panel is-welcome" aria-labelledby="demo-welcome-title">
+        <div>
+          <span class="demo-kicker">{{ t("overview.demo.eyebrow") }}</span>
+          <h2 id="demo-welcome-title">{{ t("overview.demo.welcomeTitle") }}</h2>
+          <p>{{ t("overview.demo.welcomeDesc") }}</p>
+          <p v-if="demoError" class="inline-error" role="alert">{{ demoError }}</p>
+        </div>
+        <div class="demo-actions">
+          <AppButton variant="primary" :disabled="demoBusy !== ''" @click="loadSample">
+            {{ demoBusy === "load" ? t("overview.demo.loading") : t("overview.demo.load") }}
+          </AppButton>
+        </div>
+      </section>
+
+      <section class="checkup-card" aria-labelledby="checkup-title">
+        <div class="checkup-score">
+          <div v-if="checkupLoading" class="checkup-loading">
+            <SkeletonBlock width="112px" height="112px" />
+            <div class="checkup-loading-copy">
+              <SkeletonBlock width="120px" height="14px" />
+              <SkeletonBlock width="190px" height="26px" />
+              <SkeletonBlock width="220px" height="14px" />
             </div>
           </div>
-          <div class="hero-ring-copy">
-            <span class="hero-label">{{ t("overview.hero.score") }}</span>
-            <h2 id="hero-title">
-              {{
-                remainingStages === 0
-                  ? t("overview.hero.allDone")
-                  : t("overview.hero.stepsLeft", { count: remainingStages })
-              }}
-            </h2>
-            <span class="hero-sub">
-              {{
-                remainingStages === 0
-                  ? t("overview.hero.complete")
-                  : t("overview.hero.remaining")
-              }}
-            </span>
-            <span class="hero-workspace">{{ data.workspace }}</span>
+          <template v-else-if="checkup">
+            <div class="ring-wrap" role="img" :aria-label="`${t('overview.checkup.scoreLabel')} ${checkup.score}`">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="ring-track" cx="60" cy="60" :r="RING_RADIUS" />
+                <circle
+                  class="ring-value"
+                  cx="60"
+                  cy="60"
+                  :r="RING_RADIUS"
+                  :stroke-dasharray="RING_CIRCUMFERENCE"
+                  :stroke-dashoffset="checkupRingOffset"
+                  transform="rotate(-90 60 60)"
+                />
+              </svg>
+              <div class="ring-copy">
+                <strong>{{ checkup.score }}</strong>
+                <small>/100</small>
+              </div>
+            </div>
+            <div class="checkup-score-copy">
+              <span class="checkup-label">{{ t("overview.checkup.scoreLabel") }}</span>
+              <h2 id="checkup-title">{{ gradeLabel }}</h2>
+              <p class="checkup-summary">{{ checkup.summary }}</p>
+              <div class="checkup-stats">
+                <span>{{ t("overview.checkup.statAssets", { ready: checkup.assetsReady, total: checkup.assetsScanned }) }}</span>
+                <span>{{ t("overview.checkup.statHeirs", { ready: checkup.heirsReady, total: checkup.heirsTotal }) }}</span>
+                <span class="checkup-workspace">{{ data.workspace }}</span>
+              </div>
+              <div v-if="checkup.findings.length" class="severity-bars" :aria-label="t('overview.checkup.findingsTitle')">
+                <div v-for="severity in ['critical', 'warning', 'info']" :key="severity" class="severity-bar-row">
+                  <span>{{ severityLabel(severity) }}</span>
+                  <span class="severity-track" aria-hidden="true">
+                    <span class="severity-fill" :class="`fill-${severity}`" :style="{ width: severityWidth(severity) }" />
+                  </span>
+                  <strong>{{ severityCount(severity) }}</strong>
+                </div>
+              </div>
+            </div>
+          </template>
+          <div v-else class="checkup-unavailable">
+            <p>{{ checkupError || t("overview.checkup.unavailable") }}</p>
+            <AppButton variant="secondary" size="sm" @click="loadCheckup">{{ t("overview.checkup.retry") }}</AppButton>
           </div>
         </div>
 
+        <div class="checkup-body">
+          <header class="checkup-body-head">
+            <div>
+              <span class="checkup-label">{{ t("overview.checkup.findingsTitle") }}</span>
+              <h3 v-if="checkup">
+                {{
+                  checkup.findings.length
+                    ? t("overview.checkup.findingsCount", { count: checkup.findings.length })
+                    : t("overview.checkup.allClearShort")
+                }}
+              </h3>
+            </div>
+            <AppButton
+              v-if="checkup && checkup.fixSteps.length"
+              variant="primary"
+              :disabled="fixBusy || approveBusy"
+              @click="startFix"
+            >
+              <AppIcon name="agent" :size="16" />
+              {{ fixBusy ? t("overview.checkup.agentWorking") : t("overview.checkup.agentFix", { count: checkup.fixSteps.length }) }}
+            </AppButton>
+          </header>
+
+          <div v-if="checkupLoading" class="checkup-skeleton">
+            <SkeletonBlock width="100%" height="88px" />
+            <SkeletonBlock width="100%" height="72px" />
+          </div>
+          <template v-else-if="checkup">
+            <ul v-if="checkup.findings.length" class="finding-list">
+              <li v-for="finding in checkup.findings" :key="finding.id" class="finding-row" :class="`severity-${finding.severity}`">
+                <span class="finding-icon" aria-hidden="true">
+                  <AppIcon :name="severityIcon(finding.severity)" :size="16" />
+                </span>
+                <div class="finding-copy">
+                  <div class="finding-title-line">
+                    <strong>{{ finding.title }}</strong>
+                    <span class="finding-tag severity-tag">{{ severityLabel(finding.severity) }}</span>
+                    <span v-if="finding.autoFixable" class="finding-tag auto-tag">{{ t("overview.checkup.finding.autoTag") }}</span>
+                  </div>
+                  <p>{{ finding.detail }}</p>
+                  <span class="finding-suggestion">{{ finding.suggestion }}</span>
+                </div>
+                <button type="button" class="finding-open" @click="router.push(finding.actionRoute)">
+                  {{ t("overview.checkup.finding.open") }}
+                  <AppIcon name="chevron-right" :size="16" />
+                </button>
+              </li>
+            </ul>
+            <p v-else class="all-clear">
+              <AppIcon name="check" :size="17" />
+              {{ t("overview.checkup.allClear") }}
+            </p>
+
+            <div v-if="activeApproval" class="approval-box">
+              <div class="approval-head">
+                <span class="approval-icon" aria-hidden="true"><AppIcon name="agent" :size="18" /></span>
+                <div>
+                  <strong>{{ t("overview.checkup.approvalTitle") }}</strong>
+                  <p v-if="pendingLabel">{{ pendingLabel }}</p>
+                </div>
+              </div>
+              <p class="approval-hint">{{ t("overview.checkup.approvalHint") }}</p>
+              <pre v-if="activeApproval.diff" class="approval-diff">{{ activeApproval.diff }}</pre>
+              <div class="approval-actions">
+                <AppButton variant="ghost" :disabled="approveBusy" @click="decideFix('reject')">
+                  {{ t("overview.checkup.reject") }}
+                </AppButton>
+                <AppButton variant="primary" :disabled="approveBusy" @click="decideFix('approve')">
+                  {{ approveBusy ? t("overview.checkup.approveBusy") : t("overview.checkup.approve") }}
+                </AppButton>
+              </div>
+            </div>
+
+            <p v-if="fixNotice" class="fix-notice" role="status">
+              <AppIcon name="check" :size="15" />
+              {{ fixNotice }}
+            </p>
+            <p v-if="fixError" class="inline-error" role="alert">{{ fixError }}</p>
+
+            <footer v-if="activeRunId" class="checkup-foot">
+              <button type="button" class="visual-link" @click="router.push(`/automation/runs/${activeRunId}`)">
+                {{ t("overview.checkup.viewRun") }}
+                <AppIcon name="arrow-right" :size="14" />
+              </button>
+              <button type="button" class="visual-link muted-link" @click="loadCheckup">
+                {{ t("overview.checkup.retry") }}
+              </button>
+            </footer>
+          </template>
+          <p v-else class="inline-error">{{ checkupError || t("overview.checkup.unavailable") }}</p>
+        </div>
+      </section>
+
+      <section class="stage-panel">
+        <div class="stage-panel-head">
+          <span class="checkup-label">{{ t("overview.stagePanel.eyebrow") }}</span>
+          <p>{{ t("overview.stagePanel.hint") }}</p>
+        </div>
         <ol class="stage-track">
           <li v-for="(stage, index) in stages" :key="stage.key" class="stage-item">
             <button
@@ -397,6 +834,7 @@ onMounted(() => {
                 {{ item.label }}
               </li>
             </ul>
+            <p v-if="demo?.demoMode && demo.triggered" class="visual-foot">{{ t("overview.handoff.demoSandbox") }}</p>
             <button type="button" class="visual-link" @click="router.push('/deliverables#handoff')">
               {{ t("overview.handoff.open") }}
               <AppIcon name="arrow-right" :size="14" />
@@ -502,12 +940,184 @@ onMounted(() => {
   background: var(--surface);
 }
 
-.hero-card {
+.demo-panel {
   display: grid;
-  grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.65fr);
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 20px 22px;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--clay) 12%, transparent) 0, transparent 42%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.demo-panel.is-welcome {
+  display: flex;
   align-items: center;
-  gap: clamp(22px, 3vw, 40px);
-  padding: clamp(22px, 3vw, 32px);
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.demo-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+}
+
+.demo-kicker {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.demo-panel h2 {
+  margin: 8px 0 4px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.demo-panel p {
+  max-width: 780px;
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.demo-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.demo-open:hover {
+  background: var(--accent-strong);
+}
+
+.demo-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.demo-steps li.is-done {
+  color: var(--accent-strong);
+}
+
+.demo-step-node {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  place-items: center;
+}
+
+.demo-steps li.is-done .demo-step-node {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.demo-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.demo-result strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.demo-result p {
+  margin: 3px 0 6px;
+  font-size: 13px;
+}
+
+.demo-result code {
+  color: var(--muted-strong);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.demo-hint {
+  color: var(--muted) !important;
+  font-size: 13px !important;
+}
+
+.copy-link {
+  flex-shrink: 0;
+  margin-top: 0;
+  border: 0;
+  background: none;
+}
+
+.inline-error {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.checkup-card {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.82fr) minmax(0, 1.5fr);
+  align-items: start;
+  gap: clamp(20px, 3vw, 36px);
+  padding: clamp(22px, 3vw, 30px);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background:
@@ -516,11 +1126,392 @@ onMounted(() => {
   box-shadow: var(--shadow-sm);
 }
 
-.hero-ring {
+.checkup-score {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  min-width: 0;
+}
+
+.checkup-loading {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
+}
+
+.checkup-loading-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.checkup-score-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   min-width: 0;
+}
+
+.checkup-label {
+  color: var(--muted-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.checkup-score-copy h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(23px, 2.2vw, 29px);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.checkup-summary {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.checkup-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 4px;
+  color: var(--muted-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.severity-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.severity-bar-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-strong);
+  font-size: 12px;
+}
+
+.severity-bar-row strong {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: right;
+}
+
+.severity-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-soft);
+}
+
+.severity-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 400ms var(--ease);
+}
+
+.fill-critical { background: var(--danger); }
+.fill-warning { background: var(--amber); }
+.fill-info { background: var(--info); }
+
+.checkup-workspace {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.checkup-unavailable {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.checkup-unavailable p {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 14px;
+}
+
+.checkup-body {
+  min-width: 0;
+  padding-left: clamp(18px, 2.4vw, 30px);
+  border-left: 1px solid var(--line);
+}
+
+.checkup-body-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.checkup-body-head h3 {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.checkup-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.finding-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finding-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.finding-row.severity-critical { border-left: 3px solid var(--danger); }
+.finding-row.severity-warning { border-left: 3px solid var(--amber); }
+.finding-row.severity-info { border-left: 3px solid var(--info); }
+
+.finding-icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted-strong);
+  place-items: center;
+}
+
+.severity-critical .finding-icon { color: var(--danger); }
+.severity-warning .finding-icon { color: var(--amber); }
+.severity-info .finding-icon { color: var(--info); }
+
+.finding-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.finding-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.finding-title-line strong {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.finding-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.severity-tag {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted-strong);
+}
+
+.auto-tag {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.finding-copy p {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.finding-suggestion {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.finding-open {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.finding-open:hover {
+  text-decoration: underline;
+}
+
+.all-clear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.approval-box {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.approval-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.approval-icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  place-items: center;
+}
+
+.approval-head strong {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.approval-head p {
+  margin: 3px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.approval-hint {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.approval-diff {
+  max-height: 130px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--muted-strong);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.approval-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fix-notice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.checkup-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 10px;
+}
+
+.muted-link {
+  color: var(--muted-strong);
+}
+
+.stage-panel {
+  margin-top: 16px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.stage-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.stage-panel-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .ring-wrap {
@@ -571,36 +1562,6 @@ onMounted(() => {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 12px;
-}
-
-.hero-ring-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  min-width: 0;
-}
-
-.hero-label {
-  color: var(--muted-strong);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-
-.hero-ring-copy h2 {
-  font-size: clamp(22px, 2.1vw, 28px);
-  line-height: 1.25;
-}
-
-.hero-sub {
-  color: var(--ink-soft);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.hero-workspace {
-  color: var(--muted);
-  font-size: 13px;
 }
 
 .stage-track {
@@ -1072,8 +2033,15 @@ onMounted(() => {
 }
 
 @media (max-width: 1180px) {
-  .hero-card {
+  .checkup-card {
     grid-template-columns: 1fr;
+  }
+
+  .checkup-body {
+    padding-top: 18px;
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
   }
 
   .stage-track {
@@ -1098,8 +2066,28 @@ onMounted(() => {
 }
 
 @media (max-width: 760px) {
-  .hero-ring {
+  .checkup-score {
     align-items: center;
+  }
+
+  .checkup-body-head {
+    flex-direction: column;
+  }
+
+  .finding-row {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+
+  .finding-open {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 0;
+  }
+
+  .demo-result {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .ring-wrap {

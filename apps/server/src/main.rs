@@ -253,6 +253,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/deliverables/export", post(deliver_export))
         .route("/api/v1/handoff", get(handoff_list))
         .route("/api/v1/handoff/revoke", post(handoff_revoke))
+        .route("/api/v1/checkup", get(handoff_checkup))
+        .route("/api/v1/demo", get(demo_status))
+        .route("/api/v1/demo/load", post(demo_load))
+        .route("/api/v1/demo/reset", post(demo_reset))
+        .route("/api/v1/demo/trigger", post(demo_trigger))
         .route("/family/{token}", get(family_handoff))
         .route("/api/v1/diagnostics/export", post(diagnostics_export))
         .route("/api/v1/exports/{job_id}", get(download_export))
@@ -774,6 +779,26 @@ async fn handoff_list(State(state): State<AppState>) -> impl IntoResponse {
 
 async fn handoff_revoke(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
     dispatch(&state, "deliver.handoff.revoke", json!({}), Some(&headers))
+}
+
+async fn handoff_checkup(State(state): State<AppState>) -> impl IntoResponse {
+    dispatch(&state, "handoff.checkup", json!({}), None)
+}
+
+async fn demo_status(State(state): State<AppState>) -> impl IntoResponse {
+    dispatch(&state, "demo.status", json!({}), None)
+}
+
+async fn demo_load(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
+    dispatch(&state, "demo.load", json!({}), Some(&headers))
+}
+
+async fn demo_reset(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
+    dispatch(&state, "demo.reset", json!({}), Some(&headers))
+}
+
+async fn demo_trigger(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
+    dispatch(&state, "demo.trigger", json!({}), Some(&headers))
 }
 
 /// Public read-only family handoff page. The bearer token is the credential;

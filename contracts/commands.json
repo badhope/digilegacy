@@ -1537,6 +1537,129 @@
         "STORE_NOT_READY",
         "INTERNAL"
       ]
+    },
+    {
+      "name": "handoff.checkup",
+      "domain": "deliver",
+      "summary": "对资产、继承人与演练做交接体检，输出健康分、问题清单与可审批的修复步骤",
+      "permission": "read",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/handoff.checkup.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke handoff.checkup",
+        "http": "GET /api/v1/checkup",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": false,
+      "errors": [
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "demo.status",
+      "domain": "app",
+      "summary": "读取演示模式状态、是否已有数据与模拟触发后的家人领取路径",
+      "permission": "read",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/demo.status.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke demo.status",
+        "http": "GET /api/v1/demo",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": false,
+      "errors": [
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "demo.load",
+      "domain": "app",
+      "summary": "在空白工作区载入比赛演示用的样例家庭；已有真实数据时拒绝覆盖",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/demo.status.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke demo.load",
+        "http": "POST /api/v1/demo/load",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "demo.reset",
+      "domain": "app",
+      "summary": "清空演示家庭并重新载入样例；仅演示模式可用",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/demo.status.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke demo.reset",
+        "http": "POST /api/v1/demo/reset",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "demo.trigger",
+      "domain": "app",
+      "summary": "演示模式下模拟触发链走完并生成真实可打开的家人领取页",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/demo.trigger.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke demo.trigger",
+        "http": "POST /api/v1/demo/trigger",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
     }
   ]
 }

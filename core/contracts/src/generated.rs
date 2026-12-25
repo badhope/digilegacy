@@ -507,6 +507,46 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_unlock: true,
         audit: true,
     },
+    CommandSpec {
+        name: "handoff.checkup",
+        domain: "deliver",
+        permission: "read",
+        http: "GET /api/v1/checkup",
+        requires_unlock: true,
+        audit: false,
+    },
+    CommandSpec {
+        name: "demo.status",
+        domain: "app",
+        permission: "read",
+        http: "GET /api/v1/demo",
+        requires_unlock: true,
+        audit: false,
+    },
+    CommandSpec {
+        name: "demo.load",
+        domain: "app",
+        permission: "write",
+        http: "POST /api/v1/demo/load",
+        requires_unlock: true,
+        audit: true,
+    },
+    CommandSpec {
+        name: "demo.reset",
+        domain: "app",
+        permission: "write",
+        http: "POST /api/v1/demo/reset",
+        requires_unlock: true,
+        audit: true,
+    },
+    CommandSpec {
+        name: "demo.trigger",
+        domain: "app",
+        permission: "write",
+        http: "POST /api/v1/demo/trigger",
+        requires_unlock: true,
+        audit: true,
+    },
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

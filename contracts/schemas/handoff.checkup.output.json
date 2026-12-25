@@ -1,0 +1,148 @@
+{
+  "title": "HandoffCheckup",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "score",
+    "grade",
+    "summary",
+    "checkedAt",
+    "assetsScanned",
+    "assetsReady",
+    "heirsTotal",
+    "heirsReady",
+    "criticalCount",
+    "warningCount",
+    "infoCount",
+    "findings",
+    "fixSteps"
+  ],
+  "properties": {
+    "score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "grade": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "checkedAt": {
+      "type": "string"
+    },
+    "assetsScanned": {
+      "type": "integer"
+    },
+    "assetsReady": {
+      "type": "integer"
+    },
+    "heirsTotal": {
+      "type": "integer"
+    },
+    "heirsReady": {
+      "type": "integer"
+    },
+    "criticalCount": {
+      "type": "integer"
+    },
+    "warningCount": {
+      "type": "integer"
+    },
+    "infoCount": {
+      "type": "integer"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "severity",
+          "category",
+          "title",
+          "detail",
+          "suggestion",
+          "targetType",
+          "targetId",
+          "targetName",
+          "autoFixable",
+          "fixLabel",
+          "actionRoute"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "warning",
+              "info"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "suggestion": {
+            "type": "string"
+          },
+          "targetType": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "targetName": {
+            "type": "string"
+          },
+          "autoFixable": {
+            "type": "boolean"
+          },
+          "fixLabel": {
+            "type": "string"
+          },
+          "actionRoute": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "fixSteps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "findingId",
+          "label",
+          "tool",
+          "args"
+        ],
+        "properties": {
+          "findingId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "args": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

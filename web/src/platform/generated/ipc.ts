@@ -66,6 +66,11 @@ export const COMMANDS = {
   securityCheckpointVerify: "security.checkpoint.verify",
   securityCheckpointRestore: "security.checkpoint.restore",
   securityCheckpointExport: "security.checkpoint.export",
+  handoffCheckup: "handoff.checkup",
+  demoStatus: "demo.status",
+  demoLoad: "demo.load",
+  demoReset: "demo.reset",
+  demoTrigger: "demo.trigger",
 } as const;
 
 export type CommandName = (typeof COMMANDS)[keyof typeof COMMANDS];
@@ -133,6 +138,11 @@ export const COMMAND_PERMISSION: Record<CommandName, Permission> = {
   "security.checkpoint.verify": "read",
   "security.checkpoint.restore": "write",
   "security.checkpoint.export": "read",
+  "handoff.checkup": "read",
+  "demo.status": "read",
+  "demo.load": "write",
+  "demo.reset": "write",
+  "demo.trigger": "write",
 };
 
 export const COMMAND_HTTP: Record<CommandName, string> = {
@@ -198,6 +208,11 @@ export const COMMAND_HTTP: Record<CommandName, string> = {
   "security.checkpoint.verify": "POST /api/v1/checkpoints/{id}/verify",
   "security.checkpoint.restore": "POST /api/v1/checkpoints/{id}/restore",
   "security.checkpoint.export": "GET /api/v1/checkpoints/{id}/download",
+  "handoff.checkup": "GET /api/v1/checkup",
+  "demo.status": "GET /api/v1/demo",
+  "demo.load": "POST /api/v1/demo/load",
+  "demo.reset": "POST /api/v1/demo/reset",
+  "demo.trigger": "POST /api/v1/demo/trigger",
 };
 
 export const COMMAND_REQUIRES_UNLOCK: Record<CommandName, boolean> = {
@@ -263,6 +278,11 @@ export const COMMAND_REQUIRES_UNLOCK: Record<CommandName, boolean> = {
   "security.checkpoint.verify": false,
   "security.checkpoint.restore": true,
   "security.checkpoint.export": true,
+  "handoff.checkup": true,
+  "demo.status": true,
+  "demo.load": true,
+  "demo.reset": true,
+  "demo.trigger": true,
 };
 
 export const COMMAND_AUDIT: Record<CommandName, boolean> = {
@@ -328,6 +348,11 @@ export const COMMAND_AUDIT: Record<CommandName, boolean> = {
   "security.checkpoint.verify": false,
   "security.checkpoint.restore": true,
   "security.checkpoint.export": true,
+  "handoff.checkup": false,
+  "demo.status": false,
+  "demo.load": true,
+  "demo.reset": true,
+  "demo.trigger": true,
 };
 
 export const COMMAND_TOOL: Record<CommandName, string | null> = {
@@ -393,6 +418,11 @@ export const COMMAND_TOOL: Record<CommandName, string | null> = {
   "security.checkpoint.verify": null,
   "security.checkpoint.restore": null,
   "security.checkpoint.export": null,
+  "handoff.checkup": null,
+  "demo.status": null,
+  "demo.load": null,
+  "demo.reset": null,
+  "demo.trigger": null,
 };
 
 export const COMMAND_NAMES = Object.values(COMMANDS);

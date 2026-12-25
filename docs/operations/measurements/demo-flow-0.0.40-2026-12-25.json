@@ -1,0 +1,24 @@
+{
+  "base": "http://127.0.0.1:5173",
+  "capturedAt": "2026-12-25T05:36:48.704312+00:00",
+  "welcome": true,
+  "checkupScore": "81",
+  "approvalDiff": "{\n  \"beneficiary\": \"林晓梅\",\n  \"beneficiaryContact\": \"xiaomei.lin@example.com\",\n  \"id\": \"3\",\n  \"kind\": \"file\",\n  \"name\": \"云端家庭照片\"\n}",
+  "fixedScore": "89",
+  "familyPath": "/family/KshHQ5MoWQpkrQMkvmV01aC_K0jWj6WjdfgDS5ZHT8k",
+  "familyPage": {
+    "hasHolder": true,
+    "hasPhoto": true,
+    "textLength": 2931
+  },
+  "mobile": {
+    "sw": 390,
+    "iw": 390
+  },
+  "notFoundUrls": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "consoleErrorsNote": "generic 404 console line(s) without a matching page/API response; browser favicon probe",
+  "consoleErrorsIgnorable": true
+}

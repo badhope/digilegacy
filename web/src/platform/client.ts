@@ -1,7 +1,7 @@
 import { COMMAND_PERMISSION, COMMANDS, INVOKE_PATH, type CommandName } from "./generated/ipc";
 import { mockInvoke } from "./generated/mock";
 import { cachedQuery, clearQueryCache, invalidateQuery, queryCacheKey } from "./queryCache";
-import type { DrillPage, DrillRecordInput, DrillRun, HandoffRevokeResult, HandoffStatus, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, Attachment, AttachmentPage, AttachmentContent, AttachmentDeleteResult, Checkpoint, CheckpointPage, CheckpointVerify, CheckpointRestore, CheckpointExport, LocalModelsPayload, ConnectionKind,
+import type { CheckupFixStep, HandoffCheckup, DemoStatus, DemoTriggerResult, DrillPage, DrillRecordInput, DrillRun, HandoffRevokeResult, HandoffStatus, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, Attachment, AttachmentPage, AttachmentContent, AttachmentDeleteResult, Checkpoint, CheckpointPage, CheckpointVerify, CheckpointRestore, CheckpointExport, LocalModelsPayload, ConnectionKind,
   ConnectionItem,
   ConnectionUpsertInput,
   ConnectionDeleteResult, ConnectionPage, ConnectionTestResult, DiscoveryResult, HarnessStatus, AgentSkillPage, AgentSkill, SkillUpsertInput, SkillDeleteResult, BulkCreateResult, AuditPage, CheckinResult, DeliverableExport, Envelope, JobDetail, NotificationPage, NotificationSendResult, Overview, Plan, PoliciesPage, Policy, PolicyCandidate, PolicyCandidatePage, PolicySyncResult, RunDetail, RunPlan, SecurityStatus, Trigger, TriggerEventPage } from "./types";
@@ -31,7 +31,129 @@ function traceId(): string {
 const mockAttachments: Attachment[] = [];
 const mockAttachmentContents = new Map<string, string>();
 const mockCheckpoints: Checkpoint[] = [];
+let mockDemoMode = false;
+let mockDemoTriggered = false;
+let mockCheckupFixed = false;
+let mockFixApproval: Approval | null = null;
 let mockOverlayReady = false;
+
+function mockCheckupReport(score: number, fixed: boolean): HandoffCheckup {
+  const findings = fixed
+    ? [
+        {
+          id: "asset-credential-3",
+          severity: "warning" as const,
+          category: "asset",
+          title: "「个人域名与博客」未注明凭据位置",
+          detail: "家人知道这项资产存在，但不知道密码、恢复码或关键设备放在哪里。",
+          suggestion: "在资产详情补充存放位置（只写位置，不写密码本身），或上传加密凭据附件。",
+          targetType: "asset",
+          targetId: "ast_01",
+          targetName: "个人域名与博客",
+          autoFixable: false,
+          fixLabel: "",
+          actionRoute: "/assets/ast_01",
+        },
+        {
+          id: "drill-none",
+          severity: "info" as const,
+          category: "drill",
+          title: "还没有完成一次交接演练",
+          detail: "演练能让家人提前知道从哪里进入领取页、需要准备什么材料。",
+          suggestion: "在交付页完成一次三步演练，记录演练结果。",
+          targetType: "drill",
+          targetId: "",
+          targetName: "",
+          autoFixable: false,
+          fixLabel: "",
+          actionRoute: "/deliverables#drill",
+        },
+      ]
+    : [
+        {
+          id: "asset-beneficiary-3",
+          severity: "warning" as const,
+          category: "asset",
+          title: "「云端家庭照片」未指定受益人",
+          detail: "发生交付时，家人无法确认这项资产应由谁接手。",
+          suggestion: "可由 Agent 按主要执行人「林晓梅」补全受益人姓名与联系方式，写入前需要你审批。",
+          targetType: "asset",
+          targetId: "ast_01",
+          targetName: "云端家庭照片",
+          autoFixable: true,
+          fixLabel: "请 Agent 按主要执行人林晓梅补全",
+          actionRoute: "/assets/ast_01",
+        },
+        {
+          id: "heir-email-2",
+          severity: "warning" as const,
+          category: "heir",
+          title: "继承人「林晓峰」缺少邮箱",
+          detail: "触发后无法直接通知这位家人；家人领取链接需要由其他继承人转达。",
+          suggestion: "在规划页补充接收邮箱；这是家人能否独立打开领取页的关键一环。",
+          targetType: "heir",
+          targetId: "2",
+          targetName: "林晓峰",
+          autoFixable: false,
+          fixLabel: "",
+          actionRoute: "/planning",
+        },
+        {
+          id: "drill-none",
+          severity: "info" as const,
+          category: "drill",
+          title: "还没有完成一次交接演练",
+          detail: "演练能让家人提前知道从哪里进入领取页、需要准备什么材料。",
+          suggestion: "在交付页完成一次三步演练，记录演练结果。",
+          targetType: "drill",
+          targetId: "",
+          targetName: "",
+          autoFixable: false,
+          fixLabel: "",
+          actionRoute: "/deliverables#drill",
+        },
+      ];
+  return {
+    score,
+    grade: score >= 85 ? "交接就绪" : score >= 60 ? "基本稳妥" : "需要完善",
+    summary: fixed
+      ? "6 项资产中 6 项资料完整；发现 2 个待完善点，其中 0 项可由 Agent 在你审批后修复。"
+      : "6 项资产中 5 项资料完整；发现 3 个待完善点，其中 1 项可由 Agent 在你审批后修复。",
+    checkedAt: new Date().toISOString(),
+    assetsScanned: 6,
+    assetsReady: fixed ? 6 : 5,
+    heirsTotal: 2,
+    heirsReady: 1,
+    criticalCount: 0,
+    warningCount: fixed ? 1 : 2,
+    infoCount: 1,
+    findings,
+    fixSteps: fixed
+      ? []
+      : [
+          {
+            findingId: "asset-beneficiary-3",
+            label: "按主要执行人补全「云端家庭照片」的受益人",
+            tool: "assets.update",
+            args: { id: "ast_01", name: "云端家庭照片", kind: "file", beneficiary: "林晓梅", beneficiaryContact: "xiaomei.lin@example.com" },
+          } satisfies CheckupFixStep,
+        ],
+  };
+}
+
+function mockDemoStatus(): DemoStatus {
+  return {
+    demoMode: mockDemoMode,
+    hasData: mockDemoMode,
+    seededAt: mockDemoMode ? new Date().toISOString() : "",
+    triggered: mockDemoMode && mockDemoTriggered,
+    familyPath: mockDemoMode && mockDemoTriggered ? "/family/demo-family-token" : "",
+    holderName: mockDemoMode ? "林建国" : "",
+    sampleAssets: mockDemoMode ? 6 : 0,
+    sampleHeirs: mockDemoMode ? 2 : 0,
+    releasedAt: mockDemoMode && mockDemoTriggered ? new Date().toISOString() : "",
+  };
+}
 
 function ensureMockOverlay(): void {
   if (mockOverlayReady) return;
@@ -110,6 +232,90 @@ function mockData(name: CommandName, args: Record<string, unknown>): unknown {
         createdAt: item?.createdAt ?? now,
         schemaVersion: item?.schemaVersion ?? 22,
       };
+    }
+    case COMMANDS.handoffCheckup:
+      return mockCheckupReport(mockCheckupFixed ? 81 : 73, mockCheckupFixed);
+    case COMMANDS.demoStatus:
+      return mockDemoStatus();
+    case COMMANDS.demoLoad:
+    case COMMANDS.demoReset:
+      mockDemoMode = true;
+      mockDemoTriggered = false;
+      mockCheckupFixed = false;
+      mockFixApproval = null;
+      return mockDemoStatus();
+    case COMMANDS.agentRunsStart: {
+      const steps = Array.isArray(args.steps) ? (args.steps as Array<{ tool: string; args: Record<string, unknown> }>) : [];
+      const first = steps[0] ?? { tool: "assets.update", args: {} };
+      mockFixApproval = {
+        id: "apr_fix_mock",
+        runId: "run_fix_mock",
+        tool: first.tool,
+        objectKey: String(first.args.id ?? "ast_01"),
+        diff: JSON.stringify(
+          { asset: "云端家庭照片", beneficiary: { before: "", after: "林晓梅" }, beneficiaryContact: { before: "", after: "xiaomei.lin@example.com" } },
+          null,
+          2,
+        ),
+        status: "pending",
+        reason: "",
+        createdAt: now,
+        decidedAt: "",
+      };
+      const detail: RunDetail = {
+        id: "run_fix_mock",
+        status: "waiting_approval",
+        task: String(args.task ?? "修复交接体检发现的问题"),
+        steps: steps.map((step, index) => ({
+          tool: step.tool,
+          args: step.args,
+          status: index === 0 ? "pending_approval" : "queued",
+          error: "",
+          at: now,
+        })),
+        toolsUsed: first.tool,
+        rounds: 1,
+        startedAt: now,
+        durationMs: 18,
+        finalText: "等待审批 apr_fix_mock: assets.update",
+        tokens: 0,
+        tokensIn: 0,
+        tokensOut: 0,
+        costMicros: 0,
+        usagePriced: false,
+        planId: "",
+      };
+      return detail;
+    }
+    case COMMANDS.agentApprovalsList:
+      if (mockFixApproval) {
+        return { items: [mockFixApproval], pending: mockFixApproval.status === "pending" ? 1 : 0 };
+      }
+      return undefined;
+    case COMMANDS.agentApprovalsDecide: {
+      if (mockFixApproval && String(args.id ?? "") === mockFixApproval.id) {
+        const decision = String(args.decision ?? "");
+        mockFixApproval = {
+          ...mockFixApproval,
+          status: decision === "approve" ? "approved" : "rejected",
+          reason: String(args.reason ?? ""),
+          decidedAt: now,
+        };
+        if (decision === "approve") mockCheckupFixed = true;
+        return mockFixApproval;
+      }
+      return undefined;
+    }
+    case COMMANDS.demoTrigger: {
+      mockDemoMode = true;
+      mockDemoTriggered = true;
+      return {
+        triggered: true,
+        releasedAt: now,
+        familyPath: "/family/demo-family-token",
+        notifications: 2,
+        events: 4,
+      } satisfies DemoTriggerResult;
     }
     case COMMANDS.securityCheckpointExport: {
       const item = mockCheckpoints.find((entry) => entry.id === String(args.id ?? ""));
@@ -385,6 +591,14 @@ export const platformClient = {
   exportCheckpoint: (id: string) => invoke<CheckpointExport>(COMMANDS.securityCheckpointExport, { id }),
   getSecurity: () => read<SecurityStatus>(COMMANDS.securityStatus, {}, "security"),
   listAudit: (args: Record<string, unknown> = {}) => read<AuditPage>(COMMANDS.auditList, args, "audit"),
+  handoffCheckup: () => invoke<HandoffCheckup>(COMMANDS.handoffCheckup, {}),
+  getDemo: () => read<DemoStatus>(COMMANDS.demoStatus, {}, "demo"),
+  loadDemo: () =>
+    write<DemoStatus>(COMMANDS.demoLoad, {}, ["demo", "overview", "checkup", "assets", "plan", "handoff", "drills", "agent.approvals", "audit"]),
+  resetDemo: () =>
+    write<DemoStatus>(COMMANDS.demoReset, {}, ["demo", "overview", "checkup", "assets", "plan", "handoff", "drills", "agent.approvals", "audit"]),
+  triggerDemo: () =>
+    write<DemoTriggerResult>(COMMANDS.demoTrigger, {}, ["demo", "overview", "checkup", "plan", "trigger.events", "notifications", "handoff", "audit"]),
   listApprovals: (args: Record<string, unknown> = {}) => read<ApprovalPage>(COMMANDS.agentApprovalsList, args, "agent.approvals"),
   decideApproval: (id: string, decision: "approve" | "reject", reason = "") =>
     write<Approval>(COMMANDS.agentApprovalsDecide, { id, decision, reason }, ["agent.approvals", "agent.runs", "overview"]),

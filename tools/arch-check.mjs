@@ -55,10 +55,10 @@ const tools = JSON.parse(read("contracts/tools.json")).tools;
 const errors = JSON.parse(read("contracts/errors.json")).errors;
 const schemas = fs.readdirSync(path.join(root, "contracts/schemas")).filter((name) => name.endsWith(".json"));
 
-if (commands.length !== 62) fail(`commands: expected 62, got ${commands.length}`);
+if (commands.length !== 67) fail(`commands: expected 67, got ${commands.length}`);
 if (tools.length !== 23) fail(`tools: expected 23, got ${tools.length}`);
 if (errors.length !== 21) fail(`errors: expected 21, got ${errors.length}`);
-if (schemas.length !== 84) fail(`schemas: expected 84, got ${schemas.length}`);
+if (schemas.length !== 87) fail(`schemas: expected 87, got ${schemas.length}`);
 notes.push(`contracts: ${commands.length} commands, ${tools.length} tools, ${schemas.length} schemas, ${errors.length} errors`);
 
 const commandNames = new Set();

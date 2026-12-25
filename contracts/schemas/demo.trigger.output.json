@@ -1,0 +1,29 @@
+{
+  "title": "DemoTriggerResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "triggered",
+    "releasedAt",
+    "familyPath",
+    "notifications",
+    "events"
+  ],
+  "properties": {
+    "triggered": {
+      "type": "boolean"
+    },
+    "releasedAt": {
+      "type": "string"
+    },
+    "familyPath": {
+      "type": "string"
+    },
+    "notifications": {
+      "type": "integer"
+    },
+    "events": {
+      "type": "integer"
+    }
+  }
+}

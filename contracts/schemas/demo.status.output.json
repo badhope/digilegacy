@@ -1,0 +1,45 @@
+{
+  "title": "DemoStatus",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "demoMode",
+    "hasData",
+    "seededAt",
+    "triggered",
+    "familyPath",
+    "holderName",
+    "sampleAssets",
+    "sampleHeirs",
+    "releasedAt"
+  ],
+  "properties": {
+    "demoMode": {
+      "type": "boolean"
+    },
+    "hasData": {
+      "type": "boolean"
+    },
+    "seededAt": {
+      "type": "string"
+    },
+    "triggered": {
+      "type": "boolean"
+    },
+    "familyPath": {
+      "type": "string"
+    },
+    "holderName": {
+      "type": "string"
+    },
+    "sampleAssets": {
+      "type": "integer"
+    },
+    "sampleHeirs": {
+      "type": "integer"
+    },
+    "releasedAt": {
+      "type": "string"
+    }
+  }
+}

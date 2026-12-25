@@ -1,0 +1,153 @@
+{
+  "generatedAt": "2026-12-25T05:47:31.725954+00:00",
+  "result": "PASS",
+  "cleanEnvironment": {
+    "freshHome": true,
+    "freshPrefix": true,
+    "freshDataDirectory": true,
+    "minimalEnvironment": [
+      "PATH",
+      "HOME",
+      "LANG",
+      "LC_ALL",
+      "TZ",
+      "TMPDIR"
+    ],
+    "loopbackBind": "127.0.0.1:49747"
+  },
+  "archive": {
+    "name": "digilegacy-0.0.40-linux-x86_64.tar.gz",
+    "bytes": 19470593,
+    "sha256": "16aed0c6b9663a10da5738265fb82861ecc772b617bc982b2a8e5a1a943e91e4"
+  },
+  "host": {
+    "platform": "Linux-6.6.95.bck.4-rc6-amd64-x86_64-with-glibc2.35",
+    "machine": "x86_64"
+  },
+  "totalDurationMs": 2944,
+  "steps": [
+    {
+      "name": "extract",
+      "status": "done",
+      "durationMs": 881,
+      "detail": "unpacked digilegacy-0.0.40-linux-x86_64.tar.gz"
+    },
+    {
+      "name": "install",
+      "status": "done",
+      "durationMs": 432,
+      "detail": "fresh prefix and data"
+    },
+    {
+      "name": "start",
+      "status": "done",
+      "durationMs": 362,
+      "detail": "health probe inside start script"
+    },
+    {
+      "name": "health",
+      "status": "done",
+      "durationMs": 0,
+      "detail": "HTTP /api/v1/health and /api/v1/metrics"
+    },
+    {
+      "name": "diagnostics-export",
+      "status": "done",
+      "durationMs": 28,
+      "detail": "sanitized export with valid audit chain"
+    },
+    {
+      "name": "checkpoint",
+      "status": "done",
+      "durationMs": 59,
+      "detail": "created and verified"
+    },
+    {
+      "name": "stop",
+      "status": "done",
+      "durationMs": 62,
+      "detail": "SIGTERM"
+    },
+    {
+      "name": "uninstall-preserve-data",
+      "status": "done",
+      "durationMs": 84,
+      "detail": "prefix removed; database and keys preserved"
+    },
+    {
+      "name": "reinstall",
+      "status": "done",
+      "durationMs": 401,
+      "detail": "same data directory and preserved keys"
+    },
+    {
+      "name": "reinstall-health",
+      "status": "done",
+      "durationMs": 382,
+      "detail": "preserved database reopened and audit chain valid"
+    },
+    {
+      "name": "stop-again",
+      "status": "done",
+      "durationMs": 60,
+      "detail": "SIGTERM"
+    },
+    {
+      "name": "uninstall-purge",
+      "status": "done",
+      "durationMs": 53,
+      "detail": "prefix and data removed"
+    }
+  ],
+  "checks": {
+    "permissions": {
+      "expected": {
+        "web/index.html": "0o644",
+        "share/nginx/digilegacy.conf.example": "0o644",
+        "docs/operations/INSTALL.md": "0o644",
+        "tools/policies/source_audit.py": "0o755",
+        "etc/digilegacy.env": "0o600"
+      },
+      "actual": {
+        "web/index.html": "0o644",
+        "share/nginx/digilegacy.conf.example": "0o644",
+        "docs/operations/INSTALL.md": "0o644",
+        "tools/policies/source_audit.py": "0o755",
+        "etc/digilegacy.env": "0o600"
+      }
+    },
+    "health": {
+      "code": "OK",
+      "version": "0.0.40",
+      "schemaVersion": 22,
+      "tables": 34
+    },
+    "diagnostics": {
+      "code": "OK",
+      "auditValid": true,
+      "schemaVersion": 22
+    },
+    "checkpoint": {
+      "id": "20261225-054730-543995936",
+      "verified": true
+    },
+    "uninstall": {
+      "prefixRemoved": true,
+      "dataPreserved": true,
+      "keysPreserved": true
+    },
+    "reinstall": {
+      "healthCode": "OK",
+      "auditValid": true
+    },
+    "purge": {
+      "prefixRemoved": true,
+      "dataRemoved": true
+    }
+  },
+  "notes": [
+    "The Web SPA is included but not served by the API; a reverse proxy is required for the console.",
+    "This drill proves install, start, diagnostics export, checkpoint verification, uninstall, key preservation and reinstall.",
+    "Real SMTP/Webhook delivery latency and human screen-reader review remain external acceptance items."
+  ]
+}

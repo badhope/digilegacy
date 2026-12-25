@@ -63,6 +63,11 @@ pub const COMMAND_LINES: &[&str] = &[
     "security verify",
     "invoke security.checkpoint.restore",
     "invoke security.checkpoint.export",
+    "invoke handoff.checkup",
+    "invoke demo.status",
+    "invoke demo.load",
+    "invoke demo.reset",
+    "invoke demo.trigger",
 ];
 
 pub fn print_help() {

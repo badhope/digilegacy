@@ -7,7 +7,8 @@
 
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 use digilegacy_domains::{
-    approvals, assets, audit, discovery, notify, overview, plan, policy, runs, usage, DomainError,
+    approvals, assets, audit, checkup, discovery, notify, overview, plan, policy, runs, usage,
+    DomainError,
 };
 use digilegacy_integrations::{send_smtp, SmtpTarget};
 use serde_json::{json, Value};
@@ -16,6 +17,7 @@ pub mod attachments;
 pub mod builtin_mcp;
 pub mod connections_health;
 pub mod deliver;
+pub mod demo;
 pub mod drills;
 pub mod handoff;
 pub mod harness;
@@ -325,6 +327,11 @@ impl Application {
             "deliver.export" => self.deliver_export(args),
             "deliver.handoff.list" => self.handoff_status(args),
             "deliver.handoff.revoke" => self.handoff_revoke(args),
+            "handoff.checkup" => self.handoff_checkup(),
+            "demo.status" => demo::status(self).map(|data| json!(data)),
+            "demo.load" => demo::load(self).map(|data| json!(data)),
+            "demo.reset" => demo::reset(self).map(|data| json!(data)),
+            "demo.trigger" => demo::trigger(self).map(|data| json!(data)),
             "diagnostics.export" => self.diagnostics_export(),
             "security.status" => self.security_status(),
             "security.unlock" => self.security_unlock(args),
@@ -358,6 +365,12 @@ impl Application {
 
     pub fn overview(&self) -> Result<Value, PlatformError> {
         overview::get(&self.store)
+            .map(|data| json!(data))
+            .map_err(map_domain)
+    }
+
+    pub fn handoff_checkup(&self) -> Result<Value, PlatformError> {
+        checkup::run(&self.store)
             .map(|data| json!(data))
             .map_err(map_domain)
     }
@@ -2449,5 +2462,135 @@ mod tests {
         assert_eq!(after["pendingRestore"]["checkpointId"], id);
         assert_eq!(after["pendingRestore"]["restartRequired"], true);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn demo_flow_loads_checkup_trigger_and_family_page_then_resets() {
+        let app = app();
+        let initial = app.dispatch("demo.status", json!({})).unwrap();
+        assert_eq!(initial["demoMode"], false);
+        assert_eq!(initial["hasData"], false);
+
+        let loaded = app.dispatch("demo.load", json!({})).unwrap();
+        assert_eq!(loaded["demoMode"], true);
+        assert_eq!(loaded["hasData"], true);
+        assert_eq!(loaded["holderName"], "林建国");
+        assert_eq!(loaded["sampleAssets"], 6);
+        assert_eq!(loaded["sampleHeirs"], 2);
+        assert_eq!(loaded["triggered"], false);
+
+        let checkup = app.dispatch("handoff.checkup", json!({})).unwrap();
+        assert_eq!(checkup["score"], 81);
+        assert_eq!(checkup["assetsScanned"], 6);
+        assert_eq!(checkup["assetsReady"], 5);
+        assert_eq!(checkup["heirsReady"], 1);
+        assert_eq!(checkup["findings"].as_array().unwrap().len(), 3);
+        assert_eq!(checkup["fixSteps"].as_array().unwrap().len(), 1);
+        assert_eq!(checkup["fixSteps"][0]["tool"], "assets.update");
+
+        let triggered = app.dispatch("demo.trigger", json!({})).unwrap();
+        let family_path = triggered["familyPath"].as_str().unwrap();
+        assert!(family_path.starts_with("/family/"));
+        assert_eq!(triggered["events"], 4);
+        assert!(triggered["notifications"].as_i64().unwrap() >= 2);
+        let token = family_path.trim_start_matches("/family/").to_string();
+        let html = app.family_handoff(&token).unwrap();
+        assert!(
+            html.contains("林建国"),
+            "family page should name the holder"
+        );
+        assert!(
+            html.contains("云端家庭照片"),
+            "family page should list the active assets"
+        );
+
+        let reset = app.dispatch("demo.reset", json!({})).unwrap();
+        assert_eq!(reset["triggered"], false);
+        assert_eq!(reset["familyPath"], "");
+        assert!(
+            app.family_handoff(&token).is_err(),
+            "reset must revoke the old link"
+        );
+        assert_eq!(
+            app.dispatch("handoff.checkup", json!({})).unwrap()["score"],
+            81
+        );
+    }
+
+    #[test]
+    fn demo_load_refuses_to_overwrite_real_records() {
+        let app = app();
+        app.dispatch(
+            "assets.create",
+            json!({ "name": "真实邮箱", "kind": "account", "value": "100" }),
+        )
+        .unwrap();
+        let error = app.dispatch("demo.load", json!({})).unwrap_err();
+        assert_eq!(error.code, "INVALID_ARGS");
+        let assets = app.dispatch("assets.list", json!({})).unwrap();
+        assert_eq!(assets["total"], 1);
+        let reset = app.dispatch("demo.reset", json!({})).unwrap_err();
+        assert_eq!(reset.code, "INVALID_ARGS");
+        assert_eq!(assets["items"][0]["name"], "真实邮箱");
+    }
+
+    #[test]
+    fn demo_checkup_fix_runs_through_agent_approval_and_updates_score() {
+        let app = app();
+        app.dispatch("demo.load", json!({})).unwrap();
+        let checkup = app.dispatch("handoff.checkup", json!({})).unwrap();
+        let fix_steps = checkup["fixSteps"].as_array().unwrap().clone();
+        let steps: Vec<Value> = fix_steps
+            .iter()
+            .map(|step| json!({ "tool": step["tool"], "args": step["args"] }))
+            .collect();
+        let run = app
+            .dispatch(
+                "agent.runs.start",
+                json!({ "task": "修复交接体检发现的问题", "steps": steps, "maxWriteSteps": 2 }),
+            )
+            .unwrap();
+        assert_eq!(run["status"], "waiting_approval");
+        let run_id = run["id"].as_str().unwrap().to_string();
+        let approvals = app
+            .dispatch("agent.approvals.list", json!({ "status": "pending" }))
+            .unwrap();
+        let approval = approvals["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["runId"] == run_id)
+            .expect("fix should create one pending approval")
+            .clone();
+        assert_eq!(approval["tool"], "assets.update");
+        let approval_id = approval["id"].as_str().unwrap().to_string();
+        let decided = app
+            .dispatch(
+                "agent.approvals.decide",
+                json!({ "id": approval_id, "decision": "approve", "reason": "演示审批" }),
+            )
+            .unwrap();
+        assert_eq!(decided["status"], "approved");
+        let detail = app
+            .dispatch("agent.runs.get", json!({ "id": run_id }))
+            .unwrap();
+        assert_eq!(detail["status"], "succeeded");
+        let after = app.dispatch("handoff.checkup", json!({})).unwrap();
+        assert_eq!(after["score"], 89);
+        assert_eq!(after["assetsReady"], 6);
+        assert_eq!(after["fixSteps"].as_array().unwrap().len(), 0);
+        assert_eq!(after["findings"].as_array().unwrap().len(), 2);
+        let asset = app
+            .dispatch("assets.get", json!({ "id": asset_id_for(&after, &app) }))
+            .unwrap();
+        assert_eq!(asset["beneficiary"], "林晓梅");
+        assert_eq!(asset["beneficiaryContact"], "xiaomei.lin@example.com");
+    }
+
+    fn asset_id_for(_after: &Value, app: &Application) -> String {
+        let page = app
+            .dispatch("assets.list", json!({ "q": "云端家庭照片" }))
+            .unwrap();
+        page["items"][0]["id"].as_str().unwrap().to_string()
     }
 }

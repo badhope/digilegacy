@@ -48,6 +48,16 @@
 8. Web `npm run build`
 9. `node tools/bench/web-budget.mjs`
 
+## 0.0.40 交接体检、样例家庭演示与首页重做（2026-12-25）
+
+- **领域与应用层。** `core/domains/src/checkup.rs` 按确定性规则计算交接健康分（100 分起，高风险 -25、建议完善 -8、提示 -3），≥85 交接就绪、≥60 基本稳妥，否则需要完善，并输出发现与最多 5 条修复步骤。`core/application/src/demo.rs` 播种样例家庭林建国（两位继承人、6 项资产、DMS 已启用），拒绝覆盖真实数据，只允许重置演示数据；`demo.trigger` 在一个事务内写 4 条本地触发事件与带真实 `/family/<token>` 链接的通知草稿，不真实发邮件。
+- **契约与 schema。** 命令 62 → 67（`handoff.checkup`、`demo.status`、`demo.load`、`demo.reset`、`demo.trigger`），schema 84 → 87，工具 23、错误码 21；schema 仍为 v22 / 34 表。`generate --check` 与 `arch-check` 通过。
+- **单元与组件测试。** 239 个 Rust + 117 个 Web 测试（21 个文件）全部通过（`tools/verify.sh` exit 0），含 3 个 Rust 演示/体检测试与 `web/src/platform/demoMock.test.ts`。
+- **真实 API + Chromium 演示全流程**（`tools/visual/demo_flow.py`）：欢迎卡 → 载入样例 → 体检 81 分「基本稳妥」→ Agent 修复等待审批并展示字段级 diff → 批准 → 89 分「交接就绪」→ 模拟触发 → `/family/<43 位令牌>` 领取页含「林建国」「云端家庭照片」（正文 2,931 字符）→ 390px 下 scrollWidth 等于 innerWidth 390。证据：`docs/operations/measurements/demo-flow-0.0.40-2026-12-25.json`；截图 `docs/assets/screenshots/0.0.40/`。
+- **真实 API + Chromium 路由冒烟：** 18/18 路由通过，axe 0 违规，页面/API 错误 0，无横向溢出（`docs/operations/measurements/live-browser-0.0.40-2026-12-25.json`）。
+- **体积预算。** 入口 127.51/128 KB，vendor 104.27/130 KB，单路由最大 24.21/26 KB（OverviewView），JS gzip 150.49/151 KB，CSS gzip 31.03/32 KB，总 181.52/182 KB。
+- **归档与干净机。** `packages/digilegacy-0.0.40-linux-x86_64.tar.gz`；同目录 `.sha256` 为准；干净机演练 **12/12 PASS**（`docs/operations/measurements/install-0.0.40-2026-12-25.json`）。
+
 ## 0.0.38 共享可视化层与主页面重做（2026-12-25）
 
 - **七个共享组件全部有测试**：`web/src/shared/ui/` 新增 `ProgressRing`、`StatStrip`、`BarList`、`MeterBar`、`StackedBar`、`JourneyTrack`、`SparkBars`，零图表依赖；`visualizations.test.ts` 覆盖进度环 clamp 与 aria 标签、`StatStrip` 合法 `<dl>` 结构、`BarList` 的 `aria-pressed` 与选中事件、`StackedBar`、`JourneyTrack` 的路由链接、`SparkBars` 坐标标签以及 `MeterBar` 的 `progressbar` 角色。

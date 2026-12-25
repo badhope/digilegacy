@@ -52,7 +52,9 @@ describe("OverviewView", () => {
     expect(wrapper.text()).toContain("林家数字遗产");
     expect(wrapper.text()).toContain("资产构成");
     expect(wrapper.text()).toContain("18");
-    expect(wrapper.text()).toContain("75");
+    expect(wrapper.text()).toContain("73");
+    expect(wrapper.text()).toContain("交接健康分");
+    expect(wrapper.text()).toContain("让 Agent 修复 1 项");
     expect(wrapper.text()).toContain("家人演练");
     expect(wrapper.text()).toContain("0 / 1 次");
   });

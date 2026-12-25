@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DigiLegacy Platform API",
-    "version": "0.0.39",
+    "version": "0.0.40",
     "description": "Generated from contracts/commands.json. Platform API for web, CLI, MCP and agents."
   },
   "servers": [
@@ -3890,6 +3890,306 @@
           }
         ]
       }
+    },
+    "/api/v1/checkup": {
+      "get": {
+        "operationId": "handoff.checkup",
+        "summary": "对资产、继承人与演练做交接体检，输出健康分、问题清单与可审批的修复步骤",
+        "tags": [
+          "deliver"
+        ],
+        "x-command": "handoff.checkup",
+        "x-permission": "read",
+        "x-requires-unlock": true,
+        "x-audit": false,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/handoff.checkup.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/demo": {
+      "get": {
+        "operationId": "demo.status",
+        "summary": "读取演示模式状态、是否已有数据与模拟触发后的家人领取路径",
+        "tags": [
+          "app"
+        ],
+        "x-command": "demo.status",
+        "x-permission": "read",
+        "x-requires-unlock": true,
+        "x-audit": false,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/demo.status.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/demo/load": {
+      "post": {
+        "operationId": "demo.load",
+        "summary": "在空白工作区载入比赛演示用的样例家庭；已有真实数据时拒绝覆盖",
+        "tags": [
+          "app"
+        ],
+        "x-command": "demo.load",
+        "x-permission": "write",
+        "x-requires-unlock": true,
+        "x-audit": true,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/demo.status.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/schemas/empty.input"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/demo/reset": {
+      "post": {
+        "operationId": "demo.reset",
+        "summary": "清空演示家庭并重新载入样例；仅演示模式可用",
+        "tags": [
+          "app"
+        ],
+        "x-command": "demo.reset",
+        "x-permission": "write",
+        "x-requires-unlock": true,
+        "x-audit": true,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/demo.status.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/schemas/empty.input"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/demo/trigger": {
+      "post": {
+        "operationId": "demo.trigger",
+        "summary": "演示模式下模拟触发链走完并生成真实可打开的家人领取页",
+        "tags": [
+          "app"
+        ],
+        "x-command": "demo.trigger",
+        "x-permission": "write",
+        "x-requires-unlock": true,
+        "x-audit": true,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/demo.trigger.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/schemas/empty.input"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5432,6 +5732,80 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"
       },
+      "demo.status.output": {
+        "title": "DemoStatus",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "demoMode",
+          "hasData",
+          "seededAt",
+          "triggered",
+          "familyPath",
+          "holderName",
+          "sampleAssets",
+          "sampleHeirs",
+          "releasedAt"
+        ],
+        "properties": {
+          "demoMode": {
+            "type": "boolean"
+          },
+          "hasData": {
+            "type": "boolean"
+          },
+          "seededAt": {
+            "type": "string"
+          },
+          "triggered": {
+            "type": "boolean"
+          },
+          "familyPath": {
+            "type": "string"
+          },
+          "holderName": {
+            "type": "string"
+          },
+          "sampleAssets": {
+            "type": "integer"
+          },
+          "sampleHeirs": {
+            "type": "integer"
+          },
+          "releasedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "demo.trigger.output": {
+        "title": "DemoTriggerResult",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "triggered",
+          "releasedAt",
+          "familyPath",
+          "notifications",
+          "events"
+        ],
+        "properties": {
+          "triggered": {
+            "type": "boolean"
+          },
+          "releasedAt": {
+            "type": "string"
+          },
+          "familyPath": {
+            "type": "string"
+          },
+          "notifications": {
+            "type": "integer"
+          },
+          "events": {
+            "type": "integer"
+          }
+        }
+      },
       "drill.output": {
         "title": "DrillRun",
         "type": "object",
@@ -5668,6 +6042,154 @@
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "handoff.checkup.output": {
+        "title": "HandoffCheckup",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "score",
+          "grade",
+          "summary",
+          "checkedAt",
+          "assetsScanned",
+          "assetsReady",
+          "heirsTotal",
+          "heirsReady",
+          "criticalCount",
+          "warningCount",
+          "infoCount",
+          "findings",
+          "fixSteps"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "grade": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": "string"
+          },
+          "assetsScanned": {
+            "type": "integer"
+          },
+          "assetsReady": {
+            "type": "integer"
+          },
+          "heirsTotal": {
+            "type": "integer"
+          },
+          "heirsReady": {
+            "type": "integer"
+          },
+          "criticalCount": {
+            "type": "integer"
+          },
+          "warningCount": {
+            "type": "integer"
+          },
+          "infoCount": {
+            "type": "integer"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "severity",
+                "category",
+                "title",
+                "detail",
+                "suggestion",
+                "targetType",
+                "targetId",
+                "targetName",
+                "autoFixable",
+                "fixLabel",
+                "actionRoute"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "critical",
+                    "warning",
+                    "info"
+                  ]
+                },
+                "category": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "suggestion": {
+                  "type": "string"
+                },
+                "targetType": {
+                  "type": "string"
+                },
+                "targetId": {
+                  "type": "string"
+                },
+                "targetName": {
+                  "type": "string"
+                },
+                "autoFixable": {
+                  "type": "boolean"
+                },
+                "fixLabel": {
+                  "type": "string"
+                },
+                "actionRoute": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "fixSteps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "findingId",
+                "label",
+                "tool",
+                "args"
+              ],
+              "properties": {
+                "findingId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "tool": {
+                  "type": "string"
+                },
+                "args": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
       },
       "handoff.list.output": {
         "title": "HandoffStatus",

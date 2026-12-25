@@ -12,12 +12,26 @@ Self-hosted digital legacy planning for the accounts, files and property you lea
 - **Planning.** Heirs, an executor and a release chain that records check-ins and can pause before anything is delivered.
 - **Delivery.** Reports, checklists, legal templates and a family toolkit generated from the same records.
 - **Handoff.** When the trigger chain reaches final delivery, the final notice carries a read-only family link: no account needed to read the asset list, steps and deliverables. A check-in or manual revoke closes it immediately.
+- **Handoff checkup and demo mode (0.0.40).** The overview scores handoff readiness from real records (100 points minus 25 per critical gap, 8 per warning, 3 per note), lists findings with severity bars, and lets the Agent propose a field-level fix that only runs after you approve it. A one-click sample family walks through checkup → approval → simulated trigger → zero-account family page in about three minutes and can be reset at any time.
 - **Automation.** An Agent that can read, plan and draft. Any action that changes data waits for human approval.
 - **Operations.** Encrypted connections, notification channels, background jobs and an audit hash chain. Checkpoints can be created, verified, downloaded and scheduled for restore from the console or HTTP API.
 
 Sensitive fields are encrypted before they reach the database, and exports are blocked while the vault is locked.
 
 ## Screenshots
+
+**Handoff checkup, one-click demo and zero-account family page (0.0.40)**
+
+| Handoff checkup on the overview | Agent fix waiting for approval |
+| :---: | :---: |
+| ![Overview with 81-point handoff checkup, severity bars and findings](docs/assets/screenshots/0.0.40/02-checkup.png) | ![Inline approval diff for the beneficiary fix](docs/assets/screenshots/0.0.40/03-approval.png) |
+| Sample family at 81 / basic; severity bars and auto-fixable finding | The Agent only proposes; approve to apply the field-level fix |
+| **Approved, score rises to 89 (handoff ready)** | **Simulated trigger and family link** |
+| ![Overview after approval showing 89 points and handoff ready](docs/assets/screenshots/0.0.40/04-fixed.png) | ![Triggered demo bar with family link and sandbox note](docs/assets/screenshots/0.0.40/05-triggered.png) |
+| Assets complete 6/6; two manual findings remain | Local trigger events and notification drafts; no real email sent |
+| **Zero-account family page** | **Mobile overview at 390px** |
+| ![Read-only family page for 林建国](docs/assets/screenshots/0.0.40/06-family.png) | ![Mobile overview showing checkup findings stacked](docs/assets/screenshots/0.0.40/07-mobile.png) |
+| Opens from a one-time token link without an account; no scripts | Findings become two-column rows; no horizontal overflow |
 
 **Encrypted attachments and checkpoint restore (0.0.39)**
 
@@ -76,7 +90,7 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 | ![Asset detail with valuation basis and beneficiary](docs/assets/screenshots/0.0.34/asset-detail.png) | ![Permanent delete confirmation for an archived asset](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | Valuation basis, ownership and beneficiary details | Permanent delete after archive, with confirmation |
 
-Screens taken from the 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
+Screens taken from the 0.0.40, 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
 
 ## How it works
 

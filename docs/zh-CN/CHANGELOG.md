@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.0.40] - 2026-12-25
+
+### 新增
+
+- **确定性交接体检。** `core/domains/src/checkup.rs` 读取持有人档案、在用资产与平台、继承人和演练记录，100 分起按高风险 -25、建议完善 -8、提示 -3 计分；≥85「交接就绪」、≥60「基本稳妥」，否则「需要完善」。发现项带严重度、建议和是否可由 Agent 修复，最多 5 条修复步骤。新命令 `handoff.checkup`（`GET /api/v1/checkup`）。
+- **样例家庭演示模式。** `core/application/src/demo.rs` 播种林建国、两位继承人（林晓梅有邮箱为主要执行人、林晓峰缺邮箱）和 6 项资产（家庭邮箱、微信与聊天记录、云端家庭照片、定期存款、社保与公积金记录、个人域名与博客），DMS 已启用。新命令 `demo.status`、`demo.load`、`demo.reset`、`demo.trigger`；已有真实数据时拒绝载入（`INVALID_ARGS`）；模拟触发在一个事务内写 4 条触发事件和含真实 `/family/<token>` 链接的通知草稿，不真实外发邮件。演示状态存 `app_settings`，schema 仍为 v22 / 34 表。
+- **首页围绕体检与演示动线重做。** 顶部样例家庭横幅（四步进度条、重置、模拟触发、打开领取页、复制链接、沙盒说明）与空库欢迎卡；主卡为交接体检（100 分环、等级、摘要、资产/继承人完整度、三档严重度条、发现列表、Agent 可修复标签），内联展示审批 diff 与「批准并执行 / 暂不处理」，批准后轮询运行直到后台恢复完成再刷新体检（样例 81 → 89）；保留四步基础准备与原有三张可视化卡；移动端发现行两列排布、操作在第二行，390px 无横向溢出；中英文各 803 key。
+- **mock 与测试。** mock overlay 支持演示状态、体检（审批前 73 / 后 81）与 Agent 运行/审批；新增 `web/src/platform/demoMock.test.ts` 与 3 个 Rust 演示/体检测试；新增可复现脚本 `tools/visual/demo_flow.py`。
+
+### 变更
+
+- 命令 62 → 67，schema 84 → 87，工具 23、错误码 21 不变；3 个新 schema 文件；重新生成 OpenAPI、Rust/TS 契约代码并同步 `tools/arch-check.mjs`。
+- 两份 README 增加 0.0.40 截图与功能条目；中英文运行手册补充体检与演示模式说明（`demo.load` 会清空 21 张业务表，只用于空库或演示库）；中英文 VERIFICATION 记录 0.0.40 证据。
+- 体积预算：单路由 24 → 26 KB（OverviewView 24.21 KB），JS gzip 146 → 151 KB，CSS 31 → 32 KB，总 178 → 182 KB。
+
+### 验证
+
+- `./tools/verify.sh` exit 0：239 Rust + 117 Web（21 文件）测试全部通过，fmt/clippy/typecheck/build 干净，预算 OK（入口 127.51/128 KB，vendor 104.27/130 KB，单路由最大 24.21/26 KB，JS gzip 150.49/151 KB，CSS 31.03/32 KB，总 181.52/182 KB）。
+- 真实 API + Chromium 演示全流程：欢迎卡 → 载入样例 → 81 分 → 审批 diff（受益人林晓梅、联系方式 xiaomei.lin@example.com）→ 批准 → 89 分 → 模拟触发 → `/family/<43 位令牌>` 领取页含林建国与云端家庭照片（正文 2,931 字符）→ 390px 无横向溢出。证据 `docs/operations/measurements/demo-flow-0.0.40-2026-12-25.json`，截图 `docs/assets/screenshots/0.0.40/`。
+- 真实 Chromium 路由冒烟 18/18 通过，axe 0 违规，无横向溢出（`docs/operations/measurements/live-browser-0.0.40-2026-12-25.json`）。
+- 归档 `packages/digilegacy-0.0.40-linux-x86_64.tar.gz`，同目录 `.sha256` 为准；干净机演练 12/12 PASS（`docs/operations/measurements/install-0.0.40-2026-12-25.json`）。
+
+### 边界
+
+- 演示模式仅用于空库或演示库：`demo.load` 清空 21 张业务表并保留审计日志，禁止在生产库使用；`demo.trigger` 只写本地事件与通知草稿，不发邮件。
+- 体检是确定性准备度清单，不是法律或财务评估；Agent 修复只涉及 `assets.update` 的受益人/联系方式字段，且必须人审。
+- 81 → 89 只描述样例家庭；尚未做真实家庭可用性研究；政策库仍全部未核实，法律文本仍是草稿。
+
 ## [0.0.38] - 2026-12-25
 
 ### 新增

@@ -755,3 +755,61 @@ export interface CheckpointExport {
   size: number;
   sha256: string;
 }
+
+export interface CheckupFinding {
+  id: string;
+  severity: "critical" | "warning" | "info";
+  category: string;
+  title: string;
+  detail: string;
+  suggestion: string;
+  targetType: string;
+  targetId: string;
+  targetName: string;
+  autoFixable: boolean;
+  fixLabel: string;
+  actionRoute: string;
+}
+
+export interface CheckupFixStep {
+  findingId: string;
+  label: string;
+  tool: string;
+  args: Record<string, unknown>;
+}
+
+export interface HandoffCheckup {
+  score: number;
+  grade: string;
+  summary: string;
+  checkedAt: string;
+  assetsScanned: number;
+  assetsReady: number;
+  heirsTotal: number;
+  heirsReady: number;
+  criticalCount: number;
+  warningCount: number;
+  infoCount: number;
+  findings: CheckupFinding[];
+  fixSteps: CheckupFixStep[];
+}
+
+export interface DemoStatus {
+  demoMode: boolean;
+  hasData: boolean;
+  seededAt: string;
+  triggered: boolean;
+  familyPath: string;
+  holderName: string;
+  sampleAssets: number;
+  sampleHeirs: number;
+  releasedAt: string;
+}
+
+export interface DemoTriggerResult {
+  triggered: boolean;
+  releasedAt: string;
+  familyPath: string;
+  notifications: number;
+  events: number;
+}

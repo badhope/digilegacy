@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.0.40] - 2026-12-25
+
+### Added
+
+- **Deterministic handoff checkup.** New domain module `core/domains/src/checkup.rs` reads the holder profile, active assets with their platform names, heirs and drill runs, then scores readiness from 100: −25 per critical gap, −8 per warning, −3 per note. Grades are `handoff_ready` (≥85), `mostly_ready` (≥60) and `needs_work`. Findings cover a missing holder name, no assets, no heirs, an asset without a beneficiary, an asset without a credential location, an heir without an email and no drill run, each with severity, suggestion and whether the Agent can fix it. The report also carries asset/heir completeness, severity counts and up to five fix steps. New command `handoff.checkup` (`GET /api/v1/checkup`).
+- **Sample-family demo mode.** New application module `core/application/src/demo.rs` driven by `app_settings` keys (`demo.mode=sample`, `demo.seeded_at`, `demo.triggered`). The sample seeds 林建国, two heirs (林晓梅 as primary executor with email, 林晓峰 without one) and six typical assets (household email, WeChat and chat history, cloud family photos without a beneficiary, fixed deposit, social security and housing fund record, personal domain and blog) with credential locations and an enabled DMS config. New commands: `demo.status` (`GET /api/v1/demo`), `demo.load`, `demo.reset` and `demo.trigger`. `demo.load` refuses to overwrite real records (`INVALID_ARGS`) and only seeds a blank instance or an existing demo; `demo.reset` works only in demo mode; `demo.trigger` writes four trigger events and a notification draft containing a real `/family/<token>` link inside one transaction and marks `demo.triggered`. No email is sent. `overview.modules` now reports the checkup Agent as ready.
+- **Overview rebuilt around the checkup and demo flow.** The home view now opens with a sample-family banner (four-step progress track, reset, simulated trigger, open family page, copy link, trigger result and sandbox note) or a welcome card on an empty workspace. The main card is the handoff checkup: 100-point ring, grade, summary, asset/heir completeness, three severity bars, finding list with “Agent can fix” badges, and an inline approval panel showing the field-level diff with “Approve and apply” / “Not now”. Approving polls the run until the background resume finishes and refreshes the checkup (sample family: 81 → 89). The four-step readiness panel and the asset composition, family handoff readiness and drill cards remain below. Mobile finding rows become a two-column grid with actions on a second row; 390px has no horizontal overflow. About 55 new bilingual keys; both locales now carry 803 keys.
+- **Interactive mock coverage and tests.** `web/src/platform/client.ts` mock overlay simulates demo status/load/reset/trigger, the checkup report (73 before approval, 81 after in mock) and the Agent run/approval round-trip. New `web/src/platform/demoMock.test.ts` walks from sample family to checkup approval and family handoff. Rust tests: `demo_flow_loads_checkup_trigger_and_family_page_then_resets`, `demo_load_refuses_to_overwrite_real_records` and `demo_checkup_fix_runs_through_agent_approval_and_updates_score`.
+- **Reusable demo acceptance script.** `tools/visual/demo_flow.py` runs the real API + Chromium flow (welcome → sample load → checkup 81 → approval diff → 89 → simulated trigger → family page → 390px check), writes a measurement JSON and screenshots.
+
+### Changed
+
+- **Contracts and generated artifacts.** Commands 62 → 67, schemas 84 → 87; tools stay 23, error codes stay 21. Schema stays v22 / 34 tables (demo state and checkup use existing tables). New schemas `handoff.checkup.output.json`, `demo.status.output.json`, `demo.trigger.output.json`; `contracts/openapi.json` and generated Rust/TS code refreshed; `tools/arch-check.mjs` updated.
+- **Docs and runbook.** Both READMEs gain the 0.0.40 screenshot table and feature bullets; both runbooks document `handoff.checkup` and demo mode (including the warning that `demo.load` clears 21 business tables while keeping the audit log); `docs/VERIFICATION.md` and its Chinese counterpart record the 0.0.40 evidence.
+- **Bundle budget.** Overview route max 24 → 26 KB (OverviewView 24.21 KB), JS gzip 146 → 151 KB, CSS gzip 31 → 32 KB, total 178 → 182 KB.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **239 Rust + 117 Web** tests in 21 files, cargo fmt/clippy clean, typecheck clean, production build clean, budget OK (entry 127.51/128 KB, vendor 104.27/130 KB, route max 24.21/26 KB OverviewView, JS gzip 150.49/151 KB, CSS gzip 31.03/32 KB, total 181.52/182 KB); 67 commands / 23 tools / 87 schemas / 21 error codes.
+- Real API + Chromium demo flow (`tools/visual/demo_flow.py`): welcome card → load sample → checkup 81 / 基本稳妥 → Agent fix raised for approval → field-level diff (beneficiary 林晓梅, contact xiaomei.lin@example.com) → approve → 89 / 交接就绪 → simulated trigger → `/family/<43-char token>` page contains 林建国 and 云端家庭照片 (body 2,931 chars) → 390px scrollWidth equals innerWidth 390. Evidence: `docs/operations/measurements/demo-flow-0.0.40-2026-12-25.json`; screenshots `docs/assets/screenshots/0.0.40/01-welcome.png` … `07-mobile.png`.
+- Real Chromium route smoke **18/18 PASS**, zero axe violations, zero page/API errors, no horizontal overflow; `docs/operations/measurements/live-browser-0.0.40-2026-12-25.json`.
+- Archive: `packages/digilegacy-0.0.40-linux-x86_64.tar.gz`; sidecar `.sha256` is authoritative and the archive carries `SHA256SUMS`. Clean-host drill **12/12 PASS**; evidence `docs/operations/measurements/install-0.0.40-2026-12-25.json`.
+
+### Boundary
+
+- Demo mode is a local sandbox for fresh or demo instances: `demo.load` clears 21 business tables and keeps the audit log; it must not be used on a production database. `demo.trigger` writes trigger events and a notification draft only; no email leaves the machine.
+- The checkup is a deterministic readiness checklist, not a legal or financial assessment. The Agent fix covers only `assets.update` beneficiary/contact fields and always waits for human approval.
+- Demo state is stored in `app_settings`; the 81 → 89 figures describe the sample family and can change if the scoring rules change.
+- No real-family usability study has been run; policy entries remain `unverified` and legal templates remain drafts.
+
 ## [0.0.39] - 2026-12-25
 
 ### Added

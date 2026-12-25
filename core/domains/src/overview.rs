@@ -162,8 +162,8 @@ pub fn get(store: &Store) -> Result<Overview, DomainError> {
                     },
                     ModuleStatus {
                         id: "agent".to_string(),
-                        label: "Agent".to_string(),
-                        status: "planned".to_string(),
+                        label: "交接体检 Agent".to_string(),
+                        status: "ready".to_string(),
                     },
                 ],
                 activity: Vec::new(),
