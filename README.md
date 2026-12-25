@@ -10,7 +10,7 @@ Self-hosted digital legacy planning for the accounts, files and property you lea
 
 - **Assets.** A practical inventory of accounts, subscriptions, devices and other digital property, with the inheritance rules for each platform. Encrypted evidence attachments (2 MB each, up to 20 per asset) live inside the vault database.
 - **Planning.** Heirs, an executor and a release chain that records check-ins and can pause before anything is delivered.
-- **Delivery.** Reports, checklists, legal templates and a family toolkit generated from the same records.
+- **Delivery.** Reports, checklists, legal templates and a family toolkit generated from the same records — plus a single-file **offline family handoff pack** that opens, prints and stays usable without the server.
 - **Handoff.** When the trigger chain reaches final delivery, the final notice carries a read-only family link: no account needed to read the asset list, steps and deliverables. A check-in or manual revoke closes it immediately.
 - **Handoff checkup and demo mode (0.0.40).** The overview scores handoff readiness from real records (100 points minus 25 per critical gap, 8 per warning, 3 per note), lists findings with severity bars, and lets the Agent propose a field-level fix that only runs after you approve it. A one-click sample family walks through checkup → approval → simulated trigger → zero-account family page in about three minutes and can be reset at any time.
 - **Automation.** An Agent that can read, plan and draft. Any action that changes data waits for human approval.
@@ -19,6 +19,13 @@ Self-hosted digital legacy planning for the accounts, files and property you lea
 Sensitive fields are encrypted before they reach the database, and exports are blocked while the vault is locked.
 
 ## Screenshots
+
+**Offline family handoff pack (0.0.41)**
+
+| Generate one self-contained file | Opens offline from `file://` |
+| :---: | :---: |
+| ![Deliverables page with the fifth offline family handoff pack card](docs/assets/screenshots/0.0.41/deliverables-offline-pack.png) | ![The downloaded offline pack opened without a server](docs/assets/screenshots/0.0.41/offline-pack-file.png) |
+| One click packages the report, checklist, legal templates and toolkit | No script tags, no local links, print-ready, about 18 KB |
 
 **Handoff checkup, one-click demo and zero-account family page (0.0.40)**
 
@@ -90,7 +97,7 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 | ![Asset detail with valuation basis and beneficiary](docs/assets/screenshots/0.0.34/asset-detail.png) | ![Permanent delete confirmation for an archived asset](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | Valuation basis, ownership and beneficiary details | Permanent delete after archive, with confirmation |
 
-Screens taken from the 0.0.40, 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
+Screens taken from the 0.0.41, 0.0.40, 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
 
 ## How it works
 

@@ -87,7 +87,7 @@
   "planning.trigger": "触发链",
   "planning.updated": "最近更新",
   "deliverables.title": "交付",
-  "deliverables.description": "四份文件都从同一份记录生成，改完资产和规划后回来重新生成即可。",
+  "deliverables.description": "所有文件都从同一份记录生成，改完资产和规划后回来重新生成即可。",
   "deliverables.kind.report": "家庭报告",
   "deliverables.kind.checklist": "执行清单",
   "deliverables.kind.legal": "法律文本",
@@ -802,5 +802,7 @@
   "overview.demo.welcomeTitle": "第一次来？用样例家庭走一遍",
   "overview.demo.welcomeDesc": "不需要现场填表：载入一家虚构的样例家庭，3 分钟看完体检、审批、触发和家人领取页。",
   "overview.handoff.demoSandbox": "演示模式下通知保留为草稿，领取页在本地沙盒直接开放。",
-  "overview.demo.triggeredMetaSimple": "已生成通知草稿与触发事件；未向外发送任何邮件，刷新后仍可打开家人领取页。"
+  "overview.demo.triggeredMetaSimple": "已生成通知草稿与触发事件；未向外发送任何邮件，刷新后仍可打开家人领取页。",
+  "deliverables.kind.handoff": "离线家庭交接包",
+  "deliverables.kind.handoff.desc": "一个文件带走全部内容：断网、换机、打印出来，家人都能照着办。"
 }

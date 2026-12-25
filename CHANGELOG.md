@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.0.41] - 2026-12-25
+
+### Added
+
+- **Offline family handoff pack.** `deliver.export` accepts a fifth kind, `handoff`, which writes one self-contained, zero-script HTML file (`digilegacy-handoff-<timestamp>.html`, about 18 KB) containing the holder, asset mix, heir contacts, boundary notice, all four deliverables and print CSS. The pack is built by a separate `handoff_offline_page` path so its copy is honest about being a static snapshot: "离线副本", does not expire or auto-update when the holder edits or revokes, and should be kept only by trusted family. The online `/family/<token>` page keeps its existing revocable-link wording. It works without a released trigger link.
+- **Fifth card on the Deliverables page.** The console shows "离线家庭交接包" as a full-width card that generates and downloads the pack through the existing job pipeline. `contracts/schemas/export.input.json` adds `handoff` to the `kind` enum, OpenAPI is refreshed, and bilingual copy is added (`deliverables.kind.handoff`, `deliverables.kind.handoff.desc`, plus the page description now says "所有文件" instead of "四份文件").
+- **Acceptance script and evidence.** `tools/visual/offline_pack.py` drives the real API + Chromium flow on a fresh instance: load sample family → Deliverables → generate → download → open via `file://` → check content, zero `<script>` tags, no local links and 390px layout. Evidence: `docs/operations/measurements/offline-pack-0.0.41-2026-12-25.json`.
+
+### Changed
+
+- **Version and release metadata.** Workspace and Web versions move to 0.0.41; contracts stay at 67 commands / 23 tools / 87 schemas / 21 error codes; schema v22 / 34 tables unchanged.
+- **Docs and runbook.** Both READMEs gain the 0.0.41 offline-pack screenshots and delivery bullet; both runbooks document the `handoff` export kind and its static-snapshot boundary; verification docs record the new evidence. The competition materials (`01`–`04`) move to 0.0.41 and add a real-family pilot kit (`04-真实家庭试点工具包.md`).
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **240 Rust + 117 Web** tests in 21 files, fmt/clippy/typecheck/build clean, budget OK (JS gzip 150.63/151 KB, CSS gzip 31.04/32 KB, total 181.67/182 KB).
+- Real API + Chromium offline-pack flow: generated `digilegacy-handoff-20261225-063749.html` (18,414 bytes), contains 林建国 / 云端家庭照片 / 数字遗产报告 / 办理清单, 0 `<script>` tags, 0 localhost references, `@media print` present; opened via `file://` shows 2,973 characters of body content with holder and photo; 390px scrollWidth equals innerWidth 390; no page errors. Evidence: `docs/operations/measurements/offline-pack-0.0.41-2026-12-25.json`; screenshots `docs/assets/screenshots/0.0.41/`.
+- Real Chromium route smoke **18/18 PASS**, zero axe violations, zero page/API errors, no horizontal overflow (`docs/operations/measurements/live-browser-0.0.41-2026-12-25.json`).
+- Archive: `packages/digilegacy-0.0.41-linux-x86_64.tar.gz` (sha256 `6250e50b10c6f47522fe7f200ee29e4b03ad7d5da02488bd03a216167f332311`); sidecar `.sha256` is authoritative. Clean-host drill **12/12 PASS** (`docs/operations/measurements/install-0.0.41-2026-12-25.json`).
+
+### Boundary
+
+- The offline pack is a static snapshot: it does not update when records change and does not expire when a link is revoked; its notice says so. The live bearer link still depends on the instance being online.
+- The offline pack is Chinese-only (it reuses the family page renderer); an English offline layout is not part of 0.0.41.
+- Generating the pack requires an authenticated holder session; it is written to the export directory like other deliverables and is not encrypted at rest beyond the data directory's file-level protections.
+
 ## [0.0.40] - 2026-12-25
 
 ### Added

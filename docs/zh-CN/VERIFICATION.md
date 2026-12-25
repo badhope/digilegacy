@@ -48,6 +48,14 @@
 8. Web `npm run build`
 9. `node tools/bench/web-budget.mjs`
 
+## 0.0.41 离线家庭交接包（2026-12-25）
+
+- **导出类型 `handoff`。** `deliver.export` 新增单文件、零脚本、可打印的离线家庭交接包（`digilegacy-handoff-<时间戳>.html`），含持有人、资产构成、继承人联系人、四份交付物与打印样式。`handoff_offline_page` 使用独立的边界文案：标注"离线副本"，不会随记录修改或链接撤销自动更新。单测 `handoff_export_is_a_self_contained_script_free_pack` 及 `handoff_page_escapes_holder_input_and_marks_boundaries` 中的离线文案断言通过。
+- **交付页入口。** 第五张全宽卡片「离线家庭交接包」通过现有任务流水线生成与下载；`export.input.json` 的 `kind` 枚举增加 `handoff`，mock、OpenAPI 与双语文案同步。
+- **真实 API + Chromium**（`tools/visual/offline_pack.py`）：卡片可见 → 生成 → 下载 `digilegacy-handoff-20261225-063749.html`（18,414 字节）→ 含林建国、云端家庭照片、数字遗产报告、办理清单、`@media print`、离线副本说明；0 个 `<script>`、0 个 localhost 外链 → `file://` 打开正文 2,973 字符 → 390px 下 scrollWidth 等于 innerWidth 390，无页面错误。证据：`docs/operations/measurements/offline-pack-0.0.41-2026-12-25.json`；截图 `docs/assets/screenshots/0.0.41/`。
+- **测试。** 240 Rust + 117 Web 全部通过；契约仍为 67 命令 / 23 工具 / 87 schema / 21 错误码；预算 JS gzip 150.63/151 KB、CSS 31.04/32 KB、总 181.67/182 KB。
+- **真实 Chromium 路由冒烟：** 18/18 通过，axe 0 违规，页面/API 错误 0（`docs/operations/measurements/live-browser-0.0.41-2026-12-25.json`）。干净机演练 **12/12 PASS**（`docs/operations/measurements/install-0.0.41-2026-12-25.json`）；归档 sha256 `6250e50b10c6f47522fe7f200ee29e4b03ad7d5da02488bd03a216167f332311`。
+
 ## 0.0.40 交接体检、样例家庭演示与首页重做（2026-12-25）
 
 - **领域与应用层。** `core/domains/src/checkup.rs` 按确定性规则计算交接健康分（100 分起，高风险 -25、建议完善 -8、提示 -3），≥85 交接就绪、≥60 基本稳妥，否则需要完善，并输出发现与最多 5 条修复步骤。`core/application/src/demo.rs` 播种样例家庭林建国（两位继承人、6 项资产、DMS 已启用），拒绝覆盖真实数据，只允许重置演示数据；`demo.trigger` 在一个事务内写 4 条本地触发事件与带真实 `/family/<token>` 链接的通知草稿，不真实发邮件。

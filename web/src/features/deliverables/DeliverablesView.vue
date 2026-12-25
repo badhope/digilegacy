@@ -15,11 +15,12 @@ import type { IconName } from "@/shared/icons/paths";
 const { t, locale } = useI18n();
 const route = useRoute();
 
-const kinds: Array<{ kind: "report" | "checklist" | "legal" | "toolkit"; key: string; descKey: string; icon: IconName }> = [
+const kinds: Array<{ kind: "report" | "checklist" | "legal" | "toolkit" | "handoff"; key: string; descKey: string; icon: IconName }> = [
   { kind: "report", key: "deliverables.kind.report", descKey: "deliverables.kind.report.desc", icon: "deliverables" },
   { kind: "checklist", key: "deliverables.kind.checklist", descKey: "deliverables.kind.checklist.desc", icon: "check" },
   { kind: "legal", key: "deliverables.kind.legal", descKey: "deliverables.kind.legal.desc", icon: "shield" },
   { kind: "toolkit", key: "deliverables.kind.toolkit", descKey: "deliverables.kind.toolkit.desc", icon: "assets" },
+  { kind: "handoff", key: "deliverables.kind.handoff", descKey: "deliverables.kind.handoff.desc", icon: "shield" },
 ];
 
 const busy = ref<string | null>(null);
@@ -176,7 +177,7 @@ onMounted(() => {
     </div>
 
     <div class="deliverable-grid">
-      <article v-for="(kind, index) in kinds" :key="kind.kind" class="deliverable-card">
+      <article v-for="(kind, index) in kinds" :key="kind.kind" class="deliverable-card" :class="{ 'deliverable-card-wide': kind.kind === 'handoff' }">
         <div class="deliverable-top">
           <span class="deliverable-icon"><AppIcon :name="kind.icon" :size="22" /></span>
           <span class="deliverable-index" aria-hidden="true">0{{ index + 1 }}</span>
@@ -271,6 +272,10 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+
+.deliverable-card-wide {
+  grid-column: 1 / -1;
 }
 
 .deliverable-card {

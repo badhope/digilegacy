@@ -524,7 +524,8 @@
             "report",
             "checklist",
             "legal",
-            "toolkit"
+            "toolkit",
+            "handoff"
           ]
         },
         "locale": {

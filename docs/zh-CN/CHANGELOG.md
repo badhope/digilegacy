@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.0.41] - 2026-12-25
+
+### 新增
+
+- **离线家庭交接包。** `deliver.export` 新增 `handoff` 类型，生成单文件、零脚本、可打印的 HTML（`digilegacy-handoff-<时间戳>.html`，约 18 KB），包含持有人、资产构成、继承人联系人、边界提醒、四份交付物与打印样式。独立的 `handoff_offline_page` 路径把文案改成诚实的静态副本说明：标注「离线副本」，不会随修改或撤销自动更新；在线 `/family/<token>` 领取页仍保留可撤销链接文案。不要求触发链接已释放。
+- **交付页第五张卡片。** 控制台以全宽卡片展示「离线家庭交接包」，走现有任务流水线生成与下载；`contracts/schemas/export.input.json` 的 `kind` 枚举增加 `handoff`，刷新 OpenAPI 并补齐双语文案（页面说明由「四份文件」改为「所有文件」）。
+- **验收脚本与证据。** `tools/visual/offline_pack.py` 在全新实例上驱动真实 API + Chromium：载入样例家庭 → 交付页 → 生成 → 下载 → `file://` 打开 → 检查内容、0 个 `<script>`、无本地外链与 390px 布局。证据：`docs/operations/measurements/offline-pack-0.0.41-2026-12-25.json`。
+
+### 变更
+
+- 版本号 0.0.41；契约仍为 67 命令 / 23 工具 / 87 schema / 21 错误码；schema v22 / 34 表不变。
+- 两份 README 增加 0.0.41 离线包截图与交付能力说明；中英文运行手册记录 `handoff` 导出类型与静态副本边界；中英文 VERIFICATION 记录证据；比赛材料更新到 0.0.41 并新增 `04-真实家庭试点工具包.md`。
+
+### 验证
+
+- `./tools/verify.sh` exit 0：240 Rust + 117 Web（21 文件）测试通过，fmt/clippy/typecheck/build 干净，预算 OK（JS gzip 150.63/151 KB、CSS 31.04/32 KB、总 181.67/182 KB）。
+- 真实 API + Chromium 离线包流程：生成 `digilegacy-handoff-20261225-063749.html`（18,414 字节），含林建国 / 云端家庭照片 / 数字遗产报告 / 办理清单，0 个 `<script>`、0 个 localhost 引用、含 `@media print`；`file://` 打开正文 2,973 字符且含持有人与照片；390px 无横向溢出；无页面错误。证据：`docs/operations/measurements/offline-pack-0.0.41-2026-12-25.json`，截图 `docs/assets/screenshots/0.0.41/`。
+- 真实 Chromium 18 路由 **18/18 PASS**，axe 0 违规，无页面/API 错误，无横向溢出（`docs/operations/measurements/live-browser-0.0.41-2026-12-25.json`）。
+- 归档 `packages/digilegacy-0.0.41-linux-x86_64.tar.gz`（sha256 `6250e50b10c6f47522fe7f200ee29e4b03ad7d5da02488bd03a216167f332311`），同目录 `.sha256` 为准；干净机演练 **12/12 PASS**（`docs/operations/measurements/install-0.0.41-2026-12-25.json`）。
+
+### 边界
+
+- 离线包是静态快照：记录修改不会更新，链接撤销也不会让它失效，文案已明确提示；在线 bearer 链接仍依赖实例在线。
+- 离线包目前仅中文（复用家人领取页渲染器），0.0.41 不含英文离线版。
+- 生成离线包需要持有人已认证会话，文件写入导出目录，除数据目录的文件级保护外不做额外静态加密。
+
 ## [0.0.40] - 2026-12-25
 
 ### 新增

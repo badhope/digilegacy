@@ -105,6 +105,8 @@ digilegacy-cli security verify <checkpoint-id> --json
 
 `handoff.checkup`（`GET /api/v1/checkup`）读取持有人档案、在用资产与平台、继承人和演练记录，按确定性规则给交接健康分：100 分起，高风险每项 -25、建议完善 -8、提示 -3；返回每条发现的严重度、是否可由 Agent 修复，以及最多 5 条修复步骤。Agent 只会提交字段级 `assets.update`（资产的受益人与联系方式）；在审批决定之前不会写入任何数据。
 
+`deliver.export` 还接受 `kind: "handoff"`，生成单文件自包含的离线家庭交接包（`digilegacy-handoff-<时间戳>.html`）：与家人领取页相同的零脚本 HTML，包含持有人、资产构成、联系人、四份交付物与打印样式，但明确标注为离线副本——不会过期也不会自动更新。它按当前记录生成，不要求触发链接已释放；请像对待交接包原件一样妥善保管，只交给信任的家人。
+
 样例家庭演示只用于隔离实例，不是生产导入。`demo.status`（`GET /api/v1/demo`）返回演示状态；`demo.load` 仅在空库或已是演示模式时写入林建国、两位继承人和 6 项资产（已有真实数据返回 `INVALID_ARGS`）；`demo.reset` 只清理演示记录并重新播种；`demo.trigger` 在一个事务里写入 4 条触发事件和带真实 `/family/<token>` 链接的通知草稿，并标记 `demo.triggered`，不真实外发邮件。`demo.load` 会清空 21 张业务表（保留审计日志），因此只能在全新库或演示库上使用，禁止在生产库开启演示模式。
 
 ## 恢复

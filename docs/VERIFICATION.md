@@ -123,6 +123,14 @@ review worklist, not a verification result.
 
 The detailed Chinese verification record keeps the historical evidence for each delivery. The English page describes the gates and the expected behavior, not a running tally.
 
+## 0.0.41 offline family handoff pack (2026-12-25)
+
+- **Export kind `handoff`.** `deliver.export` now writes a single self-contained, zero-script HTML offline family handoff pack (`digilegacy-handoff-<timestamp>.html`) with holder, asset mix, heir contacts, all four deliverables and print CSS. `handoff_offline_page` gives it separate boundary copy: it is labelled an offline copy that does not auto-update when records change or when a link is revoked. Unit test `handoff_export_is_a_self_contained_script_free_pack` plus an offline-copy assertion in `handoff_page_escapes_holder_input_and_marks_boundaries`.
+- **Deliverables UI.** Fifth full-width card "离线家庭交接包" generates and downloads through the existing job pipeline; `export.input.json` kind enum gains `handoff`; mock, OpenAPI and bilingual copy updated.
+- **Real API + Chromium** (`tools/visual/offline_pack.py`): card visible → generate → download `digilegacy-handoff-20261225-063749.html` (18,414 bytes) → contains 林建国, 云端家庭照片, 数字遗产报告, 办理清单, `@media print`, offline boundary; 0 `<script>` tags and 0 localhost references → opened via `file://` shows 2,973 chars → 390px scrollWidth equals innerWidth 390, no page errors. Evidence: `docs/operations/measurements/offline-pack-0.0.41-2026-12-25.json`; screenshots `docs/assets/screenshots/0.0.41/`.
+- **Tests.** 240 Rust + 117 Web tests pass; contracts unchanged at 67 commands / 23 tools / 87 schemas / 21 error codes; budget 150.63/151 KB JS gzip, 31.04/32 KB CSS, 181.67/182 KB total.
+- **Real Chromium route smoke:** 18/18 PASS, zero axe violations, zero page/API errors (`docs/operations/measurements/live-browser-0.0.41-2026-12-25.json`). Clean-host drill **12/12 PASS** (`docs/operations/measurements/install-0.0.41-2026-12-25.json`); archive sha256 `6250e50b10c6f47522fe7f200ee29e4b03ad7d5da02488bd03a216167f332311`.
+
 ## 0.0.40 handoff checkup, sample-family demo and overview rebuild (2026-12-25)
 
 - **Domain and application.** `core/domains/src/checkup.rs` scores handoff readiness deterministically (100 − 25 per critical / − 8 per warning / − 3 per note), grades `handoff_ready` ≥85, `mostly_ready` ≥60 else `needs_work`, and emits findings plus up to five fix steps. `core/application/src/demo.rs` seeds sample family 林建国 (two heirs, six assets, DMS enabled), refuses to overwrite real records, resets only demo data and triggers four local events plus a notification draft with a real `/family/<token>` link without sending email.

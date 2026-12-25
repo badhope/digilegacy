@@ -1,0 +1,24 @@
+{
+  "version": "0.0.41",
+  "cardVisible": true,
+  "downloadName": "digilegacy-handoff-20261225-063749.html",
+  "downloadSize": 18414,
+  "containsHolder": true,
+  "containsPhoto": true,
+  "containsReport": true,
+  "containsChecklist": true,
+  "printCss": true,
+  "scriptTags": 0,
+  "externalRefs": 0,
+  "offlineBodyHasHolder": true,
+  "offlineBodyHasPhoto": true,
+  "offlineBodyLen": 2973,
+  "mobile": {
+    "sw": 390,
+    "iw": 390
+  },
+  "pageErrors": [],
+  "containsOfflineBoundary": true,
+  "containsExpiredLinkWarning": false,
+  "source": "tools/visual/offline_pack.py"
+}

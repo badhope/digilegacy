@@ -144,6 +144,8 @@ cryptographically useless.
 
 `handoff.checkup` (`GET /api/v1/checkup`) reads the holder profile, active assets with their platform names, heirs and drill runs, then scores readiness deterministically: 100 minus 25 per critical gap, 8 per warning and 3 per note. It returns findings with severity, whether the Agent can fix them, and up to five fix steps. The Agent only proposes a field-level `assets.update` (beneficiary and contact for an asset); nothing changes until the approval is decided.
 
+`deliver.export` also accepts `kind: "handoff"` to write a single self-contained offline family handoff pack (`digilegacy-handoff-<timestamp>.html`): the same zero-script HTML as the family page, with holder, asset mix, contacts, all four deliverables and print CSS, but labelled as an offline copy that does not expire or auto-update. It is generated from the current records and does not require the trigger link to be released; treat the file like the handoff packet itself and share it only with trusted family.
+
 The sample-family demo is an isolated-instance aid, not a production import. `demo.status` (`GET /api/v1/demo`) reports whether demo mode is active; `demo.load` seeds 林建国, two heirs and six assets only when the database is blank or already in demo mode (otherwise `INVALID_ARGS`); `demo.reset` clears only demo records and re-seeds; `demo.trigger` writes four trigger events and a notification draft with a real `/family/<token>` link inside one transaction and marks `demo.triggered`. No email is actually sent. `demo.load` clears 21 business tables (audit log is kept) so only use it on a fresh or demo instance. Never enable demo mode on a production database.
 
 ## Restore

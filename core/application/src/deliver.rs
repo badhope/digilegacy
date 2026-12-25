@@ -510,6 +510,20 @@ fn handoff_asset_bars(assets: &[AssetLine]) -> String {
 }
 
 pub fn handoff_page(store: &Store, released_at: &str) -> Result<String, PlatformError> {
+    handoff_page_inner(store, released_at, false)
+}
+
+/// Self-contained copy the holder can keep, print or hand over offline.
+/// Unlike the bearer link it never expires, so its boundary copy says so.
+pub fn handoff_offline_page(store: &Store, generated_at: &str) -> Result<String, PlatformError> {
+    handoff_page_inner(store, generated_at, true)
+}
+
+fn handoff_page_inner(
+    store: &Store,
+    released_at: &str,
+    offline: bool,
+) -> Result<String, PlatformError> {
     let data = collect(store)?;
     let contacts = handoff_contacts(store)?;
     let holder_raw = if data.holder.trim().is_empty() {
@@ -583,15 +597,35 @@ pub fn handoff_page(store: &Store, released_at: &str) -> Result<String, Platform
     let kind_bars = handoff_asset_bars(&data.assets);
     let generated = escape_html(&handoff_time(&Utc::now().to_rfc3339()));
     let released = escape_html(&handoff_time(released_at));
+    let page_title = if offline {
+        "离线家庭交接包"
+    } else {
+        "家人领取页"
+    };
+    let time_label = if offline {
+        "交接包生成时间"
+    } else {
+        "触发交付时间"
+    };
+    let boundary = if offline {
+        "<li>这是<b>离线副本</b>：不依赖服务器，断网或换机也能打开；持有人之后修改或撤销不会自动更新到这份文件，请妥善保管并只交给信任的家人。</li>"
+    } else {
+        "<li>此链接只读，持有人签到或手动撤销后会立即失效；请仅转发给信任的家人。</li>"
+    };
+    let footer = if offline {
+        format!("本页由 DigiLegacy 导出为离线家庭交接包 · 页面生成时间：{generated} · 离线副本不会随系统修改或撤销自动更新，请妥善保管")
+    } else {
+        format!("本页由 DigiLegacy 在触发交付后生成 · 页面生成时间：{generated} · 链接持有人撤销或签到时即失效")
+    };
     let html = format!(
-        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"referrer\" content=\"no-referrer\"><title>家人领取页 · {holder}</title><style>{HANDOFF_CSS}</style></head><body><main class=\"page\">\
-<header class=\"card hero\"><p class=\"eyebrow\">DigiLegacy · 家人领取页</p><h1>{holder} 的数字遗产交付</h1><p class=\"lede\">这是一份留给家人的只读交付包：先看提醒，再按联系人、资产概况和四份交付物一步步办理。</p><div class=\"stats\"><div class=\"stat\"><span>登记有效资产</span><strong>{asset_count}<small>项</small></strong></div><div class=\"stat\"><span>继承人联系人</span><strong>{heir_count}<small>位</small></strong></div><div class=\"stat\"><span>交付物</span><strong>4<small>份</small></strong></div><div class=\"stat time\"><span>触发交付时间</span><strong>{released}</strong></div></div></header>\
+        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"referrer\" content=\"no-referrer\"><title>{page_title} · {holder}</title><style>{HANDOFF_CSS}</style></head><body><main class=\"page\">\
+<header class=\"card hero\"><p class=\"eyebrow\">DigiLegacy · {page_title}</p><h1>{holder} 的数字遗产交付</h1><p class=\"lede\">这是一份留给家人的只读交付包：先看提醒，再按联系人、资产概况和四份交付物一步步办理。</p><div class=\"stats\"><div class=\"stat\"><span>登记有效资产</span><strong>{asset_count}<small>项</small></strong></div><div class=\"stat\"><span>继承人联系人</span><strong>{heir_count}<small>位</small></strong></div><div class=\"stat\"><span>交付物</span><strong>4<small>份</small></strong></div><div class=\"stat time\"><span>{time_label}</span><strong>{released}</strong></div></div></header>\
 <nav aria-label=\"本页内容\"><ul class=\"toc\"><li><a href=\"#before\">开始之前</a></li><li><a href=\"#asset-mix\">资产构成</a></li><li><a href=\"#heirs\">继承人联系人</a></li><li><a href=\"#deliverables\">交付物</a></li><li><a href=\"#report\">家庭报告</a></li><li><a href=\"#checklist\">执行清单</a></li><li><a href=\"#legal\">法律模板</a></li><li><a href=\"#toolkit\">工具包</a></li></ul></nav>\
-<div class=\"notice\" id=\"before\"><h2>开始之前请先读</h2><ul><li>本页只记录资产在哪里、怎么办理、需要什么材料与政策提示，<b>不包含任何密码、私钥或恢复码</b>。需要登录或身份验证时，请走各平台官方的本人验证、继承或客服流程。</li><li>政策条目按系统记录状态展示，多数尚未经官方核实，也不构成法律意见；涉及金额较大、权属争议或诉讼时，请咨询执业律师。</li><li>本页内容来自持有人生前的登记，可能不完整或已过时，请与平台最新规则相互核对。</li><li>此链接只读，持有人签到或手动撤销后会立即失效；请仅转发给信任的家人。</li></ul></div>\
+<div class=\"notice\" id=\"before\"><h2>开始之前请先读</h2><ul><li>本页只记录资产在哪里、怎么办理、需要什么材料与政策提示，<b>不包含任何密码、私钥或恢复码</b>。需要登录或身份验证时，请走各平台官方的本人验证、继承或客服流程。</li><li>政策条目按系统记录状态展示，多数尚未经官方核实，也不构成法律意见；涉及金额较大、权属争议或诉讼时，请咨询执业律师。</li><li>本页内容来自持有人生前的登记，可能不完整或已过时，请与平台最新规则相互核对。</li>{boundary}</ul></div>\
 <section class=\"block\" id=\"asset-mix\"><div class=\"block-head\"><span class=\"num\">01</span><h2>资产构成（{asset_count} 项）</h2></div><p class=\"lead\">按类型看，持有人登记了这些资产；详细清单与办理方式在报告和清单里。</p>{kind_bars}</section>\
 <section class=\"block\" id=\"heirs\"><div class=\"block-head\"><span class=\"num\">02</span><h2>继承人联系人（{heir_count} 位）</h2></div>{contacts_html}</section>\
 <section class=\"block\" id=\"deliverables\"><div class=\"block-head\"><span class=\"num\">03</span><h2>交付物</h2></div><p class=\"lead\">下面四份文件来自同一份记录，可以打印，也可以另存；每一份都能单独打开。</p><div class=\"deliverable-grid\"><a class=\"deliv-card\" href=\"#report\"><span>01</span><div><strong>数字遗产报告</strong><em>持有人、继承人、资产清单与待办</em></div></a><a class=\"deliv-card\" href=\"#checklist\"><span>02</span><div><strong>办理清单</strong><em>按平台拆开的步骤与所需材料</em></div></a><a class=\"deliv-card\" href=\"#legal\"><span>03</span><div><strong>法律模板参考</strong><em>可打印、按需修改的声明与授权草稿</em></div></a><a class=\"deliv-card\" href=\"#toolkit\"><span>04</span><div><strong>沟通与材料工具包</strong><em>沟通话术、联系顺序与材料整理页</em></div></a></div>{sections_html}</section>\
-<footer>本页由 DigiLegacy 在触发交付后生成 · 页面生成时间：{generated} · 链接持有人撤销或签到时即失效</footer></main></body></html>"
+<footer>{footer}</footer></main></body></html>"
     );
     Ok(html)
 }
@@ -651,15 +685,25 @@ pub fn run_job(store: &Store, job_id: &str) -> Result<Value, PlatformError> {
         .unwrap_or("zh-CN");
     validate(kind, locale)?;
 
-    let data = collect(store)?;
-    let (title, body) = build_body(kind, locale, &data)?;
-    let html = render_page(&title, &body, locale);
-    let bytes = html.as_bytes();
     let now = Utc::now();
+    // The offline handoff pack is the same self-contained, zero-script HTML
+    // the family page uses: one file that prints and reads without a server.
+    let html = if kind == "handoff" {
+        handoff_offline_page(store, &now.to_rfc3339())?
+    } else {
+        let data = collect(store)?;
+        let (title, body) = build_body(kind, locale, &data)?;
+        render_page(&title, &body, locale)
+    };
+    let bytes = html.as_bytes();
     let dir = export_dir(store);
     std::fs::create_dir_all(&dir)
         .map_err(|e| PlatformError::new("IO", format!("创建导出目录失败: {e}")))?;
-    let file_name = format!("{job_id}.html");
+    let file_name = if kind == "handoff" {
+        format!("digilegacy-handoff-{}.html", now.format("%Y%m%d-%H%M%S"))
+    } else {
+        format!("{job_id}.html")
+    };
     let path = dir.join(&file_name);
     let hash = hash(bytes);
     let generated_at = now.to_rfc3339();
@@ -704,7 +748,10 @@ pub fn export(store: &Store, kind: &str, locale: &str) -> Result<Value, Platform
 }
 
 fn validate(kind: &str, locale: &str) -> Result<(), PlatformError> {
-    if !matches!(kind, "report" | "checklist" | "legal" | "toolkit") {
+    if !matches!(
+        kind,
+        "report" | "checklist" | "legal" | "toolkit" | "handoff"
+    ) {
         return Err(PlatformError::invalid_args(format!(
             "未知交付物类型: {kind}"
         )));
@@ -862,6 +909,46 @@ mod tests {
         let _ = std::fs::remove_file(store.path());
     }
     #[test]
+    fn handoff_export_is_a_self_contained_script_free_pack() {
+        let store = temp_store("handoff_export");
+        policy::seed_if_empty(&store).unwrap();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "INSERT INTO user_profile (id, full_name, created_at, updated_at) VALUES (1, '林建国', 'now', 'now')
+                     ON CONFLICT(id) DO UPDATE SET full_name=excluded.full_name",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT OR IGNORE INTO platforms (id,name,category) VALUES (1,'腾讯QQ邮箱','邮箱')",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT INTO digital_assets (platform_id,category,account_description,created_at,updated_at) VALUES (1,'account','家庭邮箱（主邮箱）','now','now')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let exported = export(&store, "handoff", "zh-CN").unwrap();
+        let job_id = exported["jobId"].as_str().unwrap();
+        let file_name = exported["fileName"].as_str().unwrap();
+        assert!(file_name.starts_with("digilegacy-handoff-"));
+        let (name, bytes) = read_export(&store, job_id).unwrap();
+        assert_eq!(name, file_name);
+        let html = String::from_utf8(bytes).unwrap();
+        assert!(html.contains("林建国"));
+        assert!(html.contains("家庭邮箱"));
+        assert!(html.contains("数字遗产报告"));
+        assert!(html.contains("办理清单"));
+        assert!(html.contains("法律模板"));
+        assert!(html.contains("工具包"));
+        assert!(html.contains("@media print"));
+        assert!(!html.contains("<script"));
+        let _ = std::fs::remove_file(store.path());
+    }
+
+    #[test]
     fn handoff_page_escapes_holder_input_and_marks_boundaries() {
         let store = temp_store("handoff");
         policy::seed_if_empty(&store).unwrap();
@@ -906,6 +993,12 @@ mod tests {
         assert!(!html.contains("<h1>数字遗产报告</h1>"));
         assert!(html.matches("<div class=\"card\">").count() >= 1);
         assert_eq!(html.matches("<div").count(), html.matches("</div>").count());
+        let offline = handoff_offline_page(&store, "2026-12-25T10:00:00+08:00").unwrap();
+        assert!(offline.contains("离线家庭交接包"));
+        assert!(offline.contains("不会自动更新"));
+        assert!(offline.contains("交接包生成时间"));
+        assert!(!offline.contains("此链接只读"));
+        assert!(!offline.contains("<script"));
         let _ = std::fs::remove_file(store.path());
     }
 }
