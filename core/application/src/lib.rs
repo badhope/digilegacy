@@ -5,12 +5,14 @@
 
 #![forbid(unsafe_code)]
 
+use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 use digilegacy_domains::{
     approvals, assets, audit, discovery, notify, overview, plan, policy, runs, usage, DomainError,
 };
 use digilegacy_integrations::{send_smtp, SmtpTarget};
 use serde_json::{json, Value};
 
+pub mod attachments;
 pub mod builtin_mcp;
 pub mod connections_health;
 pub mod deliver;
@@ -215,6 +217,14 @@ impl Application {
             .ok()
             .map(|path| FileKeyring::new(path).load_or_create())
             .transpose()?;
+        let db_path_ref = std::path::Path::new(&db_path);
+        let checkpoint_root = db_path_ref
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or(std::path::Path::new("."));
+        let restored =
+            checkpoint::apply_pending_restore(db_path_ref, checkpoint_root, db_key.as_deref())
+                .map_err(|error| format!("恢复检查点失败: {error}"))?;
         let store = match db_key.as_ref() {
             Some(key) => {
                 let key_ref: &[u8; 32] = key;
@@ -239,6 +249,9 @@ impl Application {
         };
         policy::seed_if_empty(app.store()).map_err(|e| format!("政策库初始化失败: {e}"))?;
         app.seed_environment_connections()?;
+        if let Some(pending) = restored {
+            let _ = app.audit("backup.restore", &pending.checkpoint_id);
+        }
         Ok(app)
     }
 
@@ -286,6 +299,10 @@ impl Application {
             "assets.delete" => self.assets_delete(args),
             "assets.discover" => self.assets_discover(args),
             "assets.bulkCreate" => self.assets_bulk_create(args),
+            "assets.attachments.list" => self.attachments_list(args),
+            "assets.attachments.create" => self.attachments_create(args),
+            "assets.attachments.get" => self.attachments_get(args),
+            "assets.attachments.delete" => self.attachments_delete(args),
             "plan.get" => self.plan(),
             "plan.profile.set" => self.plan_profile_set(args),
             "plan.heirs.set" => self.plan_heirs_set(args),
@@ -313,6 +330,11 @@ impl Application {
             "security.unlock" => self.security_unlock(args),
             "security.recover" => self.security_recover(args),
             "security.lock" => self.security_lock(),
+            "security.checkpoint.list" => self.checkpoints_list(),
+            "security.checkpoint.create" => self.checkpoint_create(args),
+            "security.checkpoint.verify" => self.checkpoint_verify(args),
+            "security.checkpoint.restore" => self.checkpoint_restore(args),
+            "security.checkpoint.export" => self.checkpoint_export(args),
             "agent.runs.list" => self.runs_list(args),
             "agent.usage.summary" => self.usage_summary(args),
             "agent.runs.get" => self.runs_get(args),
@@ -939,6 +961,117 @@ impl Application {
             .unwrap_or(Path::new("."))
     }
 
+    fn find_checkpoint(&self, id: &str) -> Result<checkpoint::CheckpointMeta, PlatformError> {
+        let id = id.trim();
+        if id.is_empty() {
+            return Err(PlatformError::invalid_args("检查点 id 不能为空"));
+        }
+        checkpoint::list_checkpoints(self.checkpoint_root())
+            .into_iter()
+            .find(|item| item.id == id)
+            .ok_or_else(|| PlatformError::not_found("检查点"))
+    }
+
+    pub fn checkpoints_list(&self) -> Result<Value, PlatformError> {
+        let items: Vec<Value> = checkpoint::list_checkpoints(self.checkpoint_root())
+            .into_iter()
+            .map(|meta| checkpoint_summary(&meta))
+            .collect();
+        let pending_restore =
+            checkpoint::pending_restore(self.checkpoint_root()).and_then(|pending| {
+                self.find_checkpoint(&pending.checkpoint_id)
+                    .ok()
+                    .map(|meta| {
+                        json!({
+                            "scheduled": true,
+                            "restartRequired": true,
+                            "checkpointId": meta.id,
+                            "label": meta.label,
+                            "createdAt": meta.created_at,
+                            "schemaVersion": meta.schema_version,
+                        })
+                    })
+            });
+        Ok(json!({
+            "total": items.len(),
+            "items": items,
+            "pendingRestore": pending_restore,
+        }))
+    }
+
+    pub fn checkpoint_create(&self, args: Value) -> Result<Value, PlatformError> {
+        let label = args
+            .get("label")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or("");
+        if label.is_empty() {
+            return Err(PlatformError::invalid_args("检查点标签不能为空"));
+        }
+        if label.chars().count() > 80 {
+            return Err(PlatformError::invalid_args("检查点标签不能超过 80 个字符"));
+        }
+        let meta = self.security_checkpoint(label)?;
+        Ok(checkpoint_summary_value(&meta))
+    }
+
+    pub fn checkpoint_verify(&self, args: Value) -> Result<Value, PlatformError> {
+        let id = checkpoint_id(&args)?;
+        let meta = self.find_checkpoint(&id)?;
+        checkpoint::verify_checkpoint(&meta, self.db_key.as_deref())
+            .map_err(|error| PlatformError::new("INTERNAL", format!("校验检查点失败: {error}")))?;
+        Ok(json!({
+            "verified": true,
+            "id": meta.id,
+            "schemaVersion": meta.schema_version,
+            "createdAt": meta.created_at,
+        }))
+    }
+
+    pub fn checkpoint_restore(&self, args: Value) -> Result<Value, PlatformError> {
+        let id = checkpoint_id(&args)?;
+        let meta = self.find_checkpoint(&id)?;
+        checkpoint::verify_checkpoint(&meta, self.db_key.as_deref())
+            .map_err(|error| PlatformError::new("INTERNAL", format!("校验检查点失败: {error}")))?;
+        let pending = checkpoint::schedule_restore(&meta, self.checkpoint_root())
+            .map_err(|error| PlatformError::new("INTERNAL", format!("安排恢复失败: {error}")))?;
+        self.audit(
+            "backup.restore.schedule",
+            &format!("id={}", pending.checkpoint_id),
+        )?;
+        Ok(json!({
+            "scheduled": true,
+            "restartRequired": true,
+            "checkpointId": meta.id,
+            "label": meta.label,
+            "createdAt": meta.created_at,
+            "schemaVersion": meta.schema_version,
+        }))
+    }
+
+    pub fn checkpoint_export(&self, args: Value) -> Result<Value, PlatformError> {
+        let id = checkpoint_id(&args)?;
+        let meta = self.find_checkpoint(&id)?;
+        let manifest_raw = std::fs::read(&meta.manifest_path).map_err(|error| {
+            PlatformError::new("INTERNAL", format!("读取备份清单失败: {error}"))
+        })?;
+        let manifest: Value = serde_json::from_slice(&manifest_raw).map_err(|error| {
+            PlatformError::new("INTERNAL", format!("解析备份清单失败: {error}"))
+        })?;
+        let db_bytes = std::fs::read(&meta.db_path).map_err(|error| {
+            PlatformError::new("INTERNAL", format!("读取备份数据库失败: {error}"))
+        })?;
+        let database_base64 = BASE64_STANDARD.encode(db_bytes);
+        self.audit("backup.export", &meta.id)?;
+        Ok(json!({
+            "fileName": format!("digilegacy-{}.backup.json", meta.id),
+            "manifest": manifest,
+            "databaseBase64": database_base64,
+            "size": meta.size,
+            "sha256": manifest.get("db_sha256").and_then(Value::as_str).unwrap_or(""),
+        }))
+    }
+
     /// Produce the sanitized diagnostics document used by the audit SLO.
     /// Structural metadata only; no row values or credentials are included.
     pub fn diagnostics_export(&self) -> Result<Value, PlatformError> {
@@ -1170,6 +1303,40 @@ impl Application {
     }
 }
 
+fn checkpoint_summary(meta: &checkpoint::CheckpointMeta) -> Value {
+    json!({
+        "id": meta.id,
+        "label": meta.label,
+        "createdAt": meta.created_at,
+        "schemaVersion": meta.schema_version,
+        "size": meta.size,
+        "auto": meta.auto,
+    })
+}
+
+fn checkpoint_summary_value(meta: &Value) -> Value {
+    json!({
+        "id": meta.get("id").and_then(Value::as_str).unwrap_or(""),
+        "label": meta.get("label").and_then(Value::as_str).unwrap_or(""),
+        "createdAt": meta.get("created_at").and_then(Value::as_str).unwrap_or(""),
+        "schemaVersion": meta.get("schema_version").and_then(Value::as_i64).unwrap_or(0),
+        "size": meta.get("size").and_then(Value::as_u64).unwrap_or(0),
+        "auto": meta.get("auto").and_then(Value::as_bool).unwrap_or(false),
+    })
+}
+
+fn checkpoint_id(args: &Value) -> Result<String, PlatformError> {
+    let id = args
+        .get("id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("");
+    if id.is_empty() {
+        return Err(PlatformError::invalid_args("检查点 id 不能为空"));
+    }
+    Ok(id.to_string())
+}
+
 fn migrate_encrypted_rows(
     tx: &rusqlite::Transaction<'_>,
     old_key: Option<&[u8; 32]>,
@@ -1219,6 +1386,30 @@ fn migrate_encrypted_rows(
             .map_err(digilegacy_store::StoreError::State)?;
         tx.execute(
             "UPDATE policy_candidates SET payload_enc=?1 WHERE id=?2",
+            rusqlite::params![encrypted, id],
+        )
+        .map_err(|e| digilegacy_store::StoreError::State(e.to_string()))?;
+    }
+    let encrypted_attachments: Vec<(i64, String)> = {
+        let mut stmt = tx
+            .prepare("SELECT id, content_enc FROM asset_attachments WHERE content_enc LIKE 'enc:%'")
+            .map_err(|e| digilegacy_store::StoreError::State(e.to_string()))?;
+        let rows = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(|e| digilegacy_store::StoreError::State(e.to_string()))?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| digilegacy_store::StoreError::State(e.to_string()))?
+    };
+    for (id, payload) in encrypted_attachments {
+        let old = old_key.ok_or_else(|| {
+            digilegacy_store::StoreError::State("凭证附件已加密但旧密钥不可用".to_string())
+        })?;
+        let plain = digilegacy_security::decrypt_field_any(&payload, old)
+            .map_err(digilegacy_store::StoreError::State)?;
+        let encrypted = digilegacy_security::encrypt_field_v2(&plain, new_key)
+            .map_err(digilegacy_store::StoreError::State)?;
+        tx.execute(
+            "UPDATE asset_attachments SET content_enc=?1 WHERE id=?2",
             rusqlite::params![encrypted, id],
         )
         .map_err(|e| digilegacy_store::StoreError::State(e.to_string()))?;
@@ -1414,7 +1605,7 @@ mod tests {
 
         let meta = app.security_checkpoint("before-upgrade").unwrap();
         let id = meta["id"].as_str().unwrap().to_string();
-        assert_eq!(meta["schema_version"], 21);
+        assert_eq!(meta["schema_version"], 22);
         assert_eq!(
             app.security_checkpoints()
                 .unwrap()
@@ -2040,8 +2231,8 @@ mod tests {
         let app = app();
         let data = app.dispatch("diagnostics.export", json!({})).unwrap();
         assert_eq!(data["audit"]["valid"], true);
-        assert_eq!(data["store"]["schema_version"], 21);
-        assert_eq!(data["store"]["table_count"], 33);
+        assert_eq!(data["store"]["schema_version"], 22);
+        assert_eq!(data["store"]["table_count"], 34);
         assert!(data["rows"].get("audit_log").is_some());
         let text = data.to_string();
         assert!(!text.contains("secret_value"));
@@ -2093,5 +2284,170 @@ mod tests {
         let plan = app.dispatch("plan.get", json!({})).unwrap();
         assert_eq!(plan["trigger"]["status"], "armed");
         assert_eq!(plan["trigger"]["triggeredAt"], "");
+    }
+
+    #[test]
+    fn attachments_roundtrip_encrypt_audit_and_require_key() {
+        let app =
+            Application::with_config_key(Arc::new(Store::open_in_memory(None).unwrap()), [7u8; 32]);
+        let asset = app
+            .dispatch(
+                "assets.create",
+                json!({ "name": "邮箱", "kind": "account" }),
+            )
+            .unwrap();
+        let asset_id = asset["id"].as_str().unwrap().to_string();
+        let plain = BASE64_STANDARD.encode(b"account recovery note");
+        let created = app
+            .dispatch(
+                "assets.attachments.create",
+                json!({
+                    "assetId": asset_id,
+                    "name": "../recovery.txt",
+                    "mime": "text/plain",
+                    "contentBase64": plain,
+                }),
+            )
+            .unwrap();
+        assert_eq!(created["name"], "recovery.txt");
+        assert_eq!(created["size"], 21);
+        let listed = app
+            .dispatch("assets.attachments.list", json!({ "assetId": asset_id }))
+            .unwrap();
+        assert_eq!(listed["total"], 1);
+        assert_eq!(listed["items"][0]["id"], created["id"]);
+        let content = app
+            .dispatch("assets.attachments.get", json!({ "id": created["id"] }))
+            .unwrap();
+        assert_eq!(content["contentBase64"], plain);
+        let stored: String = app
+            .store()
+            .read(|conn| {
+                conn.query_row(
+                    "SELECT content_enc FROM asset_attachments WHERE id = 1",
+                    [],
+                    |row| row.get(0),
+                )
+            })
+            .unwrap();
+        assert!(
+            stored.starts_with("enc:v2:"),
+            "attachment must be encrypted at rest"
+        );
+        assert_ne!(stored, plain);
+        assert!(app
+            .dispatch("assets.attachments.get", json!({ "id": created["id"] }))
+            .is_ok());
+        let deleted = app
+            .dispatch("assets.attachments.delete", json!({ "id": created["id"] }))
+            .unwrap();
+        assert_eq!(deleted["deleted"], true);
+        assert_eq!(
+            app.dispatch("assets.attachments.list", json!({ "assetId": asset_id }))
+                .unwrap()["total"],
+            0
+        );
+        let kept = app
+            .dispatch(
+                "assets.attachments.create",
+                json!({
+                    "assetId": asset_id,
+                    "name": "x.txt",
+                    "mime": "text/plain",
+                    "contentBase64": plain,
+                }),
+            )
+            .unwrap();
+        assert_eq!(kept["name"], "x.txt");
+        let audit = app.dispatch("audit.list", json!({ "limit": 50 })).unwrap();
+        let kinds: Vec<&str> = audit["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|item| item["kind"].as_str())
+            .collect();
+        assert!(kinds.contains(&"asset.attachment.create"));
+        assert!(kinds.contains(&"asset.attachment.download"));
+        assert!(kinds.contains(&"asset.attachment.delete"));
+
+        app.dispatch(
+            "assets.update",
+            json!({ "id": asset_id, "name": "邮箱", "kind": "account", "status": "archived" }),
+        )
+        .unwrap();
+        app.dispatch("assets.delete", json!({ "id": asset_id, "confirm": true }))
+            .unwrap();
+        let remaining: i64 = app
+            .store()
+            .read(|conn| {
+                conn.query_row(
+                    "SELECT count(*) FROM asset_attachments WHERE asset_id = 1",
+                    [],
+                    |row| row.get(0),
+                )
+            })
+            .unwrap();
+        assert_eq!(remaining, 0, "deleting an asset cascades its attachments");
+
+        let keyless = Application::new(Arc::new(Store::open_in_memory(None).unwrap()));
+        let keyless_asset = keyless
+            .dispatch(
+                "assets.create",
+                json!({ "name": "邮箱", "kind": "account" }),
+            )
+            .unwrap();
+        let missing = keyless
+            .dispatch(
+                "assets.attachments.create",
+                json!({
+                    "assetId": keyless_asset["id"],
+                    "name": "x.txt",
+                    "mime": "text/plain",
+                    "contentBase64": plain,
+                }),
+            )
+            .unwrap_err();
+        assert_eq!(missing.code, "CONFIG_KEY_MISSING");
+    }
+
+    #[test]
+    fn checkpoint_commands_create_list_verify_export_and_schedule_restore() {
+        let dir = std::env::temp_dir().join(format!(
+            "dgl_app_ckpt_{}_{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("live.db");
+        let store = Store::open(&db, None).unwrap();
+        let app = Application::with_config_key(Arc::new(store), [5u8; 32]);
+        let created = app
+            .dispatch("security.checkpoint.create", json!({ "label": "升级前" }))
+            .unwrap();
+        assert_eq!(created["label"], "升级前");
+        assert_eq!(created["schemaVersion"], 22);
+        assert!(created.get("dbPath").is_none(), "server paths stay private");
+        let id = created["id"].as_str().unwrap().to_string();
+        let list = app.dispatch("security.checkpoint.list", json!({})).unwrap();
+        assert_eq!(list["total"], 1);
+        let verify = app
+            .dispatch("security.checkpoint.verify", json!({ "id": id }))
+            .unwrap();
+        assert_eq!(verify["verified"], true);
+        let export = app
+            .dispatch("security.checkpoint.export", json!({ "id": id }))
+            .unwrap();
+        assert!(export["databaseBase64"].as_str().unwrap().len() > 100);
+        assert_eq!(export["manifest"]["schema_version"], 22);
+        let scheduled = app
+            .dispatch("security.checkpoint.restore", json!({ "id": id }))
+            .unwrap();
+        assert_eq!(scheduled["scheduled"], true);
+        assert_eq!(scheduled["restartRequired"], true);
+        assert!(checkpoint::pending_restore(&dir).is_some());
+        let after = app.dispatch("security.checkpoint.list", json!({})).unwrap();
+        assert_eq!(after["pendingRestore"]["checkpointId"], id);
+        assert_eq!(after["pendingRestore"]["restartRequired"], true);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

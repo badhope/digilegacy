@@ -1,5 +1,5 @@
--- DigiLegacy schema v21.
--- 33 tables. The v8 lineage is preserved; new tables are additive so an old
+-- DigiLegacy schema v22.
+-- 34 tables. The v8 lineage is preserved; new tables are additive so an old
 -- database can be migrated without recreating it.
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -442,3 +442,17 @@ CREATE TABLE IF NOT EXISTS agent_skills (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS asset_attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    mime TEXT NOT NULL DEFAULT 'application/octet-stream',
+    size INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    content_enc TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (asset_id) REFERENCES digital_assets(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_asset_attachments_asset ON asset_attachments(asset_id, id);

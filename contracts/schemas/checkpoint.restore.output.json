@@ -1,0 +1,36 @@
+{
+  "title": "CheckpointRestoreResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scheduled",
+    "restartRequired",
+    "checkpointId",
+    "label",
+    "createdAt",
+    "schemaVersion"
+  ],
+  "properties": {
+    "scheduled": {
+      "type": "boolean",
+      "const": true
+    },
+    "restartRequired": {
+      "type": "boolean",
+      "const": true
+    },
+    "checkpointId": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "integer"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

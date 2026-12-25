@@ -1,0 +1,31 @@
+{
+  "title": "CheckpointExport",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "fileName",
+    "manifest",
+    "databaseBase64",
+    "size",
+    "sha256"
+  ],
+  "properties": {
+    "fileName": {
+      "type": "string"
+    },
+    "manifest": {
+      "type": "object"
+    },
+    "databaseBase64": {
+      "type": "string"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sha256": {
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

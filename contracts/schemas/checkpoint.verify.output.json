@@ -1,0 +1,27 @@
+{
+  "title": "CheckpointVerifyResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "verified",
+    "id",
+    "schemaVersion",
+    "createdAt"
+  ],
+  "properties": {
+    "verified": {
+      "type": "boolean",
+      "const": true
+    },
+    "id": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "integer"
+    },
+    "createdAt": {
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

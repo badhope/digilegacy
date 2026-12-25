@@ -26,6 +26,7 @@ const {
 } = useResource(loadConnections);
 const LocalModelsPanel = defineAsyncComponent(() => import("./LocalModelsPanel.vue"));
 const HarnessPanel = defineAsyncComponent(() => import("./HarnessPanel.vue"));
+const BackupPanel = defineAsyncComponent(() => import("./BackupPanel.vue"));
 const CONNECTION_KIND_LABELS: Record<ConnectionKind, { zh: string; en: string }> = {
   llm: { zh: "LLM", en: "LLM" },
   policy: { zh: "政策", en: "Policy" },
@@ -666,6 +667,8 @@ function go(section: Section) {
             </div>
           </SectionCard>
 
+          <BackupPanel />
+
           <SectionCard :title="t('settings.audit.title')" :subtitle="t('settings.tab.audit.note')">
             <div class="audit-toolbar">
               <label class="select-field">
@@ -677,6 +680,10 @@ function go(section: Section) {
                   <option value="policy.provenance.set">policy.provenance.set</option>
                   <option value="deliver.export">deliver.export</option>
                   <option value="trigger.checkin">trigger.checkin</option>
+                  <option value="asset.attachment.create">asset.attachment.create</option>
+                  <option value="asset.attachment.delete">asset.attachment.delete</option>
+                  <option value="backup.create">backup.create</option>
+                  <option value="backup.restore">backup.restore</option>
                 </select>
               </label>
               <span class="mono audit-total">{{ t("settings.audit.count", { count: audit.data.value?.total ?? 0 }) }}</span>

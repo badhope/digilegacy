@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.0.39] - 2026-12-25
+
+### Added
+
+- **Encrypted evidence attachments.** Any asset can now carry up to 20 files (2 MB each, 120-character name cap). Bytes are stored in the new `asset_attachments` SQLCipher table as field-encrypted Base64 (`enc:v2`, SHA-256 of the plaintext, MIME and size metadata), using the vault DEK or `DIGILEGACY_DB_KEY_FILE` / `DIGILEGACY_CONFIG_KEY_FILE` key. Without a configured key upload fails closed with `CONFIG_KEY_MISSING`. Attachments travel with the database and every checkpoint; deleting an asset cascades its rows. Four new commands: `assets.attachments.list` (`GET /api/v1/assets/{id}/attachments`), `assets.attachments.create` (`POST /api/v1/assets/{id}/attachments`, bearer token, body up to 4 MB), `assets.attachments.get` (`GET /api/v1/attachments/{id}`) and `assets.attachments.delete` (`DELETE /api/v1/attachments/{id}`, bearer token). Audit kinds: `asset.attachment.create`, `asset.attachment.download`, `asset.attachment.delete`. Path segments in file names are stripped.
+- **Checkpoint management in the console and over HTTP.** The asset detail page gains a readable “凭证附件” card (count badge, file picker, size/time/MIME row, download and two-step delete, client-side 2 MB and 20-file guards, key-missing and token-missing copy). Settings → Security gains a “检查点与恢复” panel with three summary tiles (count, latest, storage used), a label field, create, verify, download-JSON and two-step restore actions, plus a restart-required banner that survives reloads via `pendingRestore` in the checkpoint list. Five commands: `security.checkpoint.list` (`GET /api/v1/checkpoints`), `.create` (`POST /api/v1/checkpoints`, bearer), `.verify` (`POST /api/v1/checkpoints/{id}/verify`), `.restore` (`POST /api/v1/checkpoints/{id}/restore`, bearer) and `.export` (`GET /api/v1/checkpoints/{id}/download`). Responses never expose server paths. `export` returns a JSON bundle (`fileName`, `manifest`, `databaseBase64`, `size`, `sha256`). `restore` verifies the checkpoint, writes `.restore-pending.json` beside the database and audits `backup.restore.schedule`; on the next `Application::from_env` start it verifies again, removes `-wal`/`-shm`, swaps the file in and audits `backup.restore`. The CLI `security checkpoint` / `security checkpoints` / `security verify` commands still run directly for cron and offline recovery.
+- **Interactive mock overlay and tests.** `web/src/platform/client.ts` now simulates attachment create/list/get/delete and checkpoint create/verify/restore/export in mock mode so the UI can be exercised without a server. New tests: `attachments_roundtrip_encrypt_audit_and_require_key`, `checkpoint_commands_create_list_verify_export_and_schedule_restore`, `scheduled_restore_applies_on_next_open` and two Web mock-overlay tests.
+
+### Changed
+
+- **Schema and contracts.** Schema v22 / 34 tables adds `asset_attachments` with `ON DELETE CASCADE`. Commands 53 → 62, schemas 72 → 84, tools stay 23, error codes stay 21; health reports 62 contracts / v22 / 34 tables; `tools/arch-check.mjs` and `tools/package/clean_drill.py` expectations updated and generated Rust/TS/OpenAPI artifacts refreshed.
+- **Checkpoint list carries pending state.** `security.checkpoint.list` returns `pendingRestore` (`null` or the queued restore target) so a page reload, or a second operator, sees the restart requirement.
+- **Settings copy and audit filter.** The security “data and backup” hint now says checkpoints are managed below while migrations and diagnostics remain CLI/server operations; the audit kind filter includes attachment and backup kinds.
+- **Runbook and READMEs.** `docs/operations/RUNBOOK.md` documents the HTTP/console checkpoint surface, the scheduled restore semantics and `.restore-pending.json`; both READMEs gain the 0.0.39 screenshots and feature bullets.
+- **Bundle budget.** CSS gzip 29 → 31 KB and all gzip 175 → 178 KB for the attachment card and backup panel; JS gzip stays 146 KB, entry 128 KB, vendor 130 KB, route max 24 KB.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **236 Rust + 116 Web** tests in 20 files, cargo fmt/clippy clean, typecheck clean, production build clean, budget OK (entry 116.37/128 KB, vendor 101.83/130 KB, route max 23.01/24 KB SettingsView, JS gzip 145.36/146 KB, CSS gzip 29.82/31 KB, total 175.17/178 KB).
+- Isolated real API E2E: unauthenticated attachment upload 401 `AUTH_REQUIRED`; encrypted upload/list/download/delete round-trip with 17-byte content; plaintext absent from the database file; checkpoint create/list/verify/export (486,060-byte database bundle); restore of a checkpoint taken before a second asset and attachment deletion, then server restart → the second asset is gone, the deleted attachment is back, `backup.restore` is in the audit chain, and a fresh list has `pendingRestore: null`; a second schedule surfaces `pendingRestore` with the target id and survives a fresh page load. Evidence: `docs/operations/measurements/backup-attachments-e2e-0.0.39-2026-12-25.json`.
+- Real Chromium UI acceptance against the real API at 1280×1000 and 390×844: asset attachment upload via file input, download (filename and bytes match), two-step delete; checkpoint create, verify, export JSON download, two-step restore and restart banner; zero axe violations, zero page errors, no horizontal overflow on desktop or mobile. Screenshots: `docs/assets/screenshots/0.0.39/{asset-attachments,backup-panel,backup-restore-scheduled,asset-attachments-mobile,backup-panel-mobile}.png`.
+- Real API + Chromium route smoke **18/18 PASS**, zero axe violations, zero page/API errors; `docs/operations/measurements/live-browser-0.0.39-2026-12-25.json`.
+- Archive: `packages/digilegacy-0.0.39-linux-x86_64.tar.gz`; the sidecar `.sha256` is authoritative and the archive also carries `SHA256SUMS`. Clean-host drill **12/12 PASS**; evidence `docs/operations/measurements/install-0.0.39-2026-12-25.json`.
+
+### Boundary
+
+- Attachments are stored encrypted inside the SQLCipher database, not on disk as loose files; 2 MB per file and 20 per asset are hard caps, and large scanned documents should stay in their original vault.
+- Checkpoint `export` produces a portable JSON archive; **importing that archive back is not implemented in 0.0.39**. Restore works from checkpoints that still exist in `<db dir>/checkpoints` on the same server.
+- Restore from the console/API is queued for the next service start, not immediate, and does not merge data; anything written after the checkpoint is lost. Rolling back the audit log rolls back the audit rows created after the checkpoint too; the `backup.restore` row is written after the swap.
+- Checkpoint/attachment write routes use the existing bearer token gate; unconfigured vault keys fail closed. No usability test with real families has been run for these screens yet.
+
 ## [0.0.38] - 2026-12-25
 
 ### Added

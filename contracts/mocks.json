@@ -1212,6 +1212,101 @@
       "total": 0,
       "lastSyncAt": "2026-11-20T09:00:00+08:00",
       "lastStatus": "ok"
+    },
+    "assets.attachments.list": {
+      "items": [
+        {
+          "id": "att_demo_01",
+          "assetId": "1",
+          "name": "平台账号与恢复说明.txt",
+          "mime": "text/plain",
+          "size": 47,
+          "sha256": "7f5c2a1d9e0b4a6d8d0c3b1f2e4a5b6c7d8e9f0011223344556677889900aabb",
+          "createdAt": "2026-11-19T10:20:00+08:00"
+        }
+      ],
+      "total": 1
+    },
+    "assets.attachments.create": {
+      "id": "att_demo_new",
+      "assetId": "1",
+      "name": "恢复说明.txt",
+      "mime": "text/plain",
+      "size": 47,
+      "sha256": "7f5c2a1d9e0b4a6d8d0c3b1f2e4a5b6c7d8e9f0011223344556677889900aabb",
+      "createdAt": "2026-11-20T10:00:00+08:00"
+    },
+    "assets.attachments.get": {
+      "id": "att_demo_01",
+      "assetId": "1",
+      "name": "平台账号与恢复说明.txt",
+      "mime": "text/plain",
+      "size": 47,
+      "sha256": "7f5c2a1d9e0b4a6d8d0c3b1f2e4a5b6c7d8e9f0011223344556677889900aabb",
+      "createdAt": "2026-11-19T10:20:00+08:00",
+      "contentBase64": "5bmz5Y+w6LSm5Y+35LiO5oGi5aSN6K+05piO77ya5YWI55So5pyA6L+R55qE5a+G56CB5o6n5Yi26LSm5Y+377yM5YaN6L+b5YWl5oGi5aSN5rWB56iL44CC"
+    },
+    "assets.attachments.delete": {
+      "id": "att_demo_01",
+      "assetId": "1",
+      "deleted": true
+    },
+    "security.checkpoint.list": {
+      "items": [
+        {
+          "id": "20261120-093000-000000",
+          "label": "升级前自动检查点",
+          "createdAt": "2026-11-20T09:30:00+08:00",
+          "schemaVersion": 22,
+          "size": 3584000,
+          "auto": true
+        },
+        {
+          "id": "20261119-181500-000000",
+          "label": "手动检查点",
+          "createdAt": "2026-11-19T18:15:00+08:00",
+          "schemaVersion": 22,
+          "size": 3420160,
+          "auto": false
+        }
+      ],
+      "total": 2
+    },
+    "security.checkpoint.create": {
+      "id": "20261120-100000-000000",
+      "label": "演示检查点",
+      "createdAt": "2026-11-20T10:00:00+08:00",
+      "schemaVersion": 22,
+      "size": 3584000,
+      "auto": false
+    },
+    "security.checkpoint.verify": {
+      "verified": true,
+      "id": "20261120-093000-000000",
+      "schemaVersion": 22,
+      "createdAt": "2026-11-20T09:30:00+08:00"
+    },
+    "security.checkpoint.restore": {
+      "scheduled": true,
+      "restartRequired": true,
+      "checkpointId": "20261120-093000-000000",
+      "label": "升级前自动检查点",
+      "createdAt": "2026-11-20T09:30:00+08:00",
+      "schemaVersion": 22
+    },
+    "security.checkpoint.export": {
+      "fileName": "digilegacy-20261120-093000-000000.backup.json",
+      "manifest": {
+        "format": 1,
+        "createdAt": "2026-11-20T09:30:00+08:00",
+        "schemaVersion": 22,
+        "db_sha256": "00",
+        "size": 3584000,
+        "mac": "mock"
+      },
+      "databaseBase64": "ZGVtby1iYWNrdXA=",
+      "size": 3584000,
+      "sha256": "00"
     }
   }
 }

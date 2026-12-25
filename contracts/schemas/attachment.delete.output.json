@@ -1,0 +1,23 @@
+{
+  "title": "AttachmentDeleteResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "assetId",
+    "deleted"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "assetId": {
+      "type": "string"
+    },
+    "deleted": {
+      "type": "boolean",
+      "const": true
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

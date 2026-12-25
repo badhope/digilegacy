@@ -1307,6 +1307,236 @@
         "STORE_NOT_READY",
         "INTERNAL"
       ]
+    },
+    {
+      "name": "assets.attachments.list",
+      "domain": "assets",
+      "summary": "列出某项资产的凭证附件元数据",
+      "permission": "read",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/attachments.list.input.json",
+      "output": "schemas/attachments.list.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke assets.attachments.list",
+        "http": "GET /api/v1/assets/{id}/attachments",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": false,
+      "errors": [
+        "INVALID_ARGS",
+        "NOT_FOUND",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "assets.attachments.create",
+      "domain": "assets",
+      "summary": "为资产保存一份加密凭证附件（单文件上限 2 MB）",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": false,
+      "input": "schemas/attachments.create.input.json",
+      "output": "schemas/attachment.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke assets.attachments.create",
+        "http": "POST /api/v1/assets/{id}/attachments",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "NOT_FOUND",
+        "CAPACITY",
+        "CONFIG_KEY_MISSING",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "assets.attachments.get",
+      "domain": "assets",
+      "summary": "读取并解密一份凭证附件的内容",
+      "permission": "read",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/id.input.json",
+      "output": "schemas/attachment.content.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke assets.attachments.get",
+        "http": "GET /api/v1/attachments/{id}",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "NOT_FOUND",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "assets.attachments.delete",
+      "domain": "assets",
+      "summary": "删除一份凭证附件",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": false,
+      "input": "schemas/id.input.json",
+      "output": "schemas/attachment.delete.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke assets.attachments.delete",
+        "http": "DELETE /api/v1/attachments/{id}",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "NOT_FOUND",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "security.checkpoint.list",
+      "domain": "security",
+      "summary": "列出本机加密检查点",
+      "permission": "read",
+      "requiresUnlock": false,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/checkpoints.list.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "security checkpoints",
+        "http": "GET /api/v1/checkpoints",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": false,
+      "errors": [
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "security.checkpoint.create",
+      "domain": "security",
+      "summary": "创建一份带哈希与认证标签的加密检查点",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": false,
+      "input": "schemas/checkpoint.create.input.json",
+      "output": "schemas/checkpoint.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "security checkpoint",
+        "http": "POST /api/v1/checkpoints",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "security.checkpoint.verify",
+      "domain": "security",
+      "summary": "校验检查点的文件大小、SHA-256 与认证标签",
+      "permission": "read",
+      "requiresUnlock": false,
+      "idempotent": true,
+      "input": "schemas/id.input.json",
+      "output": "schemas/checkpoint.verify.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "security verify",
+        "http": "POST /api/v1/checkpoints/{id}/verify",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": false,
+      "errors": [
+        "INVALID_ARGS",
+        "NOT_FOUND",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "security.checkpoint.restore",
+      "domain": "security",
+      "summary": "安排用检查点恢复数据库，重启服务后生效",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": false,
+      "input": "schemas/id.input.json",
+      "output": "schemas/checkpoint.restore.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke security.checkpoint.restore",
+        "http": "POST /api/v1/checkpoints/{id}/restore",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "NOT_FOUND",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "security.checkpoint.export",
+      "domain": "security",
+      "summary": "导出检查点为 JSON 备份包（含加密数据库与认证清单）",
+      "permission": "read",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/id.input.json",
+      "output": "schemas/checkpoint.export.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke security.checkpoint.export",
+        "http": "GET /api/v1/checkpoints/{id}/download",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "NOT_FOUND",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
     }
   ]
 }

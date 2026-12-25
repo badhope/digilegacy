@@ -24,7 +24,8 @@ export type IconName =
   | "more"
   | "external"
   | "menu"
-  | "info";
+  | "info"
+  | "file";
 
 export const paths: Record<IconName, string[]> = {
   overview: ["M4 4h6v6H4z", "M14 4h6v6h-6z", "M4 14h6v6H4z", "M14 14h6v6h-6z"],
@@ -53,4 +54,5 @@ export const paths: Record<IconName, string[]> = {
   external: ["M14 4h6v6", "M20 4L10 14", "M18 14v6H4V6h6"],
   menu: ["M4 7h16", "M4 12h16", "M4 17h16"],
   info: ["M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z", "M12 10v6", "M12 7h.01"],
+  file: ["M6 3h8l4 4v14H6z", "M14 3v5h5"],
 };

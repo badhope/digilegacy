@@ -118,8 +118,18 @@ The command uses a WAL checkpoint before copying, so it is safe while the API
 is running. It writes a `backup.create` audit record and updates
 `security status`'s `lastBackupAt`.
 
-The checkpoint command is a **local CLI command**. It is not exposed over HTTP
-or MCP, because it needs the database key and writes files beside the store.
+Checkpoints are also manageable from the Web console (Settings → Security)
+and the HTTP commands `security.checkpoint.{list,create,verify,export,restore}`
+(CLI `invoke security.checkpoint.list` works too). Responses never expose
+server paths; write commands require the bearer token. `export` returns a JSON
+bundle (`fileName`, `manifest`, `databaseBase64`, `size`, `sha256`) for
+off-site archiving. `restore` only **schedules** a restore: it writes
+`.restore-pending.json` beside the database, and the next server start verifies
+the checkpoint, removes `-wal`/`-shm`, swaps the database in, and records
+`backup.restore`. The **local CLI commands** (`security checkpoint`,
+`security checkpoints`, `security verify`) still run directly against the
+store for cron jobs and offline recovery. Checkpoint commands are not exposed
+as MCP tools.
 
 Daily schedule example (adjust paths and user):
 
@@ -132,9 +142,13 @@ cryptographically useless.
 
 ## Restore
 
-Restore is deliberately manual and offline. There is no `security restore`
-command because overwriting a live database is the highest-risk operation in the
-product.
+Restore is deliberately gated and verified: overwriting a live database is
+the highest-risk operation in the product. From the Web console or
+`security.checkpoint.restore`, the restore is **queued** and applied only when
+the service restarts (`.restore-pending.json`); stop writes before restarting,
+then confirm `backup.restore` in the audit log and re-check health and core
+records. For a fully offline recovery, or when the service cannot start, use the
+manual procedure below.
 
 1. Declare a maintenance window and stop the API. Confirm the port is closed.
 2. Take a final checkpoint if the database is still readable.

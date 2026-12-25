@@ -12,6 +12,7 @@ import { useI18n } from "@/platform/i18n";
 import { formatDate } from "@/shared/format";
 import { useResource } from "@/platform/useResource";
 import AssetEditor from "./AssetEditor.vue";
+import AssetAttachments from "./AssetAttachments.vue";
 import { assetKindLabel, assetValueStatusLabel, formatAssetValue, type AssetDraft } from "./model";
 import { loadAsset } from "./api";
 import { platformClient } from "@/platform/client";
@@ -309,6 +310,7 @@ async function removeAsset() {
         </SectionCard>
       </div>
 
+      <AssetAttachments v-if="!editing" :asset-id="data.id" class="asset-attachments" />
     </template>
   </div>
 </template>
@@ -335,6 +337,10 @@ async function removeAsset() {
 
 .back-icon {
   transform: rotate(180deg);
+}
+
+.asset-attachments {
+  display: block;
 }
 
 .detail-grid {

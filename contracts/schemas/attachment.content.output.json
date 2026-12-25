@@ -1,0 +1,43 @@
+{
+  "title": "AttachmentContent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "assetId",
+    "name",
+    "mime",
+    "size",
+    "sha256",
+    "createdAt",
+    "contentBase64"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "assetId": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "mime": {
+      "type": "string"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sha256": {
+      "type": "string"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "contentBase64": {
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

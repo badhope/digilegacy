@@ -91,7 +91,7 @@ digilegacy-cli security verify <checkpoint-id> --json
 
 命令会先做 WAL checkpoint 再复制，因此 API 运行中也可执行。它会写入 `backup.create` 审计，并更新 `security status` 的 `lastBackupAt`。
 
-检查点命令是**本地 CLI 命令**，不对 HTTP 或 MCP 暴露，因为它需要数据库密钥并在存储旁写文件。
+检查点也可在 Web 控制台（设置 → 安全与数据）或 HTTP 命令 `security.checkpoint.{list,create,verify,export,restore}` 中管理（CLI 可用 `invoke security.checkpoint.list`）。响应不会暴露服务器路径；写命令需要 Bearer 令牌。`export` 返回 JSON 包（`fileName`、`manifest`、`databaseBase64`、`size`、`sha256`）用于异地归档。`restore` 只**安排恢复**：它在数据库旁写 `.restore-pending.json`，下次服务启动时再次校验检查点、删除 `-wal`/`-shm`、覆盖数据库并记录 `backup.restore`。**本地 CLI 命令**（`security checkpoint`、`security checkpoints`、`security verify`）仍直接操作存储，供 cron 与离线恢复使用；检查点命令不作为 MCP 工具暴露。
 
 每日调度示例（按实际路径与用户调整）：
 
@@ -103,7 +103,7 @@ digilegacy-cli security verify <checkpoint-id> --json
 
 ## 恢复
 
-恢复刻意保持人工、离线。产品不提供 `security restore` 命令：覆盖在线数据库是最高风险操作。
+恢复刻意保持谨慎并先校验：覆盖在线数据库是最高风险操作。在 Web 控制台或 `security.checkpoint.restore` 中提交的恢复只会排队，等服务重启后才应用（`.restore-pending.json`）；重启前请停止写入，重启后确认审计出现 `backup.restore`，再检查健康与核心记录。需要完全离线恢复或服务无法启动时，按下面的人工步骤处理。
 
 1. 宣布维护窗口，停止 API，确认端口已关闭。
 2. 数据库仍可读时，先创建最后一个检查点。

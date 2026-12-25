@@ -1,0 +1,35 @@
+{
+  "title": "CheckpointSummary",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "label",
+    "createdAt",
+    "schemaVersion",
+    "size",
+    "auto"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "integer"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "auto": {
+      "type": "boolean"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

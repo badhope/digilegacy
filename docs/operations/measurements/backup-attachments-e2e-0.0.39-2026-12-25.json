@@ -1,0 +1,70 @@
+{
+  "version": "0.0.39",
+  "generatedAt": "2026-12-25T04:10:00+00:00",
+  "result": "PASS",
+  "api": {
+    "isolatedServer": true,
+    "health": {
+      "contracts": 62,
+      "schemaVersion": 22,
+      "tables": 34,
+      "version": "0.0.39"
+    },
+    "attachmentUploadWithoutToken": {
+      "status": 401,
+      "code": "AUTH_REQUIRED"
+    },
+    "attachmentRoundtrip": {
+      "create": true,
+      "list": true,
+      "contentMatches": true,
+      "delete": true
+    },
+    "attachmentCiphertextAtRest": true,
+    "checkpoint": {
+      "list": true,
+      "verify": true,
+      "exportBytes": 486060,
+      "serverPathsHidden": true
+    },
+    "restoreAfterRestart": {
+      "scheduled": true,
+      "restartRequired": true,
+      "assetCreatedAfterCheckpointRolledBack": true,
+      "attachmentDeletedAfterCheckpointRestored": true,
+      "auditBackupRestoreRecorded": true,
+      "pendingRestoreVisibleOnFreshList": true
+    }
+  },
+  "browserUi": {
+    "assetDetail": {
+      "horizontalOverflow": false,
+      "axeViolations": 0,
+      "upload": true,
+      "downloadFilename": "上传测试.txt",
+      "downloadMatches": true,
+      "deleteConfirm": true
+    },
+    "backupPanel": {
+      "horizontalOverflow": false,
+      "axeViolations": 0,
+      "create": true,
+      "verify": true,
+      "exportJson": true,
+      "restoreBanner": true,
+      "restoreBannerPersistsOnReload": true
+    },
+    "mobile": {
+      "assetDetailOverflow": false,
+      "backupPanelOverflow": false
+    },
+    "pageErrors": []
+  },
+  "screenshots": [
+    "docs/assets/screenshots/0.0.39/asset-attachments.png",
+    "docs/assets/screenshots/0.0.39/backup-panel.png",
+    "docs/assets/screenshots/0.0.39/backup-restore-scheduled.png",
+    "docs/assets/screenshots/0.0.39/asset-attachments-mobile.png",
+    "docs/assets/screenshots/0.0.39/backup-panel-mobile.png"
+  ]
+}

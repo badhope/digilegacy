@@ -10,7 +10,7 @@ mod local_models;
 
 use axum::{
     body::Body,
-    extract::{Json, Path, Query, Request, State},
+    extract::{DefaultBodyLimit, Json, Path, Query, Request, State},
     http::{header, HeaderMap, StatusCode},
     middleware::{self, Next},
     response::{
@@ -202,6 +202,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/assets/discover", get(assets_discover))
         .route("/api/v1/assets/bulk", post(assets_bulk_create))
         .route(
+            "/api/v1/assets/{id}/attachments",
+            get(asset_attachments_list).post(asset_attachment_create),
+        )
+        .route(
+            "/api/v1/attachments/{id}",
+            get(asset_attachment_get).delete(asset_attachment_delete),
+        )
+        .route(
             "/api/v1/assets/{id}",
             get(asset_get).patch(asset_update).delete(asset_delete),
         )
@@ -255,6 +263,16 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/security/unlock", post(security_unlock))
         .route("/api/v1/security/recover", post(security_recover))
         .route("/api/v1/security/lock", post(security_lock))
+        .route(
+            "/api/v1/checkpoints",
+            get(checkpoints_list).post(checkpoint_create),
+        )
+        .route("/api/v1/checkpoints/{id}/verify", post(checkpoint_verify))
+        .route("/api/v1/checkpoints/{id}/restore", post(checkpoint_restore))
+        .route(
+            "/api/v1/checkpoints/{id}/download",
+            get(checkpoint_download),
+        )
         .route("/api/v1/agent/runs", get(agent_runs).post(agent_runs_start))
         .route("/api/v1/agent/usage", get(agent_usage))
         .route("/api/v1/agent/runs/{id}", get(agent_run_detail))
@@ -275,6 +293,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/v1/invoke", post(invoke))
         .fallback(not_found)
+        .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
         .layer(middleware::from_fn_with_state(metrics, track_metrics))
         .with_state(state)
 }
@@ -851,6 +870,97 @@ async fn policy_provenance_set(
     dispatch(&state, "policies.provenance.set", input, Some(&headers))
 }
 
+async fn asset_attachments_list(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    dispatch(
+        &state,
+        "assets.attachments.list",
+        json!({ "assetId": id }),
+        None,
+    )
+}
+
+async fn asset_attachment_create(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(mut input): Json<Value>,
+) -> impl IntoResponse {
+    input["assetId"] = json!(id);
+    dispatch(&state, "assets.attachments.create", input, Some(&headers))
+}
+
+async fn asset_attachment_get(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    dispatch(&state, "assets.attachments.get", json!({ "id": id }), None)
+}
+
+async fn asset_attachment_delete(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    dispatch(
+        &state,
+        "assets.attachments.delete",
+        json!({ "id": id }),
+        Some(&headers),
+    )
+}
+
+async fn checkpoints_list(State(state): State<AppState>) -> impl IntoResponse {
+    dispatch(&state, "security.checkpoint.list", json!({}), None)
+}
+
+async fn checkpoint_create(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<Value>,
+) -> impl IntoResponse {
+    dispatch(&state, "security.checkpoint.create", input, Some(&headers))
+}
+
+async fn checkpoint_verify(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    dispatch(
+        &state,
+        "security.checkpoint.verify",
+        json!({ "id": id }),
+        None,
+    )
+}
+
+async fn checkpoint_restore(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    dispatch(
+        &state,
+        "security.checkpoint.restore",
+        json!({ "id": id }),
+        Some(&headers),
+    )
+}
+
+async fn checkpoint_download(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    dispatch(
+        &state,
+        "security.checkpoint.export",
+        json!({ "id": id }),
+        None,
+    )
+}
+
 async fn security_get(State(state): State<AppState>) -> impl IntoResponse {
     dispatch(&state, "security.status", json!({}), None)
 }
@@ -1098,7 +1208,7 @@ mod tests {
         assert_eq!(data["requests"]["total"], 1);
         assert_eq!(data["requests"]["status2xx"], 1);
         assert_eq!(data["latencyMs"]["p95"], 25);
-        assert_eq!(data["store"]["schemaVersion"], 21);
+        assert_eq!(data["store"]["schemaVersion"], 22);
         let text = data.to_string().to_lowercase();
         assert!(!text.contains("token"));
         assert!(!text.contains("secret"));
@@ -1308,7 +1418,7 @@ mod tests {
             .unwrap();
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["data"]["audit"]["valid"], true);
-        assert_eq!(body["data"]["store"]["schema_version"], 21);
+        assert_eq!(body["data"]["store"]["schema_version"], 22);
     }
 
     #[tokio::test]

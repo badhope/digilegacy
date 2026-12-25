@@ -15,3 +15,7 @@ export function loadConnections() {
 export function loadLocalModels() {
   return platformClient.listLocalModels();
 }
+
+export function loadCheckpoints() {
+  return platformClient.listCheckpoints();
+}

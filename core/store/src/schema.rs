@@ -1,12 +1,12 @@
-//! Schema v21: family handoff links (DOM-08) on top of v20 family drills.
+//! Schema v22: encrypted asset attachments on top of v21 family handoff links.
 
 use chrono::Utc;
 use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
 
-pub const SCHEMA_VERSION: i64 = 21;
+pub const SCHEMA_VERSION: i64 = 22;
 pub const SCHEMA_SQL: &str = include_str!("schema.sql");
-pub const EXPECTED_TABLES: i64 = 33;
+pub const EXPECTED_TABLES: i64 = 34;
 
 fn checksum() -> String {
     let digest = Sha256::digest(SCHEMA_SQL.as_bytes());
@@ -144,7 +144,7 @@ pub fn apply_schema(conn: &Connection) -> rusqlite::Result<()> {
          VALUES (?1, ?2, ?3, ?4)",
         params![
             SCHEMA_VERSION,
-            "v21_family_handoff",
+            "v22_asset_attachments",
             checksum(),
             Utc::now().to_rfc3339()
         ],
@@ -170,7 +170,7 @@ mod tests {
     use rusqlite::Connection;
 
     #[test]
-    fn schema_is_v21_and_has_33_tables() {
+    fn schema_is_v22_and_has_34_tables() {
         let conn = Connection::open_in_memory().unwrap();
         apply_schema(&conn).unwrap();
         let version: i64 = conn
@@ -185,21 +185,21 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(count, EXPECTED_TABLES, "schema v21 必须正好 33 张表");
+        assert_eq!(count, EXPECTED_TABLES, "schema v22 必须正好 34 张表");
     }
 
     #[test]
-    fn migration_ledger_records_v21() {
+    fn migration_ledger_records_v22() {
         let conn = Connection::open_in_memory().unwrap();
         apply_schema(&conn).unwrap();
         let name: String = conn
             .query_row(
-                "SELECT name FROM schema_migrations WHERE version = 21",
+                "SELECT name FROM schema_migrations WHERE version = 22",
                 [],
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(name, "v21_family_handoff");
+        assert_eq!(name, "v22_asset_attachments");
     }
 
     #[test]
@@ -379,7 +379,7 @@ mod tests {
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 21);
+        assert_eq!(version, 22);
         let tables: i64 = conn
             .query_row(
                 "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
@@ -387,7 +387,7 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(tables, 33);
+        assert_eq!(tables, 34);
         let assets: i64 = conn
             .query_row("SELECT count(*) FROM digital_assets", [], |r| r.get(0))
             .unwrap();

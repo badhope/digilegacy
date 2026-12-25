@@ -57,6 +57,15 @@ export const COMMANDS = {
   skillsDelete: "skills.delete",
   drillsList: "drills.list",
   drillsRecord: "drills.record",
+  assetsAttachmentsList: "assets.attachments.list",
+  assetsAttachmentsCreate: "assets.attachments.create",
+  assetsAttachmentsGet: "assets.attachments.get",
+  assetsAttachmentsDelete: "assets.attachments.delete",
+  securityCheckpointList: "security.checkpoint.list",
+  securityCheckpointCreate: "security.checkpoint.create",
+  securityCheckpointVerify: "security.checkpoint.verify",
+  securityCheckpointRestore: "security.checkpoint.restore",
+  securityCheckpointExport: "security.checkpoint.export",
 } as const;
 
 export type CommandName = (typeof COMMANDS)[keyof typeof COMMANDS];
@@ -115,6 +124,15 @@ export const COMMAND_PERMISSION: Record<CommandName, Permission> = {
   "skills.delete": "write",
   "drills.list": "read",
   "drills.record": "write",
+  "assets.attachments.list": "read",
+  "assets.attachments.create": "write",
+  "assets.attachments.get": "read",
+  "assets.attachments.delete": "write",
+  "security.checkpoint.list": "read",
+  "security.checkpoint.create": "write",
+  "security.checkpoint.verify": "read",
+  "security.checkpoint.restore": "write",
+  "security.checkpoint.export": "read",
 };
 
 export const COMMAND_HTTP: Record<CommandName, string> = {
@@ -171,6 +189,15 @@ export const COMMAND_HTTP: Record<CommandName, string> = {
   "skills.delete": "DELETE /api/v1/agent/skills/{id}",
   "drills.list": "GET /api/v1/drills",
   "drills.record": "POST /api/v1/drills",
+  "assets.attachments.list": "GET /api/v1/assets/{id}/attachments",
+  "assets.attachments.create": "POST /api/v1/assets/{id}/attachments",
+  "assets.attachments.get": "GET /api/v1/attachments/{id}",
+  "assets.attachments.delete": "DELETE /api/v1/attachments/{id}",
+  "security.checkpoint.list": "GET /api/v1/checkpoints",
+  "security.checkpoint.create": "POST /api/v1/checkpoints",
+  "security.checkpoint.verify": "POST /api/v1/checkpoints/{id}/verify",
+  "security.checkpoint.restore": "POST /api/v1/checkpoints/{id}/restore",
+  "security.checkpoint.export": "GET /api/v1/checkpoints/{id}/download",
 };
 
 export const COMMAND_REQUIRES_UNLOCK: Record<CommandName, boolean> = {
@@ -227,6 +254,15 @@ export const COMMAND_REQUIRES_UNLOCK: Record<CommandName, boolean> = {
   "skills.delete": true,
   "drills.list": true,
   "drills.record": true,
+  "assets.attachments.list": true,
+  "assets.attachments.create": true,
+  "assets.attachments.get": true,
+  "assets.attachments.delete": true,
+  "security.checkpoint.list": false,
+  "security.checkpoint.create": true,
+  "security.checkpoint.verify": false,
+  "security.checkpoint.restore": true,
+  "security.checkpoint.export": true,
 };
 
 export const COMMAND_AUDIT: Record<CommandName, boolean> = {
@@ -283,6 +319,15 @@ export const COMMAND_AUDIT: Record<CommandName, boolean> = {
   "skills.delete": true,
   "drills.list": false,
   "drills.record": true,
+  "assets.attachments.list": false,
+  "assets.attachments.create": true,
+  "assets.attachments.get": true,
+  "assets.attachments.delete": true,
+  "security.checkpoint.list": false,
+  "security.checkpoint.create": true,
+  "security.checkpoint.verify": false,
+  "security.checkpoint.restore": true,
+  "security.checkpoint.export": true,
 };
 
 export const COMMAND_TOOL: Record<CommandName, string | null> = {
@@ -339,6 +384,15 @@ export const COMMAND_TOOL: Record<CommandName, string | null> = {
   "skills.delete": null,
   "drills.list": null,
   "drills.record": null,
+  "assets.attachments.list": null,
+  "assets.attachments.create": null,
+  "assets.attachments.get": null,
+  "assets.attachments.delete": null,
+  "security.checkpoint.list": null,
+  "security.checkpoint.create": null,
+  "security.checkpoint.verify": null,
+  "security.checkpoint.restore": null,
+  "security.checkpoint.export": null,
 };
 
 export const COMMAND_NAMES = Object.values(COMMANDS);

@@ -1,0 +1,33 @@
+{
+  "title": "AttachmentCreateInput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "assetId",
+    "name",
+    "mime",
+    "contentBase64"
+  ],
+  "properties": {
+    "assetId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "mime": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "contentBase64": {
+      "type": "string",
+      "minLength": 1,
+      "description": "文件原始字节的标准 Base64；单文件上限 2 MB"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

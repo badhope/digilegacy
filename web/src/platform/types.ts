@@ -691,3 +691,67 @@ export interface SkillDeleteResult {
   id: string;
   name: string;
 }
+
+export interface Attachment {
+  id: string;
+  assetId: string;
+  name: string;
+  mime: string;
+  size: number;
+  sha256: string;
+  createdAt: string;
+}
+
+export interface AttachmentPage {
+  items: Attachment[];
+  total: number;
+}
+
+export interface AttachmentContent extends Attachment {
+  contentBase64: string;
+}
+
+export interface AttachmentDeleteResult {
+  id: string;
+  assetId: string;
+  deleted: boolean;
+}
+
+export interface Checkpoint {
+  id: string;
+  label: string;
+  createdAt: string;
+  schemaVersion: number;
+  size: number;
+  auto: boolean;
+}
+
+export interface CheckpointPage {
+  items: Checkpoint[];
+  total: number;
+  pendingRestore?: CheckpointRestore | null;
+}
+
+export interface CheckpointVerify {
+  verified: boolean;
+  id: string;
+  schemaVersion: number;
+  createdAt: string;
+}
+
+export interface CheckpointRestore {
+  scheduled: boolean;
+  restartRequired: boolean;
+  checkpointId: string;
+  label: string;
+  createdAt: string;
+  schemaVersion: number;
+}
+
+export interface CheckpointExport {
+  fileName: string;
+  manifest: Record<string, unknown>;
+  databaseBase64: string;
+  size: number;
+  sha256: string;
+}

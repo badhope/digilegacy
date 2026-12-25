@@ -54,6 +54,15 @@ pub const COMMAND_LINES: &[&str] = &[
     "invoke skills.delete",
     "invoke drills.list",
     "invoke drills.record",
+    "invoke assets.attachments.list",
+    "invoke assets.attachments.create",
+    "invoke assets.attachments.get",
+    "invoke assets.attachments.delete",
+    "security checkpoints",
+    "security checkpoint",
+    "security verify",
+    "invoke security.checkpoint.restore",
+    "invoke security.checkpoint.export",
 ];
 
 pub fn print_help() {

@@ -8,16 +8,26 @@ Self-hosted digital legacy planning for the accounts, files and property you lea
 
 ## What it covers
 
-- **Assets.** A practical inventory of accounts, subscriptions, devices and other digital property, with the inheritance rules for each platform.
+- **Assets.** A practical inventory of accounts, subscriptions, devices and other digital property, with the inheritance rules for each platform. Encrypted evidence attachments (2 MB each, up to 20 per asset) live inside the vault database.
 - **Planning.** Heirs, an executor and a release chain that records check-ins and can pause before anything is delivered.
 - **Delivery.** Reports, checklists, legal templates and a family toolkit generated from the same records.
 - **Handoff.** When the trigger chain reaches final delivery, the final notice carries a read-only family link: no account needed to read the asset list, steps and deliverables. A check-in or manual revoke closes it immediately.
 - **Automation.** An Agent that can read, plan and draft. Any action that changes data waits for human approval.
-- **Operations.** Encrypted connections, notification channels, background jobs and an audit hash chain.
+- **Operations.** Encrypted connections, notification channels, background jobs and an audit hash chain. Checkpoints can be created, verified, downloaded and scheduled for restore from the console or HTTP API.
 
 Sensitive fields are encrypted before they reach the database, and exports are blocked while the vault is locked.
 
 ## Screenshots
+
+**Encrypted attachments and checkpoint restore (0.0.39)**
+
+| Encrypted evidence attachments | Checkpoints, verification and restore |
+| :---: | :---: |
+| ![Asset detail with encrypted attachment card](docs/assets/screenshots/0.0.39/asset-attachments.png) | ![Settings checkpoint panel with summary tiles and checkpoint list](docs/assets/screenshots/0.0.39/backup-panel.png) |
+| Upload, download and delete files encrypted inside the vault, up to 2 MB each | Create, verify, download or schedule a restore; pending state survives reload |
+| **Restore queued, restart required** | **Mobile checkpoint panel** |
+| ![Checkpoint restore queued banner and disabled restore target](docs/assets/screenshots/0.0.39/backup-restore-scheduled.png) | ![Checkpoint panel at 390px](docs/assets/screenshots/0.0.39/backup-panel-mobile.png) |
+| Clear restart notice and persisted pending state | Summary tiles stack and actions stay reachable at 390px |
 
 **Assets, planning, policies and automation (0.0.38)**
 
@@ -66,7 +76,7 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 | ![Asset detail with valuation basis and beneficiary](docs/assets/screenshots/0.0.34/asset-detail.png) | ![Permanent delete confirmation for an archived asset](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | Valuation basis, ownership and beneficiary details | Permanent delete after archive, with confirmation |
 
-Screens taken from the 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
+Screens taken from the 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
 
 ## How it works
 

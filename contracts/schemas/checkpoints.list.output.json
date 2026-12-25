@@ -1,0 +1,59 @@
+{
+  "title": "CheckpointPage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items",
+    "total"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "checkpoint.output.json"
+      }
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pendingRestore": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "scheduled",
+        "restartRequired",
+        "checkpointId",
+        "label",
+        "createdAt",
+        "schemaVersion"
+      ],
+      "properties": {
+        "scheduled": {
+          "type": "boolean",
+          "const": true
+        },
+        "restartRequired": {
+          "type": "boolean",
+          "const": true
+        },
+        "checkpointId": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "schemaVersion": {
+          "type": "integer"
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,7 +1,7 @@
 import { COMMAND_PERMISSION, COMMANDS, INVOKE_PATH, type CommandName } from "./generated/ipc";
 import { mockInvoke } from "./generated/mock";
 import { cachedQuery, clearQueryCache, invalidateQuery, queryCacheKey } from "./queryCache";
-import type { DrillPage, DrillRecordInput, DrillRun, HandoffRevokeResult, HandoffStatus, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, LocalModelsPayload, ConnectionKind,
+import type { DrillPage, DrillRecordInput, DrillRun, HandoffRevokeResult, HandoffStatus, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, Attachment, AttachmentPage, AttachmentContent, AttachmentDeleteResult, Checkpoint, CheckpointPage, CheckpointVerify, CheckpointRestore, CheckpointExport, LocalModelsPayload, ConnectionKind,
   ConnectionItem,
   ConnectionUpsertInput,
   ConnectionDeleteResult, ConnectionPage, ConnectionTestResult, DiscoveryResult, HarnessStatus, AgentSkillPage, AgentSkill, SkillUpsertInput, SkillDeleteResult, BulkCreateResult, AuditPage, CheckinResult, DeliverableExport, Envelope, JobDetail, NotificationPage, NotificationSendResult, Overview, Plan, PoliciesPage, Policy, PolicyCandidate, PolicyCandidatePage, PolicySyncResult, RunDetail, RunPlan, SecurityStatus, Trigger, TriggerEventPage } from "./types";
@@ -28,12 +28,113 @@ function traceId(): string {
   return `tr_web_${Date.now().toString(36)}_${Math.random().toString(16).slice(2, 8)}`;
 }
 
+const mockAttachments: Attachment[] = [];
+const mockAttachmentContents = new Map<string, string>();
+const mockCheckpoints: Checkpoint[] = [];
+let mockOverlayReady = false;
+
+function ensureMockOverlay(): void {
+  if (mockOverlayReady) return;
+  mockOverlayReady = true;
+  const page = mockInvoke(COMMANDS.assetsAttachmentsList) as AttachmentPage;
+  for (const item of page.items) {
+    mockAttachments.push(item.assetId === "1" ? { ...item, assetId: "ast_01" } : item);
+  }
+  const content = mockInvoke(COMMANDS.assetsAttachmentsGet) as AttachmentContent;
+  mockAttachmentContents.set(content.id, content.contentBase64);
+  const checkpoints = mockInvoke(COMMANDS.securityCheckpointList) as CheckpointPage;
+  mockCheckpoints.push(...checkpoints.items);
+}
+
+function mockData(name: CommandName, args: Record<string, unknown>): unknown {
+  ensureMockOverlay();
+  const now = new Date().toISOString();
+  switch (name) {
+    case COMMANDS.assetsAttachmentsList: {
+      const items = mockAttachments.filter((item) => item.assetId === String(args.assetId ?? ""));
+      return { items, total: items.length };
+    }
+    case COMMANDS.assetsAttachmentsCreate: {
+      const contentBase64 = String(args.contentBase64 ?? "");
+      const created: Attachment = {
+        id: `att_mock_${Date.now().toString(36)}`,
+        assetId: String(args.assetId ?? ""),
+        name: String(args.name ?? "附件"),
+        mime: String(args.mime ?? "application/octet-stream"),
+        size: Math.floor((contentBase64.length * 3) / 4),
+        sha256: "mock-sha256",
+        createdAt: now,
+      };
+      mockAttachments.unshift(created);
+      mockAttachmentContents.set(created.id, contentBase64);
+      return created;
+    }
+    case COMMANDS.assetsAttachmentsGet: {
+      const id = String(args.id ?? "");
+      const item = mockAttachments.find((entry) => entry.id === id);
+      if (!item) throw new Error("not found");
+      return { ...item, contentBase64: mockAttachmentContents.get(id) ?? "" };
+    }
+    case COMMANDS.assetsAttachmentsDelete: {
+      const id = String(args.id ?? "");
+      const index = mockAttachments.findIndex((entry) => entry.id === id);
+      const [removed] = index >= 0 ? mockAttachments.splice(index, 1) : [];
+      mockAttachmentContents.delete(id);
+      return { id, assetId: removed?.assetId ?? "", deleted: true };
+    }
+    case COMMANDS.securityCheckpointList:
+      return { items: mockCheckpoints, total: mockCheckpoints.length };
+    case COMMANDS.securityCheckpointCreate: {
+      const created: Checkpoint = {
+        id: `${now.replace(/[-:.TZ]/g, "").slice(0, 20)}`,
+        label: String(args.label ?? "") || "手动检查点",
+        createdAt: now,
+        schemaVersion: 22,
+        size: 3584000,
+        auto: false,
+      };
+      mockCheckpoints.unshift(created);
+      return created;
+    }
+    case COMMANDS.securityCheckpointVerify: {
+      const item = mockCheckpoints.find((entry) => entry.id === String(args.id ?? ""));
+      return { verified: true, id: item?.id ?? "", schemaVersion: item?.schemaVersion ?? 22, createdAt: item?.createdAt ?? now };
+    }
+    case COMMANDS.securityCheckpointRestore: {
+      const item = mockCheckpoints.find((entry) => entry.id === String(args.id ?? ""));
+      return {
+        scheduled: true,
+        restartRequired: true,
+        checkpointId: item?.id ?? "",
+        label: item?.label ?? "",
+        createdAt: item?.createdAt ?? now,
+        schemaVersion: item?.schemaVersion ?? 22,
+      };
+    }
+    case COMMANDS.securityCheckpointExport: {
+      const item = mockCheckpoints.find((entry) => entry.id === String(args.id ?? ""));
+      const fixture = mockInvoke(name) as CheckpointExport;
+      return {
+        ...fixture,
+        fileName: `digilegacy-${item?.id ?? "checkpoint"}.backup.json`,
+        size: item?.size ?? fixture.size,
+        manifest: { ...fixture.manifest, schemaVersion: item?.schemaVersion ?? 22 },
+      };
+    }
+    default:
+      return undefined;
+  }
+}
+
 function mockEnvelope<T>(name: CommandName, args: Record<string, unknown> = {}): Envelope<T> {
   const fixture = mockInvoke(name);
-  const data =
-    name === COMMANDS.assetsUpdate || name === COMMANDS.assetsCreate
-      ? { ...(fixture as Record<string, unknown>), ...args }
-      : fixture;
+  let data: unknown = mockData(name, args);
+  if (data === undefined) {
+    data =
+      name === COMMANDS.assetsUpdate || name === COMMANDS.assetsCreate
+        ? { ...(fixture as Record<string, unknown>), ...args }
+        : fixture;
+  }
   return {
     success: true,
     code: "OK",
@@ -268,6 +369,20 @@ export const platformClient = {
   downloadLocalModel: (id: string) => localModelRequest<Record<string, unknown>>(`/api/v1/local-models/${encodeURIComponent(id)}/download`, "POST"),
   activateLocalModel: (id: string) => localModelRequest<LocalModelsPayload>(`/api/v1/local-models/${encodeURIComponent(id)}/activate`, "POST"),
   stopLocalModel: () => localModelRequest<Record<string, unknown>>("/api/v1/local-models/stop", "POST"),
+  listAttachments: (assetId: string) =>
+    read<AttachmentPage>(COMMANDS.assetsAttachmentsList, { assetId }, "attachments"),
+  createAttachment: (args: { assetId: string; name: string; mime: string; contentBase64: string }) =>
+    write<Attachment>(COMMANDS.assetsAttachmentsCreate, { ...args }, ["attachments"]),
+  getAttachment: (id: string) => invoke<AttachmentContent>(COMMANDS.assetsAttachmentsGet, { id }),
+  deleteAttachment: (id: string) =>
+    write<AttachmentDeleteResult>(COMMANDS.assetsAttachmentsDelete, { id }, ["attachments"]),
+  listCheckpoints: () => read<CheckpointPage>(COMMANDS.securityCheckpointList, {}, "checkpoints"),
+  createCheckpoint: (label: string) =>
+    write<Checkpoint>(COMMANDS.securityCheckpointCreate, { label }, ["checkpoints", "security"]),
+  verifyCheckpoint: (id: string) => invoke<CheckpointVerify>(COMMANDS.securityCheckpointVerify, { id }),
+  restoreCheckpoint: (id: string) =>
+    write<CheckpointRestore>(COMMANDS.securityCheckpointRestore, { id }, ["checkpoints", "security"]),
+  exportCheckpoint: (id: string) => invoke<CheckpointExport>(COMMANDS.securityCheckpointExport, { id }),
   getSecurity: () => read<SecurityStatus>(COMMANDS.securityStatus, {}, "security"),
   listAudit: (args: Record<string, unknown> = {}) => read<AuditPage>(COMMANDS.auditList, args, "audit"),
   listApprovals: (args: Record<string, unknown> = {}) => read<ApprovalPage>(COMMANDS.agentApprovalsList, args, "agent.approvals"),

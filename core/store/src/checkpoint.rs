@@ -135,6 +135,77 @@ pub fn restore_checkpoint(
     .map_err(StoreError::State)
 }
 
+/// A restore request written next to the live database. The running server
+/// does not close its SQLite connections mid-request; the restore is applied
+/// before the next Store::open so a crash can never leave a half-swapped DB.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RestorePending {
+    pub checkpoint_id: String,
+    pub label: String,
+    pub created_at: String,
+    pub requested_at: String,
+}
+
+fn pending_path(dir: &Path) -> PathBuf {
+    dir.join(".restore-pending.json")
+}
+
+pub fn schedule_restore(meta: &CheckpointMeta, dir: &Path) -> Result<RestorePending> {
+    let pending = RestorePending {
+        checkpoint_id: meta.id.clone(),
+        label: meta.label.clone(),
+        created_at: meta.created_at.clone(),
+        requested_at: Utc::now().to_rfc3339(),
+    };
+    let bytes = serde_json::to_vec_pretty(&pending)
+        .map_err(|e| StoreError::State(format!("序列化恢复请求失败: {e}")))?;
+    fs::create_dir_all(dir)?;
+    let path = pending_path(dir);
+    fs::write(&path, bytes)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+    }
+    Ok(pending)
+}
+
+pub fn pending_restore(dir: &Path) -> Option<RestorePending> {
+    let bytes = fs::read(pending_path(dir)).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// Apply a scheduled restore into `db_path`. Must run before the live DB is
+/// opened. Removes stale WAL/SHM files first so SQLite cannot replay old WAL
+/// frames onto the restored database.
+pub fn apply_pending_restore(
+    db_path: &Path,
+    dir: &Path,
+    dek: Option<&[u8; 32]>,
+) -> Result<Option<RestorePending>> {
+    let path = pending_path(dir);
+    if !path.exists() {
+        return Ok(None);
+    }
+    let pending: RestorePending = serde_json::from_slice(&fs::read(&path)?)
+        .map_err(|e| StoreError::State(format!("恢复请求格式无效: {e}")))?;
+    let meta = list_checkpoints(dir)
+        .into_iter()
+        .find(|item| item.id == pending.checkpoint_id)
+        .ok_or_else(|| {
+            StoreError::State(format!("找不到要恢复的检查点: {}", pending.checkpoint_id))
+        })?;
+    verify_checkpoint(&meta, dek)?;
+    if db_path != Path::new(":memory:") {
+        let _ = fs::remove_file(PathBuf::from(format!("{}-wal", db_path.display())));
+        let _ = fs::remove_file(PathBuf::from(format!("{}-shm", db_path.display())));
+        restore_checkpoint(&meta, db_path, dek)?;
+    }
+    let _ = fs::remove_file(&path);
+    Ok(Some(pending))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -181,6 +252,47 @@ mod tests {
             .unwrap();
         assert_eq!(value, "v");
         drop(restored);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scheduled_restore_applies_on_next_open() {
+        let dir = temp_dir("restore_pending");
+        let db = dir.join("live.db");
+        let store = Store::open(&db, None).unwrap();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "INSERT INTO platforms (id, name, category) VALUES (1, 'Demo', 'account')",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT INTO digital_assets (platform_id, category, created_at, updated_at, status)
+                     VALUES (1, 'account', '2026-12-25T00:00:00Z', '2026-12-25T00:00:00Z', 'active')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let meta = create_checkpoint(&store, &dir, "before-change", false, None).unwrap();
+        store
+            .write(|conn| {
+                conn.execute("DELETE FROM digital_assets", [])?;
+                Ok(())
+            })
+            .unwrap();
+        drop(store);
+        let scheduled = schedule_restore(&meta, &dir).unwrap();
+        assert_eq!(scheduled.checkpoint_id, meta.id);
+        assert_eq!(pending_restore(&dir).unwrap().checkpoint_id, meta.id);
+        let applied = apply_pending_restore(&db, &dir, None).unwrap().unwrap();
+        assert_eq!(applied.checkpoint_id, meta.id);
+        assert!(pending_restore(&dir).is_none());
+        let reopened = Store::open(&db, None).unwrap();
+        let count: i64 = reopened
+            .read(|conn| conn.query_row("SELECT count(*) FROM digital_assets", [], |r| r.get(0)))
+            .unwrap();
+        assert_eq!(count, 1);
         let _ = fs::remove_dir_all(&dir);
     }
 }
