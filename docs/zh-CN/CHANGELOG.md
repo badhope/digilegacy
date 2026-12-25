@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.0.38] - 2026-12-25
+
+### 新增
+
+- **共享可视化组件层**：`web/src/shared/ui/` 新增七个零依赖组件并配 7 个单元测试——`ProgressRing`（SVG 进度环，中心数值与 clamp）、`StatStrip`（语义化 `<dl>` 统计条）、`BarList`（可点击横向条形图，带 `aria-pressed` 与选中事件）、`MeterBar`、`StackedBar`、`JourneyTrack`（完成 / 当前 / 警告 / 待办四态，可挂路由链接）和 `SparkBars`（带坐标标签的紧凑原生柱形图）。每张图都有可读标签，没有引入图表库。
+- **资产清单围绕构成重做**：页面调用总览契约里的 `assetKinds`，画出按资产类型可点选筛选的构成 `BarList`，保留搜索与状态/类型筛选，工具栏显示“当前显示 N 项”，表格改为保留状态与类型标签的两列卡片；新建资产后同步刷新构成条。
+- **规划页围绕就绪度重做**：顶部是 `ProgressRing` 加三阶段 `JourneyTrack`（持有人、继承人、释放链；继承人缺邮箱为琥珀警告）；下方是持有人与继承人卡片、触发条件汇总卡、四步释放流程 `JourneyTrack`（终点跳到交付页）以及元数据块；编辑和新增继承人的表单控件与原文案保持不变。
+- **政策库围绕可信度重做**：新增库内概览面板，列已载入、库内总数、分类数，以及四段可信度 `StackedBar`，并明确标注“当前筛选载入 N 条”，不拿筛选结果冒充全库；候选面板只在确实有待审核候选时出现；列表改为可点选卡片，详情区字号放大。
+- **自动化页围绕用量重做**：四块 `StatStrip` 显示运行数、等待审批、失败与 Token 用量；最近运行加入运行状态 `StackedBar` 并改为卡片按钮；用量侧栏改为近 14 天 `SparkBars` 和按模型的 `BarList`；“Token 用量”替代生硬术语。
+- **其余控制台页面的可读性统一提升**：基础正文从 14px 提到 15px、行高 1.6；页头、区块卡片、按钮、指标卡与状态标签整体放大。`assetDetail`、`assets.discover`、`automation.approvals`、`runs`、`automation.tools`、`notfound`、`settings` 等内部 eyebrow 代码全部换成 i18n 文案。资产发现、资产详情、审批、工具、发起运行、运行详情、设置以及本地模型/测试台面板统一放大字号、加高输入框、拉开间距。
+
+### 变更
+
+- **Mock 与契约**：`contracts/mocks.json` 增加 `agent.usage.summary`（2026-11-07 至 2026-11-20 共 14 天、56,500 tokens、6 plans、3 runs、6 条已计价记录、两个模型）与 `policies.candidates.list`（空 items、lastSyncAt 为 2026-11-20T09:00:00+08:00、状态 ok），并重新生成 mock 与 OpenAPI。schema 保持 v21 / 33 表，53 命令 / 23 工具 / 72 schema / 21 错误码不变。
+- **包体预算**：为共享可视化层与四个主页面重做，Web 预算主动上调为入口 128 KB、vendor 130 KB、单路由最大 24 KB、JS gzip 146 KB、CSS gzip 29 KB、总计 175 KB。生产构建实测入口 109.07 KB、vendor 101.83 KB、单路由最大 22.49 KB（SettingsView）、JS gzip 139.08 KB、CSS gzip 28.37 KB、总计 167.45 KB。
+
+### 验证
+
+- `./tools/verify.sh` exit 0：**233 Rust + 114 Web**（19 个测试文件，原 107 + 新增 7 个可视化测试），typecheck 通过、生产构建通过、预算 OK。
+- mock 预览（1440×1000 与 390×844）检查了横向溢出与页面错误；资产、规划、政策库、自动化四张截图已存入 `docs/assets/screenshots/0.0.38/`。真实 API + Chromium 冒烟 **18/18** 路由通过，axe 0 违规、页面错误 0、API 错误 0、无横向溢出（`docs/operations/measurements/live-browser-0.0.38-2026-12-25.json`）。
+- 视觉回归基线已刷新（9 张 `.webp`）。
+- 归档：`packages/digilegacy-0.0.38-linux-x86_64.tar.gz`（sha256 `557125a2d6f42ea4a2f99863fc6f28f72f42dc08c028dcbc56748aa9abd63a87`）；同目录 `.sha256` 为准，归档内也有 `SHA256SUMS`。干净机演练 **12/12 PASS**；证据 `docs/operations/measurements/install-0.0.38-2026-12-25.json`。
+
+### 边界
+
+- 这次是界面表现与组件层的改版；业务逻辑、持久化、API 路由、安全姿态与释放链行为均未改变。
+- `MeterBar` 已有测试覆盖，但暂时还没有页面使用。
+- 概览类图表只汇总已登记记录，不构成法律或财务意见。
+- 尚未进行真实家庭可用性测试。
+
 ## [0.0.37] - 2026-12-25
 
 ### 变更

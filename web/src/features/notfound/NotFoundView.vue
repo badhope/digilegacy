@@ -12,7 +12,7 @@ const { t } = useI18n();
 
 <template>
   <div class="not-found">
-    <PageHeader eyebrow="ROUTE / 404" :title="t('notfound.title')" :description="t('notfound.note')" />
+    <PageHeader :eyebrow="t('notfound.eyebrow')" :title="t('notfound.title')" :description="t('notfound.note')" />
     <EmptyState :title="t('notfound.title')" :note="t('notfound.note')" icon="alert">
       <template #action>
         <AppButton variant="primary" @click="router.push('/overview')">

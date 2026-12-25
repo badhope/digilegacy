@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
+import BarList from "@/shared/ui/BarList.vue";
 import EmptyState from "@/shared/ui/EmptyState.vue";
 import ErrorState from "@/shared/ui/ErrorState.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
@@ -14,7 +15,8 @@ import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
 import { formatDate } from "@/shared/format";
 import { useResource } from "@/platform/useResource";
-import type { Asset } from "@/platform/types";
+import { loadOverview } from "@/features/overview/api";
+import type { AssetKind } from "@/platform/types";
 import { loadAssets } from "./api";
 import { platformClient } from "@/platform/client";
 import { readAssetDraft, clearAssetDraft } from "./draftStorage";
@@ -33,6 +35,7 @@ const createError = ref("");
 const createNotice = ref("");
 const tokenMissing = ref(false);
 const editorRef = ref<{ resetDraft: (previous?: AssetDraft) => void } | null>(null);
+const overviewResource = useResource(loadOverview);
 
 const loadPage = () =>
   loadAssets({
@@ -52,6 +55,35 @@ const emptyTitle = computed(() => (hasFilters.value ? t("assets.table.empty") : 
 const emptyActionLabel = computed(() =>
   hasFilters.value ? t("assets.filter.clear") : t("assets.add.open"),
 );
+
+const overview = computed(() => overviewResource.data.value);
+const activeTotal = computed(() => overview.value?.assetsTotal ?? total.value);
+const kindBars = computed(() => {
+  const counts = new Map<string, number>();
+  for (const asset of items.value) counts.set(asset.kind, (counts.get(asset.kind) ?? 0) + 1);
+  const source = overview.value?.assetKinds?.length
+    ? overview.value.assetKinds.map((item) => ({ kind: item.kind, count: item.count }))
+    : Array.from(counts, ([key, count]) => ({ kind: key, count }));
+  return source
+    .map((item, index) => ({
+      key: item.kind,
+      label: assetKindLabel(item.kind as AssetKind, locale.value),
+      value: item.count,
+      index,
+    }))
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+});
+
+function pickKind(next: string) {
+  kind.value = kind.value === next ? "" : next;
+}
+
+function kindTone(assetKind: AssetKind): string {
+  if (["financial", "real_estate", "vehicle", "business"].includes(assetKind)) return "tone-clay";
+  if (["file", "device", "domain", "intellectual_property"].includes(assetKind)) return "tone-info";
+  if (["other", "physical", "virtual_item", "identity", "membership"].includes(assetKind)) return "tone-amber";
+  return "tone-accent";
+}
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch([query, status, kind], () => {
@@ -75,11 +107,6 @@ async function loadMore() {
     ...envelope.data,
     items: [...items.value, ...envelope.data.items],
   };
-}
-
-
-function openAsset(asset: Asset) {
-  router.push(`/assets/${asset.id}`);
 }
 
 function openCreate() {
@@ -136,7 +163,7 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
       createOpen.value = false;
       createNotice.value = t("assets.create.saved");
     }
-    await reload();
+    await Promise.all([reload(), overviewResource.refresh()]);
   } finally {
     creating.value = false;
   }
@@ -145,7 +172,7 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
 
 <template>
   <div class="assets-page">
-    <PageHeader eyebrow="ASSETS / REGISTRY" :title="t('assets.title')" :description="t('assets.description')">
+    <PageHeader :eyebrow="t('assets.eyebrow')" :title="t('assets.title')" :description="t('assets.description')">
       <template #actions>
         <div ref="addMenu" class="add-menu-wrap">
           <AppButton variant="primary" size="sm" @click="addMenuOpen = !addMenuOpen">
@@ -176,15 +203,27 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
     <div v-if="createNotice" class="save-note" role="status">{{ createNotice }}</div>
 
     <div v-if="loading" class="assets-loading" aria-busy="true">
-      <div class="toolbar-skeleton">
-        <SkeletonBlock width="280px" height="36px" />
-        <SkeletonBlock width="120px" height="36px" />
+      <div class="overview-skeleton">
+        <div class="overview-skeleton-copy">
+          <SkeletonBlock width="140px" height="22px" />
+          <SkeletonBlock width="210px" height="14px" />
+          <SkeletonBlock width="120px" height="38px" />
+        </div>
+        <div class="overview-skeleton-bars">
+          <SkeletonBlock v-for="index in 4" :key="index" width="100%" height="18px" />
+        </div>
       </div>
-      <div v-for="index in 6" :key="index" class="row-skeleton">
-        <SkeletonBlock width="28%" height="16px" />
-        <SkeletonBlock width="12%" height="16px" />
-        <SkeletonBlock width="18%" height="16px" />
-        <SkeletonBlock width="10%" height="16px" />
+      <div class="toolbar-skeleton">
+        <SkeletonBlock width="320px" height="46px" />
+        <SkeletonBlock width="150px" height="46px" />
+      </div>
+      <div class="card-skeleton-grid">
+        <div v-for="index in 4" :key="index" class="card-skeleton">
+          <SkeletonBlock width="46px" height="46px" />
+          <SkeletonBlock width="62%" height="20px" />
+          <SkeletonBlock width="42%" height="14px" />
+          <SkeletonBlock width="100%" height="40px" />
+        </div>
       </div>
     </div>
 
@@ -197,13 +236,34 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
     />
 
     <template v-else>
+      <section v-if="kindBars.length" class="asset-overview" aria-labelledby="asset-overview-title">
+        <div class="overview-copy">
+          <span class="overview-mark" aria-hidden="true"><AppIcon name="assets" :size="22" /></span>
+          <h2 id="asset-overview-title">{{ t("assets.overview.title") }}</h2>
+          <p>{{ t("assets.overview.note") }}</p>
+          <div class="overview-total">
+            <strong>{{ activeTotal }}</strong>
+            <span>{{ t("common.active") }}</span>
+          </div>
+        </div>
+        <div class="overview-chart">
+          <BarList
+            :items="kindBars"
+            :ariaLabel="t('assets.overview.title')"
+            interactive
+            :active-key="kind"
+            @select="pickKind"
+          />
+        </div>
+      </section>
+
       <div class="asset-toolbar">
         <label class="search-field">
-          <AppIcon name="search" :size="16" />
+          <AppIcon name="search" :size="18" />
           <input v-model="query" type="search" :placeholder="t('assets.search')" />
         </label>
         <label class="select-field">
-          <span>{{ t('assets.filter') }}</span>
+          <span>{{ t("assets.filter") }}</span>
           <select v-model="status">
             <option value="all">{{ t("common.all") }}</option>
             <option value="active">{{ t("common.active") }}</option>
@@ -219,51 +279,41 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
             </optgroup>
           </select>
         </label>
-        <span class="asset-count mono">{{ t("assets.count", { count: total }) }}</span>
+        <span class="asset-count">{{ t("assets.loadedCount", { count: items.length }) }}</span>
       </div>
 
-      <div v-if="items.length" class="asset-table-wrap">
-        <table class="asset-table">
-          <thead>
-            <tr>
-              <th>{{ t("assets.table.name") }}</th>
-              <th>{{ t("assets.table.kind") }}</th>
-              <th>{{ t("assets.table.platform") }}</th>
-              <th>{{ t("assets.table.status") }}</th>
-              <th>{{ t("assets.table.updated") }}</th>
-              <th><span class="sr-only">{{ t("common.open") }}</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="asset in items" :key="asset.id" tabindex="0" @click="openAsset(asset)" @keydown.enter="openAsset(asset)">
-              <td>
-                <div class="asset-name">
-                  <span class="asset-glyph"><AppIcon name="assets" :size="15" /></span>
-                  <span>
-                    <strong>{{ asset.name }}</strong>
-                    <small class="asset-subline">
-                      <span>{{ formatAssetValue(asset.value, locale) || "—" }}</span>
-                      <span v-if="asset.valueStatus && asset.valueStatus !== 'market'" class="asset-subline-status">
-                        {{ assetValueStatusLabel(asset.valueStatus, locale) }}
-                      </span>
-                      <span class="asset-subline-kind">{{ assetKindLabel(asset.kind, locale) }}</span>
-                    </small>
-                  </span>
-                </div>
-              </td>
-              <td><span class="mono kind">{{ assetKindLabel(asset.kind, locale) }}</span></td>
-              <td>{{ asset.platform }}</td>
-              <td>
-                <StatusPill
-                  :tone="asset.status === 'active' ? 'ready' : 'planned'"
-                  :label="asset.status === 'active' ? t('common.active') : t('common.archived')"
-                />
-              </td>
-              <td><span class="mono date">{{ formatDate(asset.updatedAt, locale) }}</span></td>
-              <td><AppIcon name="chevron-right" :size="15" /></td>
-            </tr>
-          </tbody>
-        </table>
+      <div v-if="items.length" class="asset-grid">
+        <RouterLink
+          v-for="asset in items"
+          :key="asset.id"
+          :to="`/assets/${asset.id}`"
+          class="asset-card"
+        >
+          <div class="asset-card-top">
+            <span class="asset-glyph" :class="kindTone(asset.kind)" aria-hidden="true">
+              <AppIcon name="assets" :size="20" />
+            </span>
+            <StatusPill
+              :tone="asset.status === 'active' ? 'ready' : 'planned'"
+              :label="asset.status === 'active' ? t('common.active') : t('common.archived')"
+            />
+          </div>
+          <div class="asset-card-main">
+            <span class="asset-kind">{{ assetKindLabel(asset.kind, locale) }}</span>
+            <h3>{{ asset.name }}</h3>
+            <p class="asset-platform">{{ asset.platform || "—" }}</p>
+          </div>
+          <div class="asset-card-foot">
+            <div class="asset-value">
+              <strong>{{ formatAssetValue(asset.value, locale) || "—" }}</strong>
+              <small v-if="asset.valueStatus && asset.valueStatus !== 'market' && asset.value">
+                {{ assetValueStatusLabel(asset.valueStatus, locale) }}
+              </small>
+            </div>
+            <span class="asset-date">{{ formatDate(asset.updatedAt, locale) }}</span>
+            <AppIcon name="arrow-right" :size="16" />
+          </div>
+        </RouterLink>
       </div>
 
       <div v-if="nextCursor" class="load-more">
@@ -288,13 +338,13 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
 }
 
 .save-note {
-  margin-bottom: 12px;
-  padding: 9px 12px;
+  margin-bottom: 16px;
+  padding: 11px 15px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-soft);
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .add-menu-wrap {
@@ -303,11 +353,11 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
 
 .add-menu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   right: 0;
   z-index: 12;
-  min-width: 180px;
-  padding: 5px;
+  min-width: 200px;
+  padding: 6px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
@@ -317,10 +367,10 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
 .add-menu button {
   display: block;
   width: 100%;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: calc(var(--radius-sm) - 2px);
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: 14px;
   text-align: left;
 }
 
@@ -329,22 +379,91 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
   color: var(--accent-strong);
 }
 
+.asset-overview {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.72fr) minmax(0, 1.4fr);
+  gap: clamp(20px, 3vw, 40px);
+  align-items: center;
+  margin-bottom: 22px;
+  padding: clamp(20px, 2.4vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.overview-copy {
+  display: grid;
+  gap: 6px;
+}
+
+.overview-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  place-items: center;
+}
+
+.overview-copy h2 {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.4vw, 30px);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.overview-copy p {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.overview-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.overview-total strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.overview-total span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.overview-chart {
+  min-width: 0;
+}
+
 .asset-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 18px;
 }
 
 .search-field {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   max-width: 480px;
-  min-height: 38px;
-  padding: 0 13px;
+  min-height: 46px;
+  padding: 0 16px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
@@ -357,7 +476,7 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
   outline: 0;
   background: transparent;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 14.5px;
 }
 
 .search-field input::placeholder {
@@ -367,17 +486,15 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
 .select-field {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 38px;
-  padding: 0 14px;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 16px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted-strong);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .select-field select {
@@ -385,166 +502,233 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
   outline: 0;
   background: transparent;
   color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 12px;
-  text-transform: none;
+  font-size: 14px;
 }
 
 .asset-count {
   margin-left: auto;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13.5px;
 }
 
-.asset-table-wrap {
-  overflow: hidden;
+.asset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.asset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px 22px 18px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
+  transition:
+    border-color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease),
+    transform var(--fast) var(--ease);
 }
 
-.asset-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
+.asset-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
 }
 
-.asset-table thead th {
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.asset-table tbody tr {
-  border-bottom: 1px solid var(--line);
-  cursor: pointer;
-  transition: background var(--fast) var(--ease);
-}
-
-.asset-table tbody tr:last-child {
-  border-bottom: 0;
-}
-
-.asset-table tbody tr:hover {
-  background: var(--surface-soft);
-}
-
-.asset-table td {
-  padding: 14px 18px;
-  color: var(--ink-soft);
-  font-size: 12px;
-}
-
-.asset-name {
+.asset-card-top {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .asset-glyph {
   display: grid;
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--accent-soft);
   color: var(--accent-strong);
   place-items: center;
-  background: var(--accent-soft);
 }
 
-.asset-name strong {
-  display: block;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
+.asset-glyph.tone-clay {
+  background: var(--clay-soft);
+  color: var(--clay);
 }
 
-.asset-subline-kind {
-  display: none;
+.asset-glyph.tone-info {
+  background: var(--info-soft);
+  color: var(--info);
 }
 
-.asset-name small {
-  display: flex;
-  gap: 6px;
-  max-width: 340px;
-  margin-top: 2px;
-  overflow: hidden;
+.asset-glyph.tone-amber {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.asset-card-main {
+  display: grid;
+  gap: 4px;
+}
+
+.asset-kind {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
+}
+
+.asset-card-main h3 {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.kind,
-.date {
+.asset-platform {
+  margin: 0;
+  overflow: hidden;
   color: var(--muted-strong);
-  font-size: 10px;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asset-card-foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.asset-value {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.asset-value strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.asset-value small,
+.asset-date {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.asset-date {
+  white-space: nowrap;
 }
 
 .assets-loading {
   display: grid;
+  gap: 16px;
+}
+
+.overview-skeleton {
+  display: grid;
+  grid-template-columns: 0.72fr 1.4fr;
+  gap: 32px;
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.overview-skeleton-copy,
+.overview-skeleton-bars {
+  display: grid;
   gap: 12px;
+  align-content: start;
 }
 
 .toolbar-skeleton {
   display: flex;
   gap: 12px;
-  margin-bottom: 4px;
 }
 
-.row-skeleton {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
+.card-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.card-skeleton {
+  display: grid;
+  gap: 10px;
   padding: 20px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
-@media (max-width: 760px) {
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: 18px 0 4px;
+}
+
+@media (max-width: 900px) {
+  .asset-overview,
+  .overview-skeleton {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .asset-grid,
+  .card-skeleton-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
   .asset-toolbar {
-    flex-wrap: wrap;
+    align-items: stretch;
+  }
+
+  .search-field {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .select-field {
+    flex: 1;
+    min-width: 0;
+    padding: 0 12px;
+  }
+
+  .select-field select {
+    max-width: 132px;
   }
 
   .asset-count {
     width: 100%;
     margin-left: 0;
+    text-align: right;
   }
 
-  .asset-table-wrap {
-    overflow-x: auto;
+  .asset-card {
+    padding: 16px 16px 14px;
   }
 
-  .asset-table {
-    min-width: 0;
-  }
-
-  .asset-table th:nth-child(2),
-  .asset-table td:nth-child(2),
-  .asset-table th:nth-child(3),
-  .asset-table td:nth-child(3),
-  .asset-table th:nth-child(5),
-  .asset-table td:nth-child(5) {
-    display: none;
-  }
-
-  .asset-subline-kind {
-    display: inline;
+  .asset-card-main h3 {
+    font-size: 21px;
+    white-space: normal;
   }
 }
-.load-more {
-  display: flex;
-  justify-content: center;
-  padding: 16px 0 4px;
-}
-
 </style>

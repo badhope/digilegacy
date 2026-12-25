@@ -35,7 +35,7 @@ function tone(value: string): "ready" | "planned" | "degraded" | "danger" | "neu
 
 <template>
   <div class="tools-page" :class="{ embedded }">
-    <PageHeader v-if="!embedded" eyebrow="AUTOMATION / TOOLS" :title="t('automation.tools.title')" :description="t('automation.tools.subtitle')">
+    <PageHeader v-if="!embedded" :eyebrow="t('automation.tools.eyebrow')" :title="t('automation.tools.title')" :description="t('automation.tools.subtitle')">
       <template #actions>
         <AppButton variant="secondary" size="sm" @click="router.push('/automation')">
           <AppIcon name="arrow-right" :size="14" class="back-arrow" />
@@ -90,26 +90,26 @@ function tone(value: string): "ready" | "planned" | "degraded" | "danger" | "neu
 </template>
 
 <style scoped>
-.tool-note { margin: 0 0 12px; color: var(--ink-muted); font-size: 12px; }
+.tool-note { margin: 0 0 14px; color: var(--muted-strong); font-size: 14px; line-height: 1.55; }
 .back-arrow { transform: rotate(180deg); }
 .tools-page { max-width: var(--content-max); margin: 0 auto; }
 .tools-page.embedded { max-width: none; }
 .tool-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-.tool-toolbar input, .tool-toolbar select { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; }
+.tool-toolbar input, .tool-toolbar select { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
 .tool-toolbar input { flex: 1; }
-.count { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.count { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .tool-card { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .tool-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.tool-name { color: var(--muted); font-size: 10px; }
-.tool-card h2 { margin: 4px 0 0; font-size: 15px; }
-.tool-desc { min-height: 34px; margin: 10px 0; color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
+.tool-name { color: var(--muted); font-size: 12.5px; }
+.tool-card h2 { margin: 4px 0 0; font-size: 18px; }
+.tool-desc { min-height: 40px; margin: 10px 0; color: var(--ink-soft); font-size: 14px; line-height: 1.55; }
 .tool-meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); }
 .tool-meta div { min-width: 0; }
-.tool-meta dt { color: var(--muted); font-size: 9px; text-transform: uppercase; }
-.tool-meta dd { margin: 3px 0 0; font-size: 10px; overflow-wrap: anywhere; }
-.tool-schemas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; color: var(--muted); font-size: 10px; }
+.tool-meta dt { color: var(--muted); font-size: 12px; }
+.tool-meta dd { margin: 3px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.tool-schemas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
 .tool-access { display: flex; gap: 6px; margin-top: 10px; }
-.scope { padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 9px; }
+.scope { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted-strong); font-size: 12px; }
 @media (max-width: 720px) { .tool-grid { grid-template-columns: 1fr; } .tool-meta { grid-template-columns: repeat(2, 1fr); } }
 </style>

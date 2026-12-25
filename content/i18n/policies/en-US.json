@@ -1,5 +1,5 @@
 {
-  "policies.eyebrow": "POLICY / LIBRARY",
+  "policies.eyebrow": "Policy library",
   "policies.title": "Policy library",
   "policies.description": "Inheritance rules, documents and risks per platform, on the same data as assets.",
   "policies.search": "Search platform, category or tag",
@@ -42,5 +42,16 @@
   "policies.candidateConflict": "Conflict",
   "policies.approve": "Approve",
   "policies.reject": "Reject",
-  "policies.notes": "Notes"
+  "policies.notes": "Notes",
+  "policies.overview.title": "Library overview",
+  "policies.overview.note": "Provenance mix of the entries loaded under the current filter.",
+  "policies.overview.loaded": "Loaded",
+  "policies.overview.total": "Total in library",
+  "policies.overview.categories": "Categories",
+  "policies.overview.verified": "Verified",
+  "policies.overview.cited": "Source cited",
+  "policies.overview.unverified": "Unverified",
+  "policies.overview.disputed": "Disputed",
+  "policies.overview.loadedHint": "{count} loaded under the current filter",
+  "policies.overview.composition": "Provenance mix"
 }

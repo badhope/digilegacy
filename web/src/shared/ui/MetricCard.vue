@@ -25,8 +25,8 @@ defineProps<{
 <style scoped>
 .metric-card {
   position: relative;
-  min-height: 150px;
-  padding: 20px 20px 18px;
+  min-height: 142px;
+  padding: 20px 22px 18px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -57,11 +57,9 @@ defineProps<{
 }
 
 .metric-label {
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
 }
 
 .metric-value {
@@ -83,7 +81,8 @@ defineProps<{
 .metric-value small {
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .metric-note {

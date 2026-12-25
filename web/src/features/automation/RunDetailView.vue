@@ -150,7 +150,7 @@ function pretty(value: unknown): string {
 <template>
   <div class="run-detail-page">
     <PageHeader
-      eyebrow="AUTOMATION / RUN"
+      :eyebrow="t('runs.eyebrow')"
       :title="data ? `#${data.id}` : `#${runId}`"
       :description="data?.task || t('runs.detail.subtitle')"
     >
@@ -244,25 +244,25 @@ function pretty(value: unknown): string {
 .run-loading { padding: 10px 0; }
 .run-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--line); }
 .run-summary > div { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; background: var(--surface); }
-.run-summary span { color: var(--muted); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
-.run-summary strong { font-size: 13px; font-weight: 500; }
+.run-summary span { color: var(--muted); font-size: 12.5px; }
+.run-summary strong { font-size: 15px; font-weight: 600; line-height: 1.4; }
 .run-error-banner { margin-bottom: 12px; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--danger, #b42318); font-size: 12px; }
-.run-live { margin: -6px 0 12px; color: var(--muted); font-size: 10px; letter-spacing: 0.04em; }
-.run-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 12px; }
+.run-live { margin: -6px 0 12px; color: var(--muted-strong); font-size: 12.5px; }
+.run-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 14px; }
 .step-list { display: grid; gap: 10px; }
 .step-card { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .step-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .step-title { display: flex; align-items: center; gap: 10px; }
-.step-index { color: var(--muted); font-size: 10px; }
-.step-title strong { font-size: 13px; }
-.step-time { margin-top: 8px; color: var(--muted); font-size: 10px; }
-.step-block { max-height: 220px; overflow: auto; margin: 10px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 11px; line-height: 1.5; }
+.step-index { color: var(--muted); font-size: 12.5px; }
+.step-title strong { font-size: 16px; }
+.step-time { margin-top: 8px; color: var(--muted); font-size: 12.5px; }
+.step-block { max-height: 260px; overflow: auto; margin: 10px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 13px; line-height: 1.6; }
 .step-block.arg { color: var(--muted); }
-.step-error { margin: 10px 0 0; color: var(--danger, #b42318); font-size: 11px; }
+.step-error { margin: 10px 0 0; color: var(--danger, #b42318); font-size: 13.5px; }
 .run-empty { margin-top: 16px; }
 .run-final { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.run-final span { color: var(--muted); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
-.run-final p { margin: 6px 0 0; font-size: 13px; }
+.run-final span { color: var(--muted); font-size: 12.5px; }
+.run-final p { margin: 6px 0 0; font-size: 15px; line-height: 1.65; }
 @media (max-width: 640px) {
   .run-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

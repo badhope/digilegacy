@@ -516,9 +516,9 @@ function refreshAll() {
 .builtin-list { display: flex; flex-direction: column; gap: 8px; }
 .builtin-entry { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); }
 .builtin-entry summary { display: flex; justify-content: space-between; gap: 10px; cursor: pointer; }
-.builtin-entry summary span { color: var(--ink-muted); font-size: 11px; }
-.builtin-entry p { margin: 8px 0; color: var(--ink-muted); font-size: 12px; line-height: 1.55; }
-.builtin-entry code { display: block; margin-bottom: 6px; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); font-size: 11px; overflow-wrap: anywhere; }
+.builtin-entry summary span { color: var(--muted-strong); font-size: 13.5px; }
+.builtin-entry p { margin: 8px 0; color: var(--ink-soft); font-size: 14px; line-height: 1.6; }
+.builtin-entry code { display: block; margin-bottom: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); font-size: 12.5px; overflow-wrap: anywhere; }
 .harness-panel {
   display: flex;
   flex-direction: column;
@@ -551,7 +551,7 @@ function refreshAll() {
   text-transform: uppercase;
 }
 .harness-card strong { font-size: 18px; }
-.harness-card small { color: var(--ink-muted); font-size: 11px; }
+.harness-card small { color: var(--muted-strong); font-size: 13px; }
 .harness-form {
   display: grid;
   gap: 10px;
@@ -561,7 +561,7 @@ function refreshAll() {
   border-radius: var(--radius-sm);
   background: var(--surface-soft);
 }
-.harness-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.harness-form label { display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; font-weight: 600; }
 .harness-form input, .harness-form textarea {
   width: 100%;
   padding: 8px 10px;
@@ -574,9 +574,9 @@ function refreshAll() {
 .harness-form textarea { resize: vertical; }
 .harness-check { flex-direction: row !important; align-items: center; gap: 8px !important; }
 .harness-actions { display: flex; justify-content: flex-end; gap: 12px; }
-.harness-error { margin: 0; color: var(--danger); font-size: 12px; }
-.harness-notice { margin: 8px 0 0; color: var(--ink-muted); font-size: 12px; }
-.harness-hint { margin: 0; color: var(--ink-muted); font-size: 11px; }
+.harness-error { margin: 0; color: var(--danger); font-size: 14px; }
+.harness-notice { margin: 8px 0 0; color: var(--muted-strong); font-size: 14px; }
+.harness-hint { margin: 0; color: var(--muted-strong); font-size: 13px; line-height: 1.5; }
 .harness-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .harness-row {
   display: flex;
@@ -587,7 +587,7 @@ function refreshAll() {
   border-top: 1px solid var(--line);
 }
 .harness-row > div:first-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.harness-row small { color: var(--ink-muted); font-size: 11px; overflow-wrap: anywhere; }
+.harness-row small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .harness-row-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 720px) {
   .harness-row { align-items: flex-start; flex-direction: column; }

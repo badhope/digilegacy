@@ -1,5 +1,5 @@
 {
-  "policies.eyebrow": "POLICY / LIBRARY",
+  "policies.eyebrow": "政策库",
   "policies.title": "平台政策库",
   "policies.description": "每个平台的继承规则、所需材料与风险提示，和资产使用同一份数据。",
   "policies.search": "搜索平台、分类或标签",
@@ -42,5 +42,16 @@
   "policies.candidateConflict": "冲突",
   "policies.approve": "批准",
   "policies.reject": "拒绝",
-  "policies.notes": "补充说明"
+  "policies.notes": "补充说明",
+  "policies.overview.title": "库内概览",
+  "policies.overview.note": "当前筛选下已载入条目的可信度构成。",
+  "policies.overview.loaded": "已载入",
+  "policies.overview.total": "库内总数",
+  "policies.overview.categories": "分类数",
+  "policies.overview.verified": "已核实",
+  "policies.overview.cited": "来源引用",
+  "policies.overview.unverified": "待核实",
+  "policies.overview.disputed": "有争议",
+  "policies.overview.loadedHint": "当前筛选载入 {count} 条",
+  "policies.overview.composition": "可信度构成"
 }

@@ -1029,6 +1029,189 @@
     "deliver.handoff.revoke": {
       "revoked": 1,
       "revokedAt": "2026-12-25T17:30:00+08:00"
+    },
+    "agent.usage.summary": {
+      "since": "2026-10-22T00:00:00+08:00",
+      "days": 30,
+      "totals": {
+        "plans": 6,
+        "runs": 3,
+        "tokensIn": 39550,
+        "tokensOut": 16950,
+        "tokens": 56500,
+        "costMicros": 1808000,
+        "pricedPlans": 6,
+        "unpricedPlans": 0
+      },
+      "byDay": [
+        {
+          "day": "2026-11-07",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 1260,
+          "tokensOut": 540,
+          "tokens": 1800,
+          "costMicros": 57600,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-08",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 1819,
+          "tokensOut": 780,
+          "tokens": 2600,
+          "costMicros": 83200,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-09",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 1470,
+          "tokensOut": 630,
+          "tokens": 2100,
+          "costMicros": 67200,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-10",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 2380,
+          "tokensOut": 1020,
+          "tokens": 3400,
+          "costMicros": 108800,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-11",
+          "plans": 0,
+          "runs": 0,
+          "tokensIn": 0,
+          "tokensOut": 0,
+          "tokens": 0,
+          "costMicros": 0,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-12",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 3010,
+          "tokensOut": 1290,
+          "tokens": 4300,
+          "costMicros": 137600,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-13",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 3919,
+          "tokensOut": 1680,
+          "tokens": 5600,
+          "costMicros": 179200,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-14",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 2029,
+          "tokensOut": 870,
+          "tokens": 2900,
+          "costMicros": 92800,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-15",
+          "plans": 0,
+          "runs": 0,
+          "tokensIn": 0,
+          "tokensOut": 0,
+          "tokens": 0,
+          "costMicros": 0,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-16",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 2660,
+          "tokensOut": 1140,
+          "tokens": 3800,
+          "costMicros": 121600,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-17",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 3639,
+          "tokensOut": 1560,
+          "tokens": 5200,
+          "costMicros": 166400,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-18",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 4970,
+          "tokensOut": 2130,
+          "tokens": 7100,
+          "costMicros": 227200,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-19",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 3360,
+          "tokensOut": 1440,
+          "tokens": 4800,
+          "costMicros": 153600,
+          "unpricedPlans": 0
+        },
+        {
+          "day": "2026-11-20",
+          "plans": 1,
+          "runs": 0,
+          "tokensIn": 9030,
+          "tokensOut": 3870,
+          "tokens": 12900,
+          "costMicros": 412800,
+          "unpricedPlans": 0
+        }
+      ],
+      "byModel": [
+        {
+          "model": "agnes-3.0-flash",
+          "plans": 4,
+          "tokensIn": 28476,
+          "tokensOut": 12204,
+          "tokens": 40680,
+          "costMicros": 1261080,
+          "unpricedPlans": 0
+        },
+        {
+          "model": "agnes-2.5-mini",
+          "plans": 2,
+          "tokensIn": 11074,
+          "tokensOut": 4746,
+          "tokens": 15820,
+          "costMicros": 553700,
+          "unpricedPlans": 0
+        }
+      ]
+    },
+    "policies.candidates.list": {
+      "items": [],
+      "nextCursor": null,
+      "total": 0,
+      "lastSyncAt": "2026-11-20T09:00:00+08:00",
+      "lastStatus": "ok"
     }
   }
 }

@@ -82,7 +82,7 @@ async function decide(approval: Approval, decision: "approve" | "reject") {
 
 <template>
   <div class="approvals-page" :class="{ embedded }">
-    <PageHeader v-if="!embedded" eyebrow="AUTOMATION / APPROVALS" :title="t('automation.approvals.title')" :description="t('approvals.description')">
+    <PageHeader v-if="!embedded" :eyebrow="t('automation.approvals.eyebrow')" :title="t('automation.approvals.title')" :description="t('approvals.description')">
       <template #actions>
         <AppButton variant="secondary" size="sm" @click="router.push('/automation')">
           <AppIcon name="arrow-right" :size="14" class="back-arrow" />
@@ -193,22 +193,22 @@ async function decide(approval: Approval, decision: "approve" | "reject") {
 .approvals-page { max-width: var(--content-max); margin: 0 auto; }
 .approvals-page.embedded { max-width: none; }
 .approval-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.filter-field { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 12px; }
-.filter-field select { border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 12px; }
-.count { color: var(--muted); font-size: 11px; }
+.filter-field { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted-strong); font-size: 13.5px; }
+.filter-field select { border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; }
+.count { color: var(--muted); font-size: 13px; }
 .approval-loading { display: grid; gap: 12px; }
 .approval-skeleton { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .approval-list { display: grid; gap: 12px; }
-.approval-card { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.approval-card { padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .approval-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.approval-id { color: var(--muted); font-size: 10px; }
-.approval-head h2 { margin: 4px 0 0; font-size: 15px; }
-.approval-meta { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0; color: var(--muted); font-size: 10px; }
-.approval-diff { max-height: 180px; overflow: auto; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 11px; line-height: 1.5; }
+.approval-id { color: var(--muted); font-size: 12.5px; }
+.approval-head h2 { margin: 4px 0 0; font-family: var(--font-display); font-size: 22px; font-weight: 500; }
+.approval-meta { display: flex; flex-wrap: wrap; gap: 14px; margin: 12px 0; color: var(--muted-strong); font-size: 13px; }
+.approval-diff { max-height: 220px; overflow: auto; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 13px; line-height: 1.55; }
 .approval-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-.approval-actions input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink); font: inherit; font-size: 12px; }
-.decided-reason { margin-top: 10px; color: var(--muted); font-size: 11px; }
-.decide-note { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 12px; }
-.decide-note .mono { color: var(--muted); font-size: 10px; }
-.decide-error { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--danger, #b42318); background: var(--surface-soft); font-size: 12px; }
+.approval-actions input { flex: 1; min-width: 0; min-height: 42px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink); font: inherit; font-size: 14px; }
+.decided-reason { margin-top: 10px; color: var(--muted-strong); font-size: 13.5px; }
+.decide-note { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 14px; }
+.decide-note .mono { color: var(--muted); font-size: 12.5px; }
+.decide-error { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--danger, #b42318); background: var(--surface-soft); font-size: 14px; }
 </style>

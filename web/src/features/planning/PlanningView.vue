@@ -4,7 +4,9 @@ import { useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import ErrorState from "@/shared/ui/ErrorState.vue";
+import JourneyTrack from "@/shared/ui/JourneyTrack.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
+import ProgressRing from "@/shared/ui/ProgressRing.vue";
 import SectionCard from "@/shared/ui/SectionCard.vue";
 import SkeletonBlock from "@/shared/ui/SkeletonBlock.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
@@ -20,6 +22,7 @@ const { t, locale } = useI18n();
 const { data, loading, error, reload, refresh } = useResource(loadPlan);
 
 const heirCount = computed(() => data.value?.heirs.length ?? 0);
+const missingEmails = computed(() => (data.value?.heirs ?? []).filter((heir) => !heir.email.trim()).length);
 const triggerMode = computed(() => {
   const mode = data.value?.trigger.mode ?? "";
   return mode === "dms" ? t("planning.trigger.mode.dms") : mode;
@@ -28,6 +31,89 @@ const triggerStatus = computed(() => {
   const status = data.value?.trigger.status ?? "";
   const key = `planning.trigger.status.${status}`;
   return t(key) === key ? status : t(key);
+});
+const triggerEnabled = computed(() => Boolean(data.value) && data.value?.trigger.status !== "off");
+const holderReady = computed(() => Boolean(data.value?.holder.name.trim()));
+const heirsReady = computed(() => heirCount.value > 0);
+const triggerPaused = computed(() => data.value?.trigger.status === "paused");
+const doneCount = computed(
+  () => [holderReady.value, heirsReady.value, triggerEnabled.value].filter(Boolean).length,
+);
+const readinessPercent = computed(() => Math.round((doneCount.value / 3) * 100));
+const readinessNote = computed(() =>
+  doneCount.value >= 3
+    ? t("planning.readiness.complete")
+    : t("planning.readiness.remaining", { count: 3 - doneCount.value }),
+);
+const triggerTone = computed<"ready" | "planned" | "warn" | "danger">(() => {
+  const status = data.value?.trigger.status ?? "off";
+  if (status === "paused") return "warn";
+  if (status === "triggered") return "danger";
+  if (status === "armed") return "ready";
+  return "planned";
+});
+const readinessSteps = computed(() => {
+  const value = data.value;
+  if (!value) return [];
+  return [
+    {
+      key: "holder",
+      label: t("planning.stage.holder"),
+      note: holderReady.value ? value.holder.name : t("planning.stage.holderNote"),
+      state: holderReady.value ? ("done" as const) : ("todo" as const),
+    },
+    {
+      key: "heirs",
+      label: t("planning.stage.heirs"),
+      note: heirsReady.value
+        ? missingEmails.value
+          ? t("planning.stage.heirsWarn", { count: missingEmails.value })
+          : t("planning.stage.heirsNote", { count: heirCount.value })
+        : t("planning.stage.todo"),
+      state: heirsReady.value ? (missingEmails.value ? ("warn" as const) : ("done" as const)) : ("todo" as const),
+    },
+    {
+      key: "trigger",
+      label: t("planning.stage.trigger"),
+      note: triggerEnabled.value
+        ? t("planning.stage.triggerNote", { days: value.trigger.days })
+        : t("planning.stage.triggerOff"),
+      state: triggerEnabled.value ? (triggerPaused.value ? ("warn" as const) : ("done" as const)) : ("todo" as const),
+    },
+  ];
+});
+const flowSteps = computed(() => {
+  const trigger = data.value?.trigger;
+  if (!trigger) return [];
+  const enabled = trigger.status !== "off";
+  const sent = notifications.value.some((item) => item.status === "sent");
+  return [
+    {
+      key: "enable",
+      label: t("planning.trigger.step1"),
+      note: t("planning.trigger.step1Note"),
+      state: enabled ? (trigger.status === "paused" ? ("warn" as const) : ("done" as const)) : ("todo" as const),
+    },
+    {
+      key: "wait",
+      label: t("planning.trigger.step2"),
+      note: t("planning.trigger.step2Note"),
+      state: trigger.stage >= 1 ? ("done" as const) : enabled ? ("active" as const) : ("todo" as const),
+    },
+    {
+      key: "notify",
+      label: t("planning.trigger.step3"),
+      note: t("planning.trigger.step3Note"),
+      state: sent ? ("done" as const) : trigger.stage >= 1 ? ("active" as const) : ("todo" as const),
+    },
+    {
+      key: "family",
+      label: t("planning.trigger.step4"),
+      note: t("planning.trigger.step4Note"),
+      state: sent ? ("active" as const) : ("todo" as const),
+      to: "/deliverables",
+    },
+  ];
 });
 
 const acting = ref(false);
@@ -334,13 +420,23 @@ async function saveHeirs() {
 
 <template>
   <div class="planning-page">
-    <PageHeader eyebrow="PLANNING / PEOPLE & TRIGGER" :title="t('planning.title')" :description="t('planning.description')" />
+    <PageHeader :eyebrow="t('planning.eyebrow')" :title="t('planning.title')" :description="t('planning.description')" />
 
-    <div v-if="loading" class="planning-loading">
-      <div v-for="index in 3" :key="index" class="plan-skeleton">
-        <SkeletonBlock width="100px" height="11px" />
-        <SkeletonBlock width="220px" height="28px" />
-        <SkeletonBlock width="100%" height="60px" />
+    <div v-if="loading" class="planning-loading" aria-busy="true">
+      <div class="readiness-skeleton">
+        <SkeletonBlock width="112px" height="112px" rounded />
+        <div class="readiness-skeleton-copy">
+          <SkeletonBlock width="160px" height="14px" />
+          <SkeletonBlock width="240px" height="30px" />
+          <SkeletonBlock width="300px" height="14px" />
+        </div>
+      </div>
+      <div class="plans-skeleton">
+        <div v-for="index in 2" :key="index" class="plan-skeleton">
+          <SkeletonBlock width="100px" height="13px" />
+          <SkeletonBlock width="220px" height="28px" />
+          <SkeletonBlock width="100%" height="72px" />
+        </div>
       </div>
     </div>
 
@@ -353,7 +449,19 @@ async function saveHeirs() {
     />
 
     <template v-else-if="data">
-      <div class="planning-grid">
+      <section class="readiness-panel" aria-labelledby="readiness-title">
+        <div class="readiness-intro">
+          <ProgressRing :value="readinessPercent" :label="t('planning.readiness.ring', { count: readinessPercent })" :size="108" />
+          <div class="readiness-copy">
+            <span class="readiness-kicker">{{ t("planning.readiness.label") }}</span>
+            <h2 id="readiness-title">{{ t("planning.readiness.score", { done: doneCount, total: 3 }) }}</h2>
+            <p>{{ readinessNote }}</p>
+          </div>
+        </div>
+        <JourneyTrack :steps="readinessSteps" :ariaLabel="t('planning.readiness.label')" />
+      </section>
+
+      <div class="people-grid">
         <SectionCard :title="t('planning.holder')" :subtitle="t('planning.updated')">
           <template #action>
             <AppButton v-if="!profileEditing" variant="ghost" size="sm" @click="startProfileEdit">
@@ -376,7 +484,7 @@ async function saveHeirs() {
             <div v-if="profileError" class="form-error" role="alert">{{ profileError }}</div>
           </div>
           <div v-else class="holder-block">
-            <span class="holder-mark"><AppIcon name="shield" :size="21" /></span>
+            <span class="holder-mark"><AppIcon name="shield" :size="24" /></span>
             <div>
               <h3>{{ data.holder.name || t("planning.holder.empty") }}</h3>
               <p class="mono">{{ formatDate(data.holder.updatedAt, locale) }}</p>
@@ -447,7 +555,7 @@ async function saveHeirs() {
                 <span class="heir-avatar">{{ heir.name.slice(0, 1) }}</span>
                 <span class="heir-copy">
                   <strong>{{ heir.name }}</strong>
-                  <small>{{ heir.role }}</small>
+                  <small v-if="heir.role">{{ heir.role }}</small>
                   <small v-if="heir.email">{{ heir.email }}</small>
                   <small v-else class="heir-contact-warning">{{ t("planning.heirs.emailMissing") }}</small>
                   <small v-if="heir.phone">{{ heir.phone }}</small>
@@ -457,130 +565,139 @@ async function saveHeirs() {
             <div v-if="heirsNotice" class="trigger-notice" role="status">{{ heirsNotice }}</div>
           </template>
         </SectionCard>
+      </div>
 
-        <SectionCard :title="t('planning.trigger')" :subtitle="t('planning.trigger.status')">
-          <div class="trigger-chain">
-            <div class="trigger-node active">
-              <span class="node-dot" />
-              <span>{{ triggerMode }}</span>
-            </div>
-            <span class="trigger-line" />
-            <div class="trigger-node">
-              <span class="node-dot" />
-              <span>{{ t("planning.trigger.days") }} · {{ data.trigger.days }}</span>
-            </div>
-            <span class="trigger-line" />
-            <div class="trigger-node">
-              <span class="node-dot" />
-              <span>{{ triggerStatus }}</span>
+      <SectionCard class="trigger-card" :title="t('planning.trigger')" :subtitle="t('planning.trigger.status')">
+        <div class="trigger-summary">
+          <div class="trigger-mode">
+            <span class="trigger-mode-mark" aria-hidden="true"><AppIcon name="clock" :size="20" /></span>
+            <div>
+              <span class="trigger-mode-kicker">{{ t("planning.trigger.mode") }}</span>
+              <strong>{{ triggerMode }}</strong>
             </div>
           </div>
+          <StatusPill :tone="triggerTone" :label="triggerStatus" />
           <div class="trigger-meta">
             <div>
+              <span>{{ t("planning.trigger.days") }}</span>
+              <strong>{{ data.trigger.days }}</strong>
+            </div>
+            <div>
               <span>{{ t("planning.checkin.last") }}</span>
-              <strong class="mono">{{ formatDate(data.trigger.lastCheckIn, locale) }}</strong>
+              <strong>{{ formatDate(data.trigger.lastCheckIn, locale) }}</strong>
             </div>
             <div>
               <span>{{ t("planning.checkin.next") }}</span>
-              <strong class="mono">{{ formatDate(data.trigger.nextCheckAt, locale) }}</strong>
+              <strong>{{ formatDate(data.trigger.nextCheckAt, locale) }}</strong>
             </div>
             <div>
               <span>{{ t("planning.trigger.stage") }}</span>
-              <strong class="mono">{{ data.trigger.stage || "—" }}</strong>
+              <strong>{{ data.trigger.stage || "—" }}</strong>
             </div>
             <div v-if="data.trigger.pausedUntil">
               <span>{{ t("planning.trigger.pausedUntil") }}</span>
-              <strong class="mono">{{ formatDate(data.trigger.pausedUntil, locale) }}</strong>
-            </div>
-          </div>
-          <div class="trigger-controls">
-            <label class="trigger-toggle">
-              <input v-model="draftEnabled" type="checkbox" />
-              <span>{{ t("planning.trigger.enable") }}</span>
-            </label>
-            <label class="trigger-days">
-              <span>{{ t("planning.trigger.days") }}</span>
-              <input v-model.number="draftDays" type="number" min="1" max="365" />
-            </label>
-            <AppButton variant="ghost" size="sm" :disabled="triggerBusy" @click="saveTrigger()">
-              {{ t("common.save") }}
-            </AppButton>
-            <AppButton variant="ghost" size="sm" :disabled="triggerBusy" @click="togglePause">
-              {{ data.trigger.status === "paused" ? t("planning.trigger.resume") : t("planning.trigger.pause") }}
-            </AppButton>
-            <AppButton variant="ghost" size="sm" :disabled="triggerBusy" @click="evaluateTrigger">
-              {{ triggerBusy ? t("planning.trigger.evaluating") : t("planning.trigger.evaluate") }}
-            </AppButton>
-          </div>
-          <div v-if="triggerNotice" class="trigger-notice">{{ triggerNotice }}</div>
-          <div v-else-if="triggerError" class="trigger-error">{{ triggerError }}</div>
-          <div class="trigger-foot">
-            <AppIcon name="clock" :size="15" />
-            <span>{{ t("planning.trigger.note") }}</span>
-          </div>
-          <div class="trigger-action">
-            <AppButton variant="primary" size="sm" :disabled="acting" @click="checkIn">
-              {{ acting ? t("planning.checkin.acting") : t("planning.checkin.action") }}
-              <AppIcon name="check" :size="14" />
-            </AppButton>
-            <span v-if="notice" class="trigger-notice">{{ notice }}</span>
-            <span v-else-if="actionError" class="trigger-error">{{ actionError }}</span>
-          </div>
-        </SectionCard>
-      </div>
-
-      <SectionCard class="trigger-events" :title="t('planning.events.title')" :subtitle="t('planning.events.subtitle')">
-        <div v-if="eventsLoading" class="events-loading" aria-busy="true">
-          <SkeletonBlock width="100%" height="42px" />
-          <SkeletonBlock width="82%" height="42px" />
-          <SkeletonBlock width="70%" height="42px" />
-        </div>
-        <div v-else-if="eventsError" class="events-error">{{ eventsError }}</div>
-        <div v-else-if="!events.length" class="events-empty">{{ t("planning.events.empty") }}</div>
-        <div v-else class="event-timeline">
-          <div v-for="event in events" :key="event.id" class="event-row">
-            <span class="event-dot" />
-            <div class="event-copy">
-              <div class="event-head">
-                <strong>{{ eventKind(event.kind) }}</strong>
-                <span class="mono">{{ formatDate(event.createdAt, locale) }} · {{ event.stage || "—" }}</span>
-              </div>
-              <p>{{ event.detail }}</p>
+              <strong>{{ formatDate(data.trigger.pausedUntil, locale) }}</strong>
             </div>
           </div>
         </div>
-      </SectionCard>
 
-      <SectionCard
-        class="notification-outbox"
-        :title="t('planning.notifications.title')"
-        :subtitle="t('planning.notifications.subtitle')"
-      >
-        <div class="notification-head">
-          <span class="mono notification-count">{{ t("planning.notifications.count", { count: notifications.length }) }}</span>
-          <AppButton variant="secondary" size="sm" :disabled="notifying" @click="sendNotifications">
-            {{ notifying ? t("planning.notifications.sending") : t("planning.notifications.send") }}
+        <div class="trigger-flow">
+          <div class="flow-heading">
+            <h3>{{ t("planning.trigger.flow") }}</h3>
+            <p>{{ t("planning.trigger.flowNote") }}</p>
+          </div>
+          <JourneyTrack :steps="flowSteps" :ariaLabel="t('planning.trigger.flow')" />
+        </div>
+
+        <div class="trigger-controls">
+          <label class="trigger-toggle">
+            <input v-model="draftEnabled" type="checkbox" />
+            <span>{{ t("planning.trigger.enable") }}</span>
+          </label>
+          <label class="trigger-days">
+            <span>{{ t("planning.trigger.days") }}</span>
+            <input v-model.number="draftDays" type="number" min="1" max="365" />
+          </label>
+          <AppButton variant="ghost" size="sm" :disabled="triggerBusy" @click="saveTrigger()">
+            {{ t("common.save") }}
+          </AppButton>
+          <AppButton variant="ghost" size="sm" :disabled="triggerBusy" @click="togglePause">
+            {{ data.trigger.status === "paused" ? t("planning.trigger.resume") : t("planning.trigger.pause") }}
+          </AppButton>
+          <AppButton variant="ghost" size="sm" :disabled="triggerBusy" @click="evaluateTrigger">
+            {{ triggerBusy ? t("planning.trigger.evaluating") : t("planning.trigger.evaluate") }}
           </AppButton>
         </div>
-        <div v-if="notificationsLoading" class="events-loading" aria-busy="true">
-          <SkeletonBlock width="100%" height="42px" />
-          <SkeletonBlock width="80%" height="42px" />
+        <div class="trigger-actions-line">
+          <AppButton variant="primary" size="sm" :disabled="acting" @click="checkIn">
+            {{ acting ? t("planning.checkin.acting") : t("planning.checkin.action") }}
+            <AppIcon name="check" :size="14" />
+          </AppButton>
+          <span class="trigger-foot">
+            <AppIcon name="clock" :size="15" />
+            <span>{{ t("planning.trigger.note") }}</span>
+          </span>
         </div>
-        <div v-else-if="notificationsError" class="events-error">{{ notificationsError }}</div>
-        <div v-else-if="!notifications.length" class="events-empty">{{ t("planning.notifications.empty") }}</div>
-        <div v-else class="notification-list">
-          <div v-for="item in notifications" :key="item.id" class="notification-row">
-            <StatusPill :tone="notificationTone(item.status)" :label="notificationStatus(item.status)" />
-            <div class="notification-copy">
-              <strong>{{ item.recipient || t("planning.notifications.noRecipient") }}</strong>
-              <small>{{ item.recipientRole }} · {{ item.subject }}</small>
-              <p v-if="item.lastError">{{ item.lastError }}</p>
-            </div>
-            <span class="mono notification-time">{{ formatDate(item.createdAt, locale) }}</span>
-          </div>
-        </div>
-        <div v-if="notificationsNotice" class="trigger-notice">{{ notificationsNotice }}</div>
+        <div v-if="triggerNotice" class="trigger-notice" role="status">{{ triggerNotice }}</div>
+        <div v-else-if="triggerError" class="trigger-error" role="alert">{{ triggerError }}</div>
+        <div v-if="notice" class="trigger-notice" role="status">{{ notice }}</div>
+        <div v-else-if="actionError" class="trigger-error" role="alert">{{ actionError }}</div>
       </SectionCard>
+
+      <div class="records-grid">
+        <SectionCard class="trigger-events" :title="t('planning.events.title')" :subtitle="t('planning.events.subtitle')">
+          <div v-if="eventsLoading" class="events-loading" aria-busy="true">
+            <SkeletonBlock width="100%" height="48px" />
+            <SkeletonBlock width="82%" height="48px" />
+            <SkeletonBlock width="70%" height="48px" />
+          </div>
+          <div v-else-if="eventsError" class="events-error">{{ eventsError }}</div>
+          <div v-else-if="!events.length" class="events-empty">{{ t("planning.events.empty") }}</div>
+          <div v-else class="event-timeline">
+            <div v-for="event in events" :key="event.id" class="event-row">
+              <span class="event-dot" />
+              <div class="event-copy">
+                <div class="event-head">
+                  <strong>{{ eventKind(event.kind) }}</strong>
+                  <span class="mono">{{ formatDate(event.createdAt, locale) }} · {{ event.stage || "—" }}</span>
+                </div>
+                <p>{{ event.detail }}</p>
+              </div>
+            </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          class="notification-outbox"
+          :title="t('planning.notifications.title')"
+          :subtitle="t('planning.notifications.subtitle')"
+        >
+          <div class="notification-head">
+            <span class="notification-count">{{ t("planning.notifications.count", { count: notifications.length }) }}</span>
+            <AppButton variant="secondary" size="sm" :disabled="notifying" @click="sendNotifications">
+              {{ notifying ? t("planning.notifications.sending") : t("planning.notifications.send") }}
+            </AppButton>
+          </div>
+          <div v-if="notificationsLoading" class="events-loading" aria-busy="true">
+            <SkeletonBlock width="100%" height="48px" />
+            <SkeletonBlock width="80%" height="48px" />
+          </div>
+          <div v-else-if="notificationsError" class="events-error">{{ notificationsError }}</div>
+          <div v-else-if="!notifications.length" class="events-empty">{{ t("planning.notifications.empty") }}</div>
+          <div v-else class="notification-list">
+            <div v-for="item in notifications" :key="item.id" class="notification-row">
+              <StatusPill :tone="notificationTone(item.status)" :label="notificationStatus(item.status)" />
+              <div class="notification-copy">
+                <strong>{{ item.recipient || t("planning.notifications.noRecipient") }}</strong>
+                <small>{{ item.recipientRole }} · {{ item.subject }}</small>
+                <p v-if="item.lastError">{{ item.lastError }}</p>
+              </div>
+              <span class="mono notification-time">{{ formatDate(item.createdAt, locale) }}</span>
+            </div>
+          </div>
+          <div v-if="notificationsNotice" class="trigger-notice">{{ notificationsNotice }}</div>
+        </SectionCard>
+      </div>
 
       <div class="planning-note">
         <AppButton variant="ghost" size="sm" @click="router.push('/deliverables')">
@@ -598,361 +715,496 @@ async function saveHeirs() {
   margin: 0 auto;
 }
 
-.planning-grid {
+.readiness-panel {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  margin-bottom: 20px;
+  padding: clamp(20px, 2.6vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 50%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.readiness-intro {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 2.6vw, 28px);
+}
+
+.readiness-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.readiness-kicker {
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.readiness-copy h2 {
+  font-family: var(--font-display);
+  font-size: clamp(25px, 2.8vw, 33px);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.readiness-copy p {
+  margin: 4px 0 0;
+  color: var(--muted-strong);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.people-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
   gap: 16px;
-  align-items: start;
+  margin-bottom: 16px;
 }
 
 .holder-block {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 0 20px;
+  gap: 16px;
+  padding: 6px 0 4px;
 }
 
 .holder-mark {
   display: grid;
-  width: 48px;
-  height: 48px;
-  border: 1px solid var(--line);
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
+  background: var(--accent-soft);
   color: var(--accent-strong);
   place-items: center;
-  background: var(--accent-soft);
 }
 
 .holder-block h3 {
-  font-size: 22px;
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .holder-block p {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12.5px;
 }
 
-.plan-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.heir-list {
+  display: grid;
   gap: 12px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 11px;
+}
+
+.heir-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.heir-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--clay-soft);
+  color: var(--clay);
+  font-family: var(--font-display);
+  font-size: 19px;
+  place-items: center;
+}
+
+.heir-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.heir-copy strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.heir-copy small {
+  color: var(--muted-strong);
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.heir-copy .heir-contact-warning {
+  color: var(--amber);
+}
+
+.heir-empty {
+  padding: 22px 0;
+  color: var(--muted-strong);
+  font-size: 15px;
 }
 
 .edit-form {
   display: grid;
-  gap: 10px;
-  padding-top: 6px;
+  gap: 14px;
 }
 
 .form-field {
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 
 .form-field span {
-  color: var(--muted);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: var(--muted-strong);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .form-field input {
   width: 100%;
-  padding: 8px 9px;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.form-field input:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 1px;
+}
+
+.heir-edit-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
+  background: var(--surface-soft);
+}
+
+.executor-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  grid-column: 1 / -1;
+  min-height: 40px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.executor-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.heir-edit-row > button {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .form-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-}
-
-.form-error {
-  color: var(--danger, #b54949);
-  font-size: 11px;
+  gap: 10px;
 }
 
 .form-note {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13.5px;
   line-height: 1.55;
 }
 
-.heir-edit-form {
-  gap: 12px;
+.form-error,
+.trigger-error,
+.events-error {
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-.heir-edit-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
-  align-items: end;
-  gap: 8px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-
-.heir-edit-row:first-child {
-  border-top: 0;
-}
-
-.executor-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.heir-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.heir-row {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  padding: 11px 0;
-  border-top: 1px solid var(--line);
-}
-
-.heir-row:first-child {
-  border-top: 0;
-}
-
-.heir-avatar {
-  display: grid;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  color: var(--accent-strong);
-  font-family: var(--font-display);
-  font-size: 15px;
-  place-items: center;
-  background: var(--surface-soft);
-}
-
-.heir-copy {
-  flex: 1;
-}
-
-.heir-copy strong {
-  display: block;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  transition: color var(--fast) var(--ease);
-}
-
-.heir-copy small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 10px;
-}
-
-.heir-contact-warning {
-  color: var(--warning, #9a5b21);
-}
-
-.trigger-chain {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 8px 0 4px;
-}
-
-.trigger-node {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted-strong);
-  font-size: 12px;
-}
-
-.trigger-node.active {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.node-dot {
-  width: 8px;
-  height: 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  background: var(--surface);
-}
-
-.trigger-node.active .node-dot {
-  border-color: var(--accent);
-  background: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-soft);
-}
-
-.trigger-line {
-  width: 1px;
-  height: 22px;
-  margin-left: 3px;
-  background: var(--line);
-}
-
-.trigger-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
-.trigger-meta > div { display: grid; gap: 3px; }
-.trigger-meta span { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
-.trigger-meta strong { font-size: 12px; font-weight: 500; }
-.trigger-action { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
-.trigger-notice { color: var(--accent-strong); font-size: 11px; }
-.trigger-error { color: var(--danger, #b54949); font-size: 11px; }
-.trigger-foot {
-  display: flex;
-  gap: 8px;
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.55;
-}
-
-.planning-note {
-  display: flex;
-  justify-content: flex-end;
+.trigger-notice {
   margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-.planning-loading {
+.trigger-card {
+  margin-bottom: 16px;
+}
+
+.trigger-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
   gap: 16px;
 }
 
-.plan-skeleton {
+.trigger-mode {
   display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-height: 220px;
-  padding: 22px;
+  align-items: center;
+  gap: 12px;
+}
+
+.trigger-mode-mark {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  place-items: center;
+}
+
+.trigger-mode-kicker {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.trigger-mode strong {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.trigger-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  grid-column: 1 / -1;
+}
+
+.trigger-meta > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.trigger-meta span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.trigger-meta strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.trigger-flow {
+  margin: 22px 0;
+  padding: 20px 0 4px;
+  border-top: 1px solid var(--line);
+}
+
+.flow-heading {
+  margin-bottom: 16px;
+}
+
+.flow-heading h3 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.flow-heading p {
+  margin: 5px 0 0;
+  color: var(--muted-strong);
+  font-size: 14px;
+  line-height: 1.55;
 }
 
 .trigger-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-top: 12px;
-  padding-top: 12px;
+  gap: 12px;
+  padding-top: 18px;
   border-top: 1px solid var(--line);
 }
+
 .trigger-toggle {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.trigger-days {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.trigger-days input {
-  width: 58px;
-  padding: 5px 6px;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-.trigger-events { margin-top: 16px; }
-.events-loading { display: grid; gap: 8px; }
-.events-empty, .events-error { padding: 14px 0; color: var(--muted); font-size: 12px; }
-.events-error { color: var(--danger, #b54949); }
-.event-timeline { display: grid; gap: 0; }
-.event-row { display: flex; gap: 12px; padding: 9px 0; }
-.event-dot {
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  margin-top: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.event-copy { flex: 1; min-width: 0; }
-.event-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
-.event-head strong { font-size: 12px; font-weight: 500; }
-.event-head span { color: var(--muted); font-size: 10px; white-space: nowrap; }
-.event-copy p { margin: 3px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
-
-@media (max-width: 1000px) {
-  .planning-grid,
-  .planning-loading {
-    grid-template-columns: 1fr;
-  }
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 14px;
+  cursor: pointer;
 }
 
-@media (max-width: 560px) {
-  .heir-edit-row {
-    grid-template-columns: 1fr;
-    align-items: stretch;
-  }
+.trigger-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
 }
-.heir-empty {
-  padding: 18px 0;
+
+.trigger-days {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted-strong);
+  font-size: 13.5px;
+}
+
+.trigger-days input {
+  width: 68px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.trigger-actions-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.trigger-foot {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   color: var(--muted);
   font-size: 13px;
+  line-height: 1.5;
 }
 
-.notification-outbox {
-  margin-top: 16px;
+.records-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.events-loading {
+  display: grid;
+  gap: 10px;
+}
+
+.events-empty {
+  padding: 12px 0;
+  color: var(--muted-strong);
+  font-size: 15px;
+}
+
+.event-timeline {
+  display: grid;
+  gap: 16px;
+}
+
+.event-row {
+  display: flex;
+  gap: 13px;
+}
+
+.event-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.event-copy {
+  min-width: 0;
+}
+
+.event-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.event-head strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.event-head span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.event-copy p {
+  margin: 5px 0 0;
+  color: var(--muted-strong);
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .notification-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
 .notification-count {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13.5px;
 }
 
 .notification-list {
   display: grid;
-  gap: 8px;
+  gap: 12px;
 }
 
 .notification-row {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-soft);
@@ -960,40 +1212,117 @@ async function saveHeirs() {
 
 .notification-copy {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
-.notification-copy strong,
-.notification-copy small,
-.notification-copy p {
-  overflow-wrap: anywhere;
+.notification-copy strong {
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .notification-copy small {
-  color: var(--muted);
-  font-size: 11px;
+  color: var(--muted-strong);
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .notification-copy p {
-  margin: 0;
-  color: var(--danger, #b42318);
-  font-size: 11px;
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: 13px;
 }
 
 .notification-time {
+  grid-column: 1 / -1;
   color: var(--muted);
-  font-size: 10px;
-  white-space: nowrap;
+  font-size: 12px;
 }
 
-@media (max-width: 680px) {
-  .notification-row {
-    grid-template-columns: 1fr auto;
+.planning-note {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+
+.planning-loading {
+  display: grid;
+  gap: 16px;
+}
+
+.readiness-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.readiness-skeleton-copy {
+  display: grid;
+  gap: 10px;
+}
+
+.plans-skeleton {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.plan-skeleton {
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+@media (max-width: 960px) {
+  .people-grid,
+  .records-grid,
+  .plans-skeleton {
+    grid-template-columns: 1fr;
   }
 
-  .notification-row .status-pill {
-    grid-column: 1 / -1;
+  .trigger-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .readiness-intro {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .trigger-summary {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .trigger-mode {
+    justify-content: flex-start;
+  }
+
+  .heir-edit-row {
+    grid-template-columns: 1fr;
+  }
+
+  .trigger-controls {
+    align-items: stretch;
+  }
+
+  .trigger-toggle,
+  .trigger-days {
+    justify-content: space-between;
+  }
+
+  .notification-row {
+    grid-template-columns: 1fr;
   }
 }
 </style>

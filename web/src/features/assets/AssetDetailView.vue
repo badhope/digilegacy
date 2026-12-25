@@ -157,7 +157,7 @@ async function removeAsset() {
 
     <template v-else-if="data">
       <PageHeader
-        :eyebrow="`ASSET / ${data.id}`"
+        :eyebrow="t('assetDetail.eyebrow')"
         :title="data.name"
         :description="valueSummary"
       >
@@ -324,11 +324,9 @@ async function removeAsset() {
   align-items: center;
   gap: 6px;
   margin-bottom: 22px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--muted-strong);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .back-link:hover {
@@ -365,17 +363,16 @@ async function removeAsset() {
 }
 
 .detail-list dt {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  color: var(--muted-strong);
+  font-size: 13px;
 }
 
 .detail-list dd {
+  max-width: 62%;
   margin: 0;
-  color: var(--ink-soft);
-  font-size: 12px;
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.55;
   text-align: right;
 }
 
@@ -383,7 +380,7 @@ async function removeAsset() {
   min-height: 100px;
   margin: 0;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.8;
 }
 
@@ -395,7 +392,8 @@ async function removeAsset() {
   border-radius: var(--radius-sm);
   background: var(--surface-soft);
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .detail-error {
@@ -417,13 +415,13 @@ async function removeAsset() {
 .asset-lifecycle strong {
   display: block;
   margin-bottom: 4px;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .asset-lifecycle p {
   margin: 0;
-  color: var(--muted);
-  font-size: 11px;
+  color: var(--muted-strong);
+  font-size: 13.5px;
   line-height: 1.6;
 }
 
@@ -445,7 +443,8 @@ async function removeAsset() {
 .delete-confirm p {
   margin: 0 0 8px;
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .delete-confirm-actions {

@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.0.38] - 2026-12-25
+
+### Added
+
+- **Shared visualization layer.** Seven dependency-free components now live in `web/src/shared/ui/` and are covered by seven unit tests: `ProgressRing` (SVG ring with a center value and clamp), `StatStrip` (semantic `<dl>` stat row), `BarList` (interactive horizontal bars with `aria-pressed` and selection events), `MeterBar`, `StackedBar`, `JourneyTrack` (done / active / warn / todo stages, optional router links) and `SparkBars` (compact native column chart with axis labels). Every chart carries a readable label and no chart library was added.
+- **Asset list rebuilt around composition.** The assets page now calls `assetKinds` from the overview contract, draws a clickable composition `BarList` by asset type, keeps search and the status/type filters, shows “showing N items”, and replaces the table with two-column cards that keep status and kind badges. Creating an asset refreshes the composition bars in the same pass.
+- **Planning page rebuilt around readiness.** The top panel pairs a `ProgressRing` with a three-stage `JourneyTrack` (holder, heirs, release chain; missing heir email warns in amber). Below it sit holder and heir cards, a trigger summary card, a four-step release-flow `JourneyTrack` ending at deliverables, and metadata tiles. The edit and heir forms keep their existing controls and wording.
+- **Policy library rebuilt around trust.** A new overview panel shows loaded count, total in the library and category count, plus a four-segment provenance `StackedBar` explicitly labelled “N currently loaded under the filter” instead of pretending the filtered rows are the entire library. The candidate review panel only renders when pending candidates actually exist. The list becomes selectable cards and the detail pane gets larger type.
+- **Automation page rebuilt around usage.** Four `StatStrip` blocks cover running, waiting for approval, failed and token usage. Recent runs gain a run-state `StackedBar` and become card buttons. The usage sidebar draws 14-day `SparkBars` and a per-model `BarList`. “Token usage” replaces raw tokens jargon.
+- **Readability pass on the rest of the console.** Base body type moves from 14 px to 15 px with 1.6 line height; page headers, section cards, buttons, metric cards and status pills are larger. Internal eyebrow codes everywhere (`assetDetail`, `assets.discover`, `automation.approvals`, `runs`, `automation.tools`, `notfound`, `settings`) moved to localized i18n keys. Assets discover, asset detail, approvals, tools, run start, run detail, settings and the local-models / harness panels all get larger type, taller inputs and looser spacing.
+
+### Changed
+
+- **Mocks and contracts.** `contracts/mocks.json` gains `agent.usage.summary` (14 days from 2026-11-07 to 2026-11-20, 56,500 tokens, 6 plans, 3 runs, 6 priced records, two models) and `policies.candidates.list` (empty items, last sync at 2026-11-20T09:00:00+08:00, status ok); generated mock and OpenAPI files are regenerated. Schema stays at v21 / 33 tables, 53 commands / 23 tools / 72 schemas / 21 error codes.
+- **Bundle budget.** The Web budget is raised deliberately to entry 128 KB, vendor 130 KB, route max 24 KB, JS gzip 146 KB, CSS gzip 29 KB, total 175 KB to pay for the shared visualization layer and the four rebuilt pages. Production build lands at entry 109.07 KB, vendor 101.83 KB, route max 22.49 KB (SettingsView), JS gzip 139.08 KB, CSS gzip 28.37 KB, total 167.45 KB.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **233 Rust + 114 Web** tests in 19 files (107 prior + 7 new visualization tests), typecheck clean, production build clean, budget OK.
+- Mock preview at 1440×1000 and 390×844 checked for horizontal overflow and page errors; screenshots for assets, planning, policies and automation are saved under `docs/assets/screenshots/0.0.38/`. Real API + Chromium smoke passed **18/18** routes with 0 axe violations, 0 page errors, 0 API errors and no horizontal overflow (`docs/operations/measurements/live-browser-0.0.38-2026-12-25.json`).
+- Visual regression baseline refreshed (9 shots, `.webp`).
+- Archive: `packages/digilegacy-0.0.38-linux-x86_64.tar.gz` (sha256 `557125a2d6f42ea4a2f99863fc6f28f72f42dc08c028dcbc56748aa9abd63a87`); the sidecar `.sha256` is authoritative and the archive carries `SHA256SUMS`. Clean-host drill **12/12 PASS**; evidence `docs/operations/measurements/install-0.0.38-2026-12-25.json`.
+
+### Boundary
+
+- This is a presentation and component pass. Business logic, persistence, API routes, security posture and the release chain behaviour are unchanged.
+- `MeterBar` ships with tests but is not yet used by a page.
+- The bare-number data shown in overview-style charts summarizes recorded records only; it is not a legal or financial assessment.
+- No usability test with real families has been run yet.
+
 ## [0.0.37] - 2026-12-25
 
 ### Changed

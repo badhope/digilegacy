@@ -49,15 +49,15 @@ withDefaults(
 }
 
 .size-md {
-  min-height: 38px;
-  padding: 0 16px;
-  font-size: 13px;
+  min-height: 42px;
+  padding: 0 18px;
+  font-size: 14px;
 }
 
 .size-sm {
-  min-height: 30px;
-  padding: 0 12px;
-  font-size: 12px;
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
 }
 
 .variant-primary {

@@ -3,11 +3,14 @@ import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
+import BarList from "@/shared/ui/BarList.vue";
 import ErrorState from "@/shared/ui/ErrorState.vue";
-import MetricCard from "@/shared/ui/MetricCard.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
 import SectionCard from "@/shared/ui/SectionCard.vue";
 import SkeletonBlock from "@/shared/ui/SkeletonBlock.vue";
+import SparkBars from "@/shared/ui/SparkBars.vue";
+import StackedBar from "@/shared/ui/StackedBar.vue";
+import StatStrip from "@/shared/ui/StatStrip.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import { formatDateTime } from "@/shared/format";
 import { useI18n } from "@/platform/i18n";
@@ -40,20 +43,102 @@ const failed = computed(() => data.value?.items.filter((run) => run.status === "
 const usage = computed(() => usageResource.data.value);
 const usageLoading = usageResource.loading;
 const usageError = usageResource.error;
+
+function formatTokens(value: number | undefined): string {
+  return new Intl.NumberFormat(locale.value === "zh-CN" ? "zh-CN" : "en-US").format(value ?? 0);
+}
+
+function formatCost(micros: number | undefined): string {
+  if (!micros) return "—";
+  return `¥${(micros / 1_000_000).toFixed(6)}`;
+}
+
+const stats = computed(() => {
+  const items = data.value?.items ?? [];
+  return [
+    {
+      key: "runs",
+      label: t("automation.metric.runs"),
+      value: items.length,
+      unit: t("overview.unit.items"),
+      tone: "accent" as const,
+    },
+    {
+      key: "waiting",
+      label: t("automation.metric.waiting"),
+      value: waiting.value,
+      unit: t("overview.unit.pending"),
+      tone: waiting.value ? ("amber" as const) : ("plain" as const),
+    },
+    {
+      key: "failed",
+      label: t("automation.metric.failed"),
+      value: failed.value,
+      unit: t("overview.unit.items"),
+      tone: failed.value ? ("danger" as const) : ("plain" as const),
+    },
+    {
+      key: "tokens",
+      label: t("automation.usage.tokens"),
+      value: formatTokens(usage.value?.totals.tokens),
+      note: t("automation.stats.tokensNote"),
+      tone: "info" as const,
+    },
+  ];
+});
+
+const runSegments = computed(() => {
+  const items = data.value?.items ?? [];
+  const count = (match: (run: AgentRun) => boolean) => items.filter(match).length;
+  return [
+    {
+      key: "succeeded",
+      label: t("automation.status.succeeded"),
+      value: count((run) => run.status === "succeeded"),
+      tone: "accent" as const,
+    },
+    {
+      key: "waiting",
+      label: t("automation.status.waiting"),
+      value: count((run) => run.status === "waiting_approval"),
+      tone: "amber" as const,
+    },
+    {
+      key: "failed",
+      label: t("automation.status.failed"),
+      value: count((run) => run.status === "failed"),
+      tone: "danger" as const,
+    },
+    {
+      key: "other",
+      label: t("automation.status.other"),
+      value: count(
+        (run) => !["succeeded", "waiting_approval", "failed"].includes(run.status),
+      ),
+      tone: "neutral" as const,
+    },
+  ];
+});
+
 const usageDays = computed(() => {
   const byDay = new Map((usage.value?.byDay ?? []).map((day) => [day.day, day]));
   const today = new Date();
   return Array.from({ length: 14 }, (_, index) => {
     const date = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - (13 - index)));
     const day = date.toISOString().slice(0, 10);
-    return { day, tokens: byDay.get(day)?.tokens ?? 0 };
+    const tokens = byDay.get(day)?.tokens ?? 0;
+    return { key: day, label: day.slice(5), value: tokens, display: formatTokens(tokens) };
   });
 });
-const maxDayTokens = computed(() => Math.max(1, ...usageDays.value.map((day) => day.tokens)));
 
-function dayBar(day: { tokens: number }): string {
-  return `${Math.max(2, Math.round((day.tokens / maxDayTokens.value) * 34))}px`;
-}
+const modelBars = computed(() =>
+  (usage.value?.byModel ?? []).slice(0, 4).map((model) => ({
+    key: model.model,
+    label: model.model,
+    value: model.tokens,
+    display: formatTokens(model.tokens),
+  })),
+);
 
 function goTab(tab: "runs" | "approvals" | "tools") {
   if (tab === "runs") {
@@ -75,15 +160,6 @@ function statusKey(status: AgentRun["status"]): string {
   return `run.status.${status}`;
 }
 
-function formatTokens(value: number | undefined): string {
-  return new Intl.NumberFormat(locale.value === "zh-CN" ? "zh-CN" : "en-US").format(value ?? 0);
-}
-
-function formatCost(micros: number | undefined): string {
-  if (!micros) return "—";
-  return `¥${(micros / 1_000_000).toFixed(6)}`;
-}
-
 function openRun(run: AgentRun) {
   router.push(`/automation/runs/${run.id}`);
 }
@@ -92,7 +168,7 @@ function openRun(run: AgentRun) {
 <template>
   <div class="automation-page">
     <PageHeader
-      eyebrow="AUTOMATION / AGENT"
+      :eyebrow="t('automation.eyebrow')"
       :title="t('automation.title')"
       :description="t('automation.description')"
     >
@@ -116,15 +192,18 @@ function openRun(run: AgentRun) {
         @click="goTab(tab.id)"
       >
         <span>{{ tab.label }}</span>
-        <span v-if="tab.count" class="tab-count mono">{{ tab.count }}</span>
+        <span v-if="tab.count" class="tab-count">{{ tab.count }}</span>
       </button>
     </nav>
 
     <template v-if="activeTab === 'runs'">
-      <div v-if="loading" class="automation-loading">
-        <div v-for="index in 3" :key="index" class="automation-skeleton">
-          <SkeletonBlock width="100px" height="11px" />
-          <SkeletonBlock width="60px" height="38px" />
+      <div v-if="loading" class="automation-loading" aria-busy="true">
+        <div class="stats-skeleton">
+          <SkeletonBlock v-for="index in 4" :key="index" width="100%" height="118px" />
+        </div>
+        <div class="panels-skeleton">
+          <SkeletonBlock width="100%" height="320px" />
+          <SkeletonBlock width="100%" height="320px" />
         </div>
       </div>
 
@@ -137,40 +216,33 @@ function openRun(run: AgentRun) {
       />
 
       <template v-else-if="data">
-        <section class="automation-metrics">
-          <MetricCard :label="t('automation.metric.runs')" :value="data.items.length" :unit="t('overview.unit.items')">
-            <template #icon><AppIcon name="agent" :size="16" /></template>
-          </MetricCard>
-          <MetricCard :label="t('automation.metric.waiting')" :value="waiting" :unit="t('overview.unit.pending')">
-            <template #icon><AppIcon name="clock" :size="16" /></template>
-          </MetricCard>
-          <MetricCard :label="t('automation.metric.failed')" :value="failed" :unit="t('overview.unit.items')">
-            <template #icon><AppIcon name="alert" :size="16" /></template>
-          </MetricCard>
-        </section>
+        <StatStrip :items="stats" :ariaLabel="t('automation.title')" />
 
         <div class="automation-grid">
-          <SectionCard :title="t('automation.runs.title')" :subtitle="t('automation.runs.subtitle')" flush>
-            <div class="run-table-wrap">
-              <div class="run-table-head mono">
-                <span>RUN</span>
-                <span>{{ t("automation.runs") }}</span>
-                <span>{{ t("assets.table.status") }}</span>
-                <span>STEPS</span>
-                <span>{{ t("assets.table.updated") }}</span>
+          <SectionCard :title="t('automation.runs.title')" :subtitle="t('automation.runs.subtitle')">
+            <div v-if="data.items.length" class="run-mix">
+              <div class="run-mix-head">
+                <span>{{ t("automation.status.title") }}</span>
+                <small>{{ t("automation.status.note") }}</small>
               </div>
-              <div v-if="!data.items.length" class="run-empty">
-                <p>{{ t("automation.runs.empty") }}</p>
-                <AppButton variant="secondary" size="sm" @click="router.push('/automation/runs/new')">
-                  {{ t("automation.runs.new") }}
-                </AppButton>
-              </div>
+              <StackedBar :segments="runSegments" :ariaLabel="t('automation.status.title')" />
+            </div>
+
+            <div v-if="!data.items.length" class="run-empty">
+              <p>{{ t("automation.runs.empty") }}</p>
+              <AppButton variant="secondary" size="sm" @click="router.push('/automation/runs/new')">
+                {{ t("automation.runs.new") }}
+              </AppButton>
+            </div>
+            <div v-else class="run-list">
               <button v-for="run in data.items" :key="run.id" class="run-row" type="button" @click="openRun(run)">
-                <span class="mono run-id">{{ run.id }}</span>
-                <span class="run-title">{{ run.title }}</span>
+                <span class="run-glyph" aria-hidden="true"><AppIcon name="agent" :size="19" /></span>
+                <span class="run-main">
+                  <strong>{{ run.title }}</strong>
+                  <small>{{ formatDateTime(run.startedAt, locale) }} · {{ run.steps }} {{ t("overview.unit.items") }}</small>
+                </span>
                 <StatusPill :tone="tone(run.status)" :label="t(statusKey(run.status))" />
-                <span class="mono run-steps">{{ run.steps }}</span>
-                <span class="mono run-date">{{ formatDateTime(run.startedAt, locale) }}</span>
+                <AppIcon name="chevron-right" :size="16" />
               </button>
             </div>
           </SectionCard>
@@ -179,24 +251,27 @@ function openRun(run: AgentRun) {
             <SectionCard :title="t('automation.usage.title')" :subtitle="t('automation.usage.subtitle')">
               <div v-if="usageLoading" class="usage-empty">{{ t("common.loading") }}</div>
               <div v-else-if="usageError" class="usage-empty">{{ usageError }}</div>
-              <div v-else-if="usage" class="usage-grid">
-                <div><span>{{ t("automation.usage.plans") }}</span><strong class="mono">{{ usage.totals.plans }}</strong></div>
-                <div><span>{{ t("automation.usage.runs") }}</span><strong class="mono">{{ usage.totals.runs }}</strong></div>
-                <div><span>{{ t("automation.usage.tokens") }}</span><strong class="mono">{{ formatTokens(usage.totals.tokens) }}</strong></div>
-                <div><span>{{ t("automation.usage.cost") }}</span><strong class="mono">{{ formatCost(usage.totals.costMicros) }}</strong></div>
-              </div>
-              <div v-if="usageDays.length" class="usage-bars" :aria-label="t('automation.usage.title')">
-                <div v-for="day in usageDays" :key="day.day" class="usage-bar" :title="`${day.day} · ${formatTokens(day.tokens)} tokens`">
-                  <span :style="{ height: dayBar(day) }"></span>
+              <div v-else-if="usage" class="usage-content">
+                <div class="usage-grid">
+                  <div><span>{{ t("automation.usage.plans") }}</span><strong>{{ usage.totals.plans }}</strong></div>
+                  <div><span>{{ t("automation.usage.runs") }}</span><strong>{{ usage.totals.runs }}</strong></div>
+                  <div><span>{{ t("automation.usage.tokens") }}</span><strong>{{ formatTokens(usage.totals.tokens) }}</strong></div>
+                  <div><span>{{ t("automation.usage.cost") }}</span><strong>{{ formatCost(usage.totals.costMicros) }}</strong></div>
                 </div>
+                <div v-if="usageDays.length" class="usage-chart">
+                  <SparkBars
+                    :items="usageDays"
+                    :ariaLabel="t('automation.usage.tokensLabel')"
+                    :start-label="t('automation.usage.range')"
+                    :end-label="t('automation.usage.today')"
+                  />
+                </div>
+                <div v-if="modelBars.length" class="usage-models">
+                  <BarList :items="modelBars" :ariaLabel="t('automation.usage.tokensLabel')" />
+                </div>
+                <p v-if="usage.totals.unpricedPlans > 0" class="usage-note">{{ t("automation.usage.unpriced", { count: usage.totals.unpricedPlans }) }}</p>
+                <div v-else-if="!usage.totals.plans" class="usage-empty">{{ t("automation.usage.empty") }}</div>
               </div>
-              <div v-if="usage?.byModel.length" class="usage-models">
-                <span class="mono" v-for="model in usage.byModel.slice(0, 3)" :key="model.model">
-                  {{ model.model }} · {{ formatTokens(model.tokens) }} tokens · {{ formatCost(model.costMicros) }}
-                </span>
-              </div>
-              <p v-if="usage && usage.totals.unpricedPlans > 0" class="usage-note">{{ t("automation.usage.unpriced", { count: usage.totals.unpricedPlans }) }}</p>
-              <div v-else-if="usage && !usage.totals.plans" class="usage-empty">{{ t("automation.usage.empty") }}</div>
             </SectionCard>
           </div>
         </div>
@@ -214,30 +289,26 @@ function openRun(run: AgentRun) {
   margin: 0 auto;
 }
 
-.automation-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
 .automation-tabs {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 4px;
-  margin-bottom: 14px;
-  padding: 3px;
+  margin-bottom: 18px;
+  padding: 4px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: var(--surface);
 }
 
 .automation-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: calc(var(--radius-sm) - 2px);
-  color: var(--muted);
-  font-size: 11px;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  color: var(--muted-strong);
+  font-size: 14px;
 }
 
 .automation-tab:hover {
@@ -251,57 +322,112 @@ function openRun(run: AgentRun) {
 }
 
 .tab-count {
-  padding: 1px 5px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: var(--surface-strong);
   color: var(--muted-strong);
-  font-size: 9px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .automation-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  margin-top: 16px;
+  grid-template-columns: minmax(0, 1.42fr) minmax(300px, 0.82fr);
+  gap: 18px;
+  margin-top: 18px;
   align-items: start;
 }
 
-.usage-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.usage-grid > div { display: flex; flex-direction: column; gap: 4px; }
-.usage-grid span { color: var(--muted); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
-.usage-grid strong { font-size: 16px; font-weight: 500; }
-.usage-bars { display: flex; align-items: end; gap: 3px; height: 40px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.usage-bar { display: flex; flex: 1 1 0; align-items: end; min-width: 0; height: 34px; }
-.usage-bar span { display: block; width: 100%; min-height: 2px; background: var(--accent); border-radius: 2px 2px 0 0; opacity: 0.55; }
-.usage-models { display: grid; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.usage-models span { color: var(--muted); font-size: 10px; }
-.usage-note { margin: 10px 0 0; color: var(--muted); font-size: 10px; }
-.usage-empty { color: var(--muted); font-size: 12px; }
-.automation-side {
+.run-mix {
+  margin-bottom: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.run-mix-head {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 12px;
 }
 
-.run-table-wrap {
-  overflow-x: auto;
+.run-mix-head span {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.run-table-head,
+.run-mix-head small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.run-list {
+  display: grid;
+  gap: 10px;
+}
+
 .run-row {
   display: grid;
-  grid-template-columns: 78px minmax(180px, 1fr) 106px 46px 100px;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 12px;
-  min-width: 640px;
-  padding: 12px 22px;
+  gap: 14px;
+  width: 100%;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--fast) var(--ease),
+    background var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
 }
 
-.run-table-head {
-  border-bottom: 1px solid var(--line);
+.run-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: var(--surface-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.run-glyph {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  place-items: center;
+}
+
+.run-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.run-main strong {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.run-main small {
   color: var(--muted);
-  font-size: 9px;
-  letter-spacing: 0.08em;
+  font-size: 13px;
+}
+
+.run-row > :last-child {
+  color: var(--muted);
 }
 
 .run-empty {
@@ -309,89 +435,134 @@ function openRun(run: AgentRun) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 24px 22px;
-  color: var(--muted);
-  font-size: 12px;
+  padding: 20px 0;
+  color: var(--muted-strong);
+  font-size: 15px;
 }
 
 .run-empty p {
   margin: 0;
 }
 
-@media (max-width: 560px) {
-  .run-empty {
-    align-items: flex-start;
-    flex-direction: column;
-  }
+.automation-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.run-row {
-  width: 100%;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  transition: background var(--fast) var(--ease);
+.usage-content {
+  display: grid;
+  gap: 16px;
 }
 
-.run-row:last-child {
-  border-bottom: 0;
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
-.run-row:hover {
+.usage-grid > div {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   background: var(--surface-soft);
 }
 
-.run-id,
-.run-steps,
-.run-date {
+.usage-grid span {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
-.run-title {
-  overflow: hidden;
-  color: var(--ink-soft);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.usage-grid strong {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.usage-chart {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.usage-models {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.usage-note {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.usage-empty {
+  padding: 12px 0;
+  color: var(--muted-strong);
+  font-size: 14px;
 }
 
 .automation-loading {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
-.automation-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  min-height: 140px;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+.stats-skeleton {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
 }
 
-@media (max-width: 1100px) {
-  .automation-metrics,
-  .automation-loading {
+.panels-skeleton {
+  display: grid;
+  grid-template-columns: 1.42fr 0.82fr;
+  gap: 18px;
+}
+
+@media (max-width: 1040px) {
+  .automation-grid,
+  .panels-skeleton {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-skeleton {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .automation-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
-@media (max-width: 760px) {
-  .automation-metrics,
-  .automation-loading {
-    grid-template-columns: 1fr;
-  }
-
+@media (max-width: 640px) {
   .automation-tabs {
     display: flex;
-    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .automation-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 8px 12px;
+  }
+
+  .run-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 13px 12px;
+  }
+
+  .run-row > :last-child {
+    display: none;
+  }
+
+  .run-main strong {
+    white-space: normal;
+  }
+
+  .run-empty {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
 </style>

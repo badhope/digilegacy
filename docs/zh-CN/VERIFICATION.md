@@ -48,6 +48,17 @@
 8. Web `npm run build`
 9. `node tools/bench/web-budget.mjs`
 
+## 0.0.38 共享可视化层与主页面重做（2026-12-25）
+
+- **七个共享组件全部有测试**：`web/src/shared/ui/` 新增 `ProgressRing`、`StatStrip`、`BarList`、`MeterBar`、`StackedBar`、`JourneyTrack`、`SparkBars`，零图表依赖；`visualizations.test.ts` 覆盖进度环 clamp 与 aria 标签、`StatStrip` 合法 `<dl>` 结构、`BarList` 的 `aria-pressed` 与选中事件、`StackedBar`、`JourneyTrack` 的路由链接、`SparkBars` 坐标标签以及 `MeterBar` 的 `progressbar` 角色。
+- **四个主页面重做**：资产页由 `app.overview.assetKinds` 画可点选筛选的构成 `BarList`，保留搜索与类型/状态下拉，显示“当前显示 N 项”，表格改两列卡片链接；规划页用就绪度 `ProgressRing` 加三阶段 `JourneyTrack`（继承人缺邮箱为琥珀警告），下接四步释放流程旅程；政策库显示已载入/库内总数/分类数与四段可信度 `StackedBar` 并明确标注为筛选子集，空候选时隐藏候选面板；自动化页四块 `StatStrip`、运行状态 `StackedBar`、近 14 天 `SparkBars` 与按模型 `BarList`。其余小页面的内部 eyebrow 代码改为 i18n key，设置与自动化/资产次级页面统一放大字号、控件与间距。
+- **契约与 mock**：`contracts/mocks.json` 增加 `agent.usage.summary` 与 `policies.candidates.list`，重新生成 mock 与 OpenAPI；版本 0.0.38；schema v21 / 33 表；53 命令 / 23 工具 / 72 schema / 21 错误码。
+- 门禁：`./tools/verify.sh` exit 0；**233 Rust + 114 Web**（19 个测试文件）；typecheck 与生产构建通过；预算 OK——入口 109.07/128 KB，vendor 101.83/130 KB，单路由最大 22.49/24 KB（SettingsView），JS gzip 139.08/146 KB，CSS gzip 28.37/29 KB，总 167.45/175 KB。预算为此从 105/128/24/134/25/159 KB 主动上调。
+- mock 预览 1440×1000 与 390×844 确认重做页面无横向溢出、无页面错误；四张截图存于 `docs/assets/screenshots/0.0.38/` 并被两份 README 引用。视觉回归基线已刷新（9 张）。
+- 真实 API + Chromium 冒烟：**18/18** 路由通过，axe 0 违规、页面错误 0、API 错误 0、无横向溢出（`docs/operations/measurements/live-browser-0.0.38-2026-12-25.json`）。
+- 归档：`packages/digilegacy-0.0.38-linux-x86_64.tar.gz`（sha256 `557125a2d6f42ea4a2f99863fc6f28f72f42dc08c028dcbc56748aa9abd63a87`）；干净机演练 **12/12 PASS**（`docs/operations/measurements/install-0.0.38-2026-12-25.json`）。
+- 边界：仅界面表现与共享组件层；业务逻辑、存储、API 路由、安全姿态与释放链行为未变；`MeterBar` 有测试但尚未被页面使用；尚未做真实家庭可用性测试。
+
 ## 0.0.37 界面信息减负与可视化（2026-12-25）
 
 - 总览重做：SVG 进度环显示安排成熟度，用一句人话给出下一步，四阶段旅程（个人档案、继承人、数字资产、触发链）标记完成态并在继承人缺邮箱时给琥珀警告；三张卡分别用横向条形图画资产构成（7 项演示资产归为 6 类）、用四段进度条加两列勾选清单说明家人领取准备、用进度条与最近时间显示演练走通率。“接下来”仍只列真正阻塞项；最近活动把审计原文翻成可读句子，连续重复的更新合并为 `×N`。`app.overview` 新增 `profileReady` 与 `assetKinds`，schema 保持 v21 / 33 表。

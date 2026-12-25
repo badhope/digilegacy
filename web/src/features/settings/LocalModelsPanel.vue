@@ -302,7 +302,7 @@ onUnmounted(() => {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 .local-model-block { display: grid; gap: 10px; margin: 0 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
@@ -311,17 +311,17 @@ onUnmounted(() => {
 .local-model-list { display: grid; gap: 10px; margin-top: 4px; }
 .local-model-card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
 .local-model-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.local-model-card-head strong { color: var(--ink); font-size: 13px; }
-.local-model-description { margin: 0; color: var(--ink-soft); font-size: 11px; line-height: 1.6; }
-.local-model-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 10px; }
+.local-model-card-head strong { color: var(--ink); font-size: 16px; }
+.local-model-description { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.65; }
+.local-model-meta { display: flex; flex-wrap: wrap; gap: 5px 14px; color: var(--muted-strong); font-size: 12.5px; }
 .local-model-progress { display: flex; align-items: center; gap: 10px; }
 .local-model-progress-track { flex: 1; height: 6px; overflow: hidden; border-radius: 999px; background: var(--line); }
 .local-model-progress-bar { height: 100%; border-radius: inherit; background: var(--accent); transition: width var(--fast) var(--ease); }
-.local-model-progress .mono { color: var(--muted); font-size: 9px; white-space: nowrap; }
+.local-model-progress .mono { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .local-model-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; min-height: 28px; }
 .local-model-actions .setting-hint { margin: 0; max-width: 46ch; }
-.model-verified { color: var(--accent); font-size: 10px; }
-.local-model-block .empty-note { margin: 8px 0 2px; padding: 18px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--muted); font-size: 12px; }
+.model-verified { color: var(--accent); font-size: 12.5px; }
+.local-model-block .empty-note { margin: 8px 0 2px; padding: 18px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--muted-strong); font-size: 14px; line-height: 1.55; }
 @media (max-width: 640px) {
   .local-model-card-head { flex-direction: column; }
   .local-model-head-actions { flex-wrap: wrap; }

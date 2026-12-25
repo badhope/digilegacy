@@ -41,8 +41,8 @@ defineProps<{
   max-width: 620px;
   margin: 14px 0 0;
   color: var(--muted-strong);
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: 15.5px;
+  line-height: 1.62;
 }
 
 .page-actions {

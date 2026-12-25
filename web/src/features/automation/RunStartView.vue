@@ -102,7 +102,7 @@ async function submit() {
 
 <template>
   <div class="run-start-page">
-    <PageHeader eyebrow="AUTOMATION / RUN" :title="t('runs.start.title')" :description="t('runs.start.subtitle')">
+    <PageHeader :eyebrow="t('runs.eyebrow')" :title="t('runs.start.title')" :description="t('runs.start.subtitle')">
       <template #actions>
         <AppButton variant="secondary" size="sm" @click="router.push('/automation')">
           <AppIcon name="arrow-right" :size="14" class="back-arrow" />
@@ -145,11 +145,11 @@ async function submit() {
 .run-start-page { max-width: 760px; margin: 0 auto; }
 .run-form { display: grid; gap: 14px; }
 .run-form label { display: grid; gap: 7px; }
-.run-form label > span { color: var(--muted); font-size: 11px; letter-spacing: 0.04em; }
-.run-form input, .run-form textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink); font: inherit; font-size: 12px; }
+.run-form label > span { color: var(--muted-strong); font-size: 13.5px; font-weight: 600; }
+.run-form input, .run-form textarea { width: 100%; min-height: 46px; padding: 11px 13px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink); font: inherit; font-size: 14.5px; line-height: 1.6; }
 .run-form textarea { resize: vertical; font-family: var(--font-mono); line-height: 1.55; }
-.run-hint { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
-.run-plan-model { margin: 0; color: var(--muted); font-size: 10px; letter-spacing: 0.03em; }
-.run-error { padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--danger, #b42318); font-size: 12px; }
+.run-hint { margin: 0; color: var(--muted-strong); font-size: 13.5px; line-height: 1.6; }
+.run-plan-model { margin: 0; color: var(--muted); font-size: 12.5px; }
+.run-error { padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--danger, #b42318); font-size: 14px; }
 .run-actions { display: flex; gap: 9px; }
 </style>

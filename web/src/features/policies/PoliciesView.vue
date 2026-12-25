@@ -8,6 +8,7 @@ import ErrorState from "@/shared/ui/ErrorState.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
 import AssetTabs from "@/features/assets/AssetTabs.vue";
 import SkeletonBlock from "@/shared/ui/SkeletonBlock.vue";
+import StackedBar from "@/shared/ui/StackedBar.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
 import { formatDateTime } from "@/shared/format";
@@ -51,6 +52,16 @@ const syncAt = ref("");
 const syncAtLabel = computed(() => (syncAt.value ? formatDateTime(syncAt.value, locale.value, true) : ""));
 const candidateBusy = ref("");
 const activeCandidateCount = computed(() => activeCandidates.value.length);
+
+const provenanceSegments = computed(() => {
+  const count = (status: ProvenanceStatus) => items.value.filter((item) => item.provenance.status === status).length;
+  return [
+    { key: "verified", label: tp("policies.overview.verified"), value: count("verified"), tone: "accent" as const },
+    { key: "source_cited", label: tp("policies.overview.cited"), value: count("source_cited"), tone: "info" as const },
+    { key: "unverified", label: tp("policies.overview.unverified"), value: count("unverified"), tone: "amber" as const },
+    { key: "disputed", label: tp("policies.overview.disputed"), value: count("disputed"), tone: "danger" as const },
+  ];
+});
 
 async function reloadCandidates() {
   candidatesLoading.value = true;
@@ -203,13 +214,13 @@ function splitList(value: string): string[] {
 
 <template>
   <div class="policies-page">
-    <PageHeader eyebrow="POLICY / LIBRARY" :title="tp('policies.title')" :description="tp('policies.description')" />
+    <PageHeader :eyebrow="tp('policies.eyebrow')" :title="tp('policies.title')" :description="tp('policies.description')" />
 
     <AssetTabs />
 
     <div class="policy-toolbar">
       <label class="search-field">
-        <AppIcon name="search" :size="16" />
+        <AppIcon name="search" :size="18" />
         <input v-model="query" type="search" :placeholder="tp('policies.search')" />
       </label>
       <label class="select-field">
@@ -219,7 +230,7 @@ function splitList(value: string): string[] {
           <option v-for="item in categories" :key="item" :value="item">{{ item }}</option>
         </select>
       </label>
-      <span class="policy-count mono">{{ tp("policies.count", { count: total }) }}</span>
+      <span class="policy-count">{{ tp("policies.count", { count: total }) }}</span>
     </div>
 
     <section class="policy-sync">
@@ -236,11 +247,7 @@ function splitList(value: string): string[] {
       </AppButton>
     </section>
 
-    <section
-      v-if="candidatesError || activeCandidateCount"
-      class="candidate-panel"
-      aria-live="polite"
-    >
+    <section v-if="activeCandidateCount" class="candidate-panel" aria-live="polite">
       <header class="candidate-panel-head">
         <strong>{{ tp("policies.candidates", { count: activeCandidateCount }) }}</strong>
       </header>
@@ -289,9 +296,24 @@ function splitList(value: string): string[] {
     </section>
 
     <div v-if="loading" class="policy-loading" aria-busy="true">
-      <div v-for="index in 5" :key="index" class="policy-skeleton">
-        <SkeletonBlock width="30%" height="16px" />
-        <SkeletonBlock width="55%" height="12px" />
+      <div class="summary-skeleton">
+        <div class="summary-skeleton-copy">
+          <SkeletonBlock width="120px" height="20px" />
+          <SkeletonBlock width="240px" height="14px" />
+          <SkeletonBlock width="100%" height="46px" />
+        </div>
+        <div class="summary-skeleton-chart">
+          <SkeletonBlock width="120px" height="14px" />
+          <SkeletonBlock width="100%" height="14px" />
+          <SkeletonBlock width="70%" height="14px" />
+        </div>
+      </div>
+      <div class="policy-skeleton-grid">
+        <div v-for="index in 4" :key="index" class="policy-skeleton">
+          <SkeletonBlock width="64%" height="18px" />
+          <SkeletonBlock width="40%" height="13px" />
+          <SkeletonBlock width="80%" height="26px" />
+        </div>
       </div>
     </div>
 
@@ -304,12 +326,41 @@ function splitList(value: string): string[] {
     />
 
     <template v-else>
+      <section v-if="items.length" class="policy-summary" aria-labelledby="policy-summary-title">
+        <div class="summary-copy">
+          <span class="summary-mark" aria-hidden="true"><AppIcon name="database" :size="22" /></span>
+          <h2 id="policy-summary-title">{{ tp("policies.overview.title") }}</h2>
+          <p>{{ tp("policies.overview.note") }}</p>
+          <div class="summary-figures">
+            <div>
+              <strong>{{ items.length }}</strong>
+              <span>{{ tp("policies.overview.loaded") }}</span>
+            </div>
+            <div>
+              <strong>{{ total }}</strong>
+              <span>{{ tp("policies.overview.total") }}</span>
+            </div>
+            <div>
+              <strong>{{ categories.length }}</strong>
+              <span>{{ tp("policies.overview.categories") }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="summary-chart">
+          <div class="summary-chart-head">
+            <span>{{ tp("policies.overview.composition") }}</span>
+            <small>{{ tp("policies.overview.loadedHint", { count: items.length }) }}</small>
+          </div>
+          <StackedBar :segments="provenanceSegments" :ariaLabel="tp('policies.overview.composition')" />
+        </div>
+      </section>
+
       <div v-if="!items.length" class="policy-empty">
         <EmptyState :title="tp('policies.empty')" :note="tp('policies.emptyHint')" />
       </div>
 
       <div v-else class="policy-layout">
-        <aside class="policy-list" aria-label="Policy list">
+        <aside class="policy-list" :aria-label="tp('policies.title')">
           <button
             v-for="policy in items"
             :key="policy.id"
@@ -327,7 +378,7 @@ function splitList(value: string): string[] {
                 :tone="statusTone(policy.provenance.status)"
                 :label="tp(`policies.provenance.${policy.provenance.status}`)"
               />
-              <AppIcon name="chevron-right" :size="14" />
+              <AppIcon name="chevron-right" :size="16" />
             </span>
           </button>
           <button
@@ -343,7 +394,7 @@ function splitList(value: string): string[] {
 
         <section class="policy-detail">
           <div v-if="detailLoading" class="detail-loading">
-            <SkeletonBlock width="55%" height="24px" />
+            <SkeletonBlock width="55%" height="26px" />
             <SkeletonBlock width="100%" height="120px" />
           </div>
           <ErrorState
@@ -356,9 +407,9 @@ function splitList(value: string): string[] {
           <template v-else-if="selected">
             <div class="detail-head">
               <div>
-                <p class="eyebrow mono">{{ selected.category }} / {{ selected.id }}</p>
+                <p class="detail-kicker">{{ selected.category }}<span v-if="selected.subtype"> · {{ selected.subtype }}</span></p>
                 <h2>{{ selected.name }}</h2>
-                <p v-if="selected.nameEn" class="muted mono">{{ selected.nameEn }}</p>
+                <p v-if="selected.nameEn" class="detail-en">{{ selected.nameEn }}</p>
               </div>
               <StatusPill
                 :tone="statusTone(selected.provenance.status)"
@@ -403,7 +454,7 @@ function splitList(value: string): string[] {
 
             <section class="detail-block source-block">
               <h3>{{ tp("policies.source") }}</h3>
-              <p class="mono">{{ selected.provenance.status }} · {{ selected.dataSource || selected.provenance.note }}</p>
+              <p>{{ tp(`policies.provenance.${selected.provenance.status}`) }} · {{ selected.dataSource || selected.provenance.note }}</p>
               <div class="source-actions">
                 <a
                   v-if="safeUrl(selected.officialPolicyUrl)"
@@ -457,11 +508,11 @@ function splitList(value: string): string[] {
             </section>
 
             <div v-if="selected.tags" class="tag-row">
-              <span v-for="tag in splitList(selected.tags)" :key="tag" class="tag mono">#{{ tag }}</span>
+              <span v-for="tag in splitList(selected.tags)" :key="tag" class="tag">#{{ tag }}</span>
             </div>
           </template>
           <div v-else class="detail-placeholder">
-            <AppIcon name="database" :size="26" />
+            <AppIcon name="database" :size="28" />
             <p>{{ tp("policies.noSelection") }}</p>
           </div>
         </section>
@@ -471,77 +522,722 @@ function splitList(value: string): string[] {
 </template>
 
 <style scoped>
-.policies-page { max-width: var(--content-max); margin: 0 auto; }
-.policy-sync { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.sync-copy { display: grid; min-width: 0; gap: 3px; }
-.sync-copy strong { font-size: 12px; letter-spacing: .03em; }
-.sync-copy .muted, .sync-message, .sync-error { overflow-wrap: anywhere; font-size: 10px; }
-.sync-message { color: var(--accent-strong); }
-.sync-error { color: var(--warning, #9a5b21); }
-.candidate-panel { display: grid; gap: 8px; margin-bottom: 14px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-soft); }
-.candidate-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.candidate-panel-head strong { font-size: 12px; }
-.candidate-card { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
-.candidate-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.candidate-head strong { font-size: 13px; }
-.candidate-head p { overflow: hidden; margin: 3px 0 0; color: var(--muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
-.candidate-diff { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 7px; }
-.candidate-diff summary { color: var(--accent-strong); font-size: 10px; cursor: pointer; }
-.diff-row { display: grid; grid-template-columns: minmax(96px, 140px) minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px dashed var(--line); }
-.diff-row:first-child { margin-top: 6px; }
-.diff-field { align-self: start; color: var(--muted); font-size: 9px; overflow-wrap: anywhere; }
-.diff-value { min-width: 0; color: var(--ink); overflow-wrap: anywhere; font-size: 10px; line-height: 1.5; }
-.candidate-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
-.policy-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
-.search-field { display: flex; align-items: center; gap: 8px; min-width: 260px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
-.search-field input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; outline: none; }
-.select-field { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); font-size: 11px; }
-.select-field select { border: 0; background: transparent; color: var(--ink); font: inherit; outline: none; }
-.policy-count { margin-left: auto; color: var(--muted); font-size: 10px; }
-.policy-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.policy-list { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.policy-row { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
-.policy-row:first-child { border-top: 0; }
-.policy-row:hover, .policy-row.active { background: var(--accent-soft); }
-.policy-more { display: block; width: 100%; padding: 12px; border: 0; border-top: 1px solid var(--line); background: var(--surface-soft); color: var(--accent-strong); font-size: 11px; cursor: pointer; }
-.policy-more:disabled { color: var(--muted); cursor: wait; }
-.policy-row-main { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
-.policy-row-main strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.policy-row-main span { color: var(--muted); font-size: 10px; }
-.policy-row-side { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
-.policy-detail { min-height: 360px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.detail-head h2 { margin: 3px 0 2px; font-size: 24px; }
-.detail-head .eyebrow { margin: 0; color: var(--muted); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
-.detail-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
-.detail-meta div { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); }
-.detail-meta span { display: block; margin-bottom: 5px; color: var(--muted); font-size: 9px; letter-spacing: .06em; text-transform: uppercase; }
-.detail-meta strong { font-size: 12px; font-weight: 600; }
-.detail-block { padding: 12px 0; border-top: 1px solid var(--line); }
-.detail-block h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
-.detail-block p, .detail-list { margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.7; }
-.detail-list { padding-left: 18px; }
-.detail-list li { margin: 4px 0; }
-.pre-line { white-space: pre-line; }
-.risk { color: var(--warning, #9a5b21); }
-.source-block .source-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
-.source-link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-strong); font-size: 11px; text-decoration: none; }
-.source-link:hover { text-decoration: underline; }
-.provenance-editor { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); }
-.provenance-editor h3 { margin: 0 0 4px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
-.provenance-editor .muted { margin: 0 0 10px; font-size: 10px; }
-.provenance-grid { display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px; }
-.provenance-grid label, .provenance-note { display: grid; gap: 4px; }
-.provenance-grid span, .provenance-note span { color: var(--muted); font-size: 9px; letter-spacing: .04em; text-transform: uppercase; }
-.provenance-grid select, .provenance-grid input, .provenance-note textarea { width: 100%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); font: inherit; font-size: 11px; outline: none; }
-.provenance-note { margin-top: 8px; }
-.provenance-actions { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.provenance-saved { color: var(--accent-strong); font-size: 10px; }
-.tag-row { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
-.tag { padding: 3px 7px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); font-size: 9px; }
-.detail-placeholder { display: grid; min-height: 320px; place-items: center; align-content: center; gap: 10px; color: var(--muted); text-align: center; font-size: 12px; }
-.policy-skeleton { display: grid; gap: 8px; padding: 14px; border-bottom: 1px solid var(--line); }
-.policy-empty { padding: 24px 0; }
-@media (max-width: 980px) { .policy-layout { grid-template-columns: 1fr; } .detail-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .policy-toolbar { align-items: stretch; } .search-field { min-width: 100%; } .policy-count { margin-left: 0; } .policy-sync { align-items: flex-start; flex-direction: column; } .candidate-head { flex-direction: column; } .diff-row { grid-template-columns: 1fr; gap: 4px; } }
+.policies-page {
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+
+.policy-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.search-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  max-width: 480px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+}
+
+.select-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.select-field select {
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.policy-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.policy-sync {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.sync-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.sync-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sync-copy .muted,
+.sync-message,
+.sync-error {
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.sync-copy .muted {
+  color: var(--muted-strong);
+}
+
+.sync-message {
+  color: var(--accent-strong);
+}
+
+.sync-error {
+  color: var(--amber);
+}
+
+.candidate-panel {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.candidate-panel-head strong {
+  font-size: 16px;
+}
+
+.candidate-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.candidate-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.candidate-head strong {
+  font-size: 16px;
+}
+
+.candidate-head p {
+  overflow: hidden;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.candidate-diff {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.candidate-diff summary {
+  color: var(--accent-strong);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.diff-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 150px) minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px dashed var(--line);
+}
+
+.diff-row:first-child {
+  margin-top: 8px;
+}
+
+.diff-field {
+  align-self: start;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.diff-value {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.candidate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.policy-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.1fr);
+  gap: clamp(20px, 3vw, 40px);
+  align-items: center;
+  margin-bottom: 20px;
+  padding: clamp(20px, 2.4vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--info) 8%, transparent), transparent 55%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.summary-copy {
+  display: grid;
+  gap: 5px;
+}
+
+.summary-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--info-soft);
+  color: var(--info);
+  place-items: center;
+}
+
+.summary-copy h2 {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.4vw, 30px);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.summary-copy p {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.summary-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin-top: 12px;
+}
+
+.summary-figures div {
+  display: grid;
+  gap: 1px;
+}
+
+.summary-figures strong {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.summary-figures span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.summary-chart {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.summary-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.summary-chart-head span {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.summary-chart-head small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.policy-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.policy-list {
+  display: grid;
+  gap: 10px;
+}
+
+.policy-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--fast) var(--ease),
+    background var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
+}
+
+.policy-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  box-shadow: var(--shadow-sm);
+}
+
+.policy-row.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.policy-more {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  color: var(--accent-strong);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.policy-more:disabled {
+  color: var(--muted);
+  cursor: wait;
+}
+
+.policy-row-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.policy-row-main strong {
+  overflow: hidden;
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.policy-row-main span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.policy-row-side {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.policy-detail {
+  min-height: 380px;
+  padding: 24px 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.detail-kicker {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.detail-head h2 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: clamp(25px, 2.6vw, 31px);
+  font-weight: 500;
+  line-height: 1.24;
+}
+
+.detail-en {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.detail-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.detail-meta div {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.detail-meta span {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.detail-meta strong {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.detail-block {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.detail-block h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.detail-block p,
+.detail-list {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.detail-list {
+  padding-left: 20px;
+}
+
+.detail-list li {
+  margin: 5px 0;
+}
+
+.pre-line {
+  white-space: pre-line;
+}
+
+.risk {
+  color: var(--amber);
+}
+
+.source-block .source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent-strong);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.source-link:hover {
+  text-decoration: underline;
+}
+
+.provenance-editor {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.provenance-editor h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.provenance-editor .muted {
+  margin: 0 0 12px;
+  color: var(--muted-strong);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.provenance-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 10px;
+}
+
+.provenance-grid label,
+.provenance-note {
+  display: grid;
+  gap: 5px;
+}
+
+.provenance-grid span,
+.provenance-note span {
+  color: var(--muted-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.provenance-grid select,
+.provenance-grid input,
+.provenance-note textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  outline: none;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.provenance-grid select:focus,
+.provenance-grid input:focus,
+.provenance-note textarea:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 1px;
+}
+
+.provenance-note {
+  margin-top: 10px;
+}
+
+.provenance-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.provenance-saved {
+  color: var(--accent-strong);
+  font-size: 13.5px;
+}
+
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.tag {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--muted-strong);
+  font-size: 12.5px;
+}
+
+.detail-placeholder {
+  display: grid;
+  min-height: 320px;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 15px;
+  text-align: center;
+}
+
+.policy-empty {
+  padding: 24px 0;
+}
+
+.policy-loading {
+  display: grid;
+  gap: 16px;
+}
+
+.summary-skeleton {
+  display: grid;
+  grid-template-columns: 0.95fr 1.1fr;
+  gap: 32px;
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.summary-skeleton-copy,
+.summary-skeleton-chart {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.policy-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.policy-skeleton {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+@media (max-width: 980px) {
+  .policy-layout,
+  .policy-summary,
+  .summary-skeleton,
+  .policy-skeleton-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .policy-summary,
+  .summary-skeleton {
+    gap: 18px;
+  }
+
+  .detail-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .policy-toolbar {
+    align-items: stretch;
+  }
+
+  .search-field {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .select-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .policy-count {
+    width: 100%;
+    margin-left: 0;
+    text-align: right;
+  }
+
+  .policy-sync {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .candidate-head {
+    flex-direction: column;
+  }
+
+  .diff-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .policy-detail {
+    padding: 18px 16px;
+  }
+
+  .provenance-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .policy-row {
+    flex-wrap: wrap;
+  }
+
+  .policy-row-main strong {
+    white-space: normal;
+  }
+}
 </style>

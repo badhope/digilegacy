@@ -19,6 +19,16 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 
 ## Screenshots
 
+**Assets, planning, policies and automation (0.0.38)**
+
+| Asset list: composition bars and cards | Planning: readiness ring and journey |
+| :---: | :---: |
+| ![Asset list with composition bars and two-column cards](docs/assets/screenshots/0.0.38/assets.png) | ![Planning with progress ring, three-stage journey and release flow](docs/assets/screenshots/0.0.38/planning.png) |
+| Clickable composition bars filter the list; rows became roomy asset cards | Readiness ring, readiness journey and four-step release flow at a glance |
+| **Policy library: overview and provenance mix** | **Automation: run mix and 14-day usage** |
+| ![Policy library with overview and provenance stacked bar](docs/assets/screenshots/0.0.38/policies.png) | ![Automation with run mix, spark bars and model usage bars](docs/assets/screenshots/0.0.38/automation.png) |
+| Loaded, total and category counts sit together; provenance uses a stacked bar | Run states roll into a stacked bar; usage uses native spark bars and bar lists |
+
 **Overview, deliverables and the family page (0.0.37)**
 
 | Overview: progress ring and four-stage journey | The same page at 390px |
@@ -56,7 +66,7 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 | ![Asset detail with valuation basis and beneficiary](docs/assets/screenshots/0.0.34/asset-detail.png) | ![Permanent delete confirmation for an archived asset](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | Valuation basis, ownership and beneficiary details | Permanent delete after archive, with confirmation |
 
-Screens taken from the 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
+Screens taken from the 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
 
 ## How it works
 
