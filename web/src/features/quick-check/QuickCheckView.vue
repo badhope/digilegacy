@@ -446,6 +446,9 @@ async function saveAndGenerate() {
                     : "保存到我的计划并生成完整离线包"
             }}
           </AppButton>
+          <button type="button" class="visual-link" @click="router.push('/first-day')">
+            用真实资产排出第一天行动路径 →
+          </button>
           <button v-if="!hasWriteToken" type="button" class="visual-link" @click="router.push('/settings/security')">
             去设置连接本机写令牌
           </button>

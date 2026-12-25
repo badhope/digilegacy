@@ -89,6 +89,8 @@ def main() -> int:
         ("overview-light", "/overview", "light", 1280, 900),
         ("quick-check-light", "/quick-check", "light", 1280, 900),
         ("quick-check-mobile", "/quick-check", "light", 390, 844),
+        ("first-day-light", "/first-day", "light", 1280, 900),
+        ("first-day-mobile", "/first-day", "light", 390, 844),
         ("assets-light", "/assets", "light", 1280, 900),
         ("assets-discover-light", "/assets/discover", "light", 1280, 900),
         ("policies-light", "/policies", "light", 1280, 900),

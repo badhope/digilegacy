@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.0.45] - 2026-12-25
+
+### Added
+
+- **First-day action path (`/first-day`).** A lazy route reads the real workspace plan, active assets and the policy library (paged read-only calls), then deterministically orders the first day for three emergencies: **联系不上爸妈 / Can't reach parents**, **爸爸住院急用钱 / A parent is hospitalized**, and **家人离世第一天 / First day after a death**. It shows who to call first, four live counts (reachable contacts, active assets, missing credential locations, matched policy paths), five highest-priority assets with beneficiary and credential location, remaining assets in a collapsible list, and five concrete steps for today. Entry links appear on the empty-overview welcome card, the overview checkup card, and the `/quick-check` report.
+- **Platform path preview with provenance.** Each prioritized asset is matched to the policy library by exact platform name first and then a small keyword table (WeChat/WeChat Pay by asset kind, Alipay, housing fund, social insurance, medical insurance, domains, blogs, iCloud/Apple ID, QQ, GitHub, Baidu Netdisk and Aliyun Drive). Matched cards show required-document/rule text, process clue, provenance pill (`未核实，以官方为准` by default) and an official link only when it starts with `http(s)://`. Unmatched platforms say there is no matching entry instead of borrowing another platform's paperwork.
+- **Zero-script First-Day Action Sheet.** "下载第一天行动单" builds a self-contained printable HTML (about 7.9 KB in acceptance) in the browser with holder, scenario, contacts, ordered assets, policy notes and today's steps; user text and URLs are escaped/sanitized. File name follows `digilegacy-first-day-<scenario>-YYYY-MM-DD.html`.
+- **Tests and acceptance evidence.** New `firstDay.test.ts` covers scenario ordering, policy matching/no-guessing, gaps, top-five split, HTML escaping, URL sanitization and file naming; route accessibility gate covers `/first-day` (18 cases); live smoke adds first-day desktop and 390px mobile (22 routes). New `tools/visual/first_day.py` drives the installed 0.0.45 archive through demo load, `/first-day`, three scenario switches, policy provenance, offline sheet download and 390px layout. Evidence `docs/operations/measurements/first-day-0.0.45-2026-12-25.json`; screenshots `docs/assets/screenshots/0.0.45/`.
+
+### Changed
+
+- Version 0.0.45; contracts stay at 67 commands / 23 tools / 87 schemas / 21 error codes; schema v22 / 34 tables. Route copy lives in `content/i18n/first-day/{zh-CN,en-US}.json` and loads only with the lazy route chunk.
+- Bundle budgets raised for the new lazy route and entry links: entry 132 → 134 KB, route 28 → 40 KB, JS gzip 166 → 178 KB, CSS 34 → 36 KB, total 200 → 214 KB. `tools/verify.sh` compiles `tools/visual/first_day.py`.
+- Both READMEs gain the 0.0.45 screenshot table and feature bullet.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **242 Rust + 132 Web tests in 24 files**, fmt/clippy/typecheck/build clean; budgets OK (entry 131.51/134 KB, vendor 101.83/130 KB, max route 34.22/40 KB FirstDayView, JS gzip 176.07/178 KB, CSS 34.78/36 KB, total 210.85/214 KB).
+- Real API + Chromium first-day flow on the installed archive: 3 scenarios, default active `联系不上爸妈`; 2 contacts (primary 林晓梅); counts `2 / 6 / 0 / 5`; hospital scenario puts `定期存款` first with `书房保险柜 · 存单夹`, policy card `中国银行 / 未核实，以官方为准 / 材料 / 口径 / 官方来源`, `查看其余 1 项资产`, 5 today steps; first-day scenario puts `社保与公积金记录` first; family mailbox (no policy row) shows the honest unmatched notice; downloaded **7,854-byte** first-day sheet with 0 `<script>` tags, print CSS and boundary notice; 390px scrollWidth = 390; zero console errors.
+- Live Chromium smoke **22/22 PASS** on the installed package (adds first-day desktop/mobile), axe 0 violations, zero page/API errors and no horizontal overflow (`docs/operations/measurements/live-browser-0.0.45-2026-12-25.json`).
+- Archive: `packages/digilegacy-0.0.45-linux-x86_64.tar.gz` (sha256 `61d65ea520221720c2fa31d8cbfc9fc205c1fe842e0acedee6bfa28cf4ca4ef1`; sidecar `.sha256` authoritative); clean-host drill **14/14 PASS** (`docs/operations/measurements/install-0.0.45-2026-12-25.json`).
+
+### Boundary
+
+- The first-day page is a read-only composition of existing records and the policy library; it adds no new command or stored data and changes nothing.
+- Policy entries remain unverified by default and are shown with their provenance; the path is a prompt for calling official support, not a guarantee of required documents or eligibility. Keyword matches are best-effort and unmatched platforms are reported honestly.
+- The Action Sheet is Chinese-first like the other offline family packs; policy library coverage varies by platform and may not match custom asset names.
+- No real-family pilot, Windows/macOS package or hosted public demo is added in 0.0.45.
+
 ## [0.0.44] - 2026-12-25
 
 ### Added

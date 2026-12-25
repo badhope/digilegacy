@@ -834,5 +834,8 @@
   "drills.scene.general.desc": "No storyline; hand the pack to a family member",
   "drills.scene.general.task1": "Hand the pack to a family member with no verbal hints",
   "drills.scene.general.task2": "Ask them to look up and claim one item alone",
-  "drills.scene.general.task3": "Write down where they got stuck; fix only that next"
+  "drills.scene.general.task3": "Write down where they got stuck; fix only that next",
+  "nav.firstDay": "First-day path",
+  "overview.demo.firstDayLink": "What to do first in an emergency? First-day action path →",
+  "overview.checkup.firstDayLink": "Build the first-day path from real assets →"
 }

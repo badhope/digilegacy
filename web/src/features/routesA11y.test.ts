@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Component } from "vue";
 import OverviewView from "@/features/overview/OverviewView.vue";
 import QuickCheckView from "@/features/quick-check/QuickCheckView.vue";
+import FirstDayView from "@/features/first-day/FirstDayView.vue";
 import AssetsView from "@/features/assets/AssetsView.vue";
 import PoliciesView from "@/features/policies/PoliciesView.vue";
 import AssetsDiscoverView from "@/features/assets/AssetsDiscoverView.vue";
@@ -26,6 +27,7 @@ const stub = { template: "<div />" };
 const routes = [
   { path: "/overview", name: "overview", component: stub },
   { path: "/quick-check", name: "quick-check", component: stub },
+  { path: "/first-day", name: "first-day", component: stub },
   { path: "/assets", name: "assets", component: stub },
   { path: "/policies", name: "policies", component: stub },
   { path: "/assets/discover", name: "asset-discover", component: stub },
@@ -87,6 +89,7 @@ afterEach(() => {
 const cases: Array<[string, Component, string]> = [
   ["overview", OverviewView, "/overview"],
   ["quick check", QuickCheckView, "/quick-check"],
+  ["first day", FirstDayView, "/first-day"],
   ["assets", AssetsView, "/assets"],
   ["policies", PoliciesView, "/policies"],
   ["asset discover", AssetsDiscoverView, "/assets/discover"],

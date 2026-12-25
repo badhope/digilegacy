@@ -17,11 +17,19 @@ Self-hosted digital legacy planning for the accounts, files and property you lea
 - **Operations.** Encrypted connections, notification channels, background jobs and an audit hash chain. Checkpoints can be created, verified, downloaded and scheduled for restore from the console or HTTP API.
 - **Ready out of the box (0.0.42).** The API serves the Web console from the same origin. `digilegacy-start` prints a local sign-in link carrying the write token in the URL fragment (`#token=…`, kept only in the browser session and removed from the address bar) and opens the browser on desktop sessions. Local use no longer needs nginx; a bare visit without a token shows a plain-language hint instead of a raw auth error.
 - **2-minute family handoff checkup (0.0.43).** `/quick-check` asks eight China-family questions (phone/WeChat/Alipay, deposits and social insurance, photos, credential location, first contact, drill) and deterministically scores readiness out of 100 with the three riskiest gaps and three actions for today. Without logging in it generates a single-file **First-Day Action Pack** in the browser; on an empty workspace it can save the intake and export the full offline family handoff pack in one click.
+- **First-day action path (0.0.45).** `/first-day` reads the real assets, heirs and platform policy library, then orders the first day for three emergencies: can't reach parents, a parent hospitalized, or the first day after a death. It shows who to call first, the top five assets in scenario order, missing credential locations, matched platform policy paths with provenance status and an official source link, and five concrete steps for today. Unmatched platforms say so instead of borrowing another platform's paperwork. A zero-script printable **First-Day Action Sheet** downloads straight from the browser.
 - **Scenario-based family emergency drill (0.0.44).** The family drill starts by choosing a real emergency — can't reach parents, a parent hospitalized, or the first day after a death — plus a general run. Each scenario gives a three-task mission under a stopwatch, keeps the six independent walkthrough checks, and stores the scenario with the result so the history and blocker comparison show which emergency was rehearsed. Existing drill rows read back as `general` without a database migration.
 
 Sensitive fields are encrypted before they reach the database, and exports are blocked while the vault is locked.
 
 ## Screenshots
+
+**First-day action path (0.0.45)**
+
+| Emergency picker and family summary | Ordered assets with platform path | 390px mobile |
+| :---: | :---: | :---: |
+| ![Three emergency scenarios and the sample-family summary](docs/assets/screenshots/0.0.45/01-scenario-summary.png) | ![Hospital scenario ordered assets with Bank of China policy source](docs/assets/screenshots/0.0.45/02-priority-assets.png) | ![First-day path on a 390px phone](docs/assets/screenshots/0.0.45/03-first-day-mobile.png) |
+| Pick an emergency; contacts and four live counts update | Top five assets, credential locations and unverified policy links | Single column, no horizontal overflow |
 
 **Scenario-based family emergency drill (0.0.44)**
 
@@ -121,7 +129,7 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 | ![Asset detail with valuation basis and beneficiary](docs/assets/screenshots/0.0.34/asset-detail.png) | ![Permanent delete confirmation for an archived asset](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | Valuation basis, ownership and beneficiary details | Permanent delete after archive, with confirmation |
 
-Screens taken from the 0.0.44, 0.0.43, 0.0.42, 0.0.41, 0.0.40, 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
+Screens taken from the 0.0.45, 0.0.44, 0.0.43, 0.0.42, 0.0.41, 0.0.40, 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
 
 ## How it works
 

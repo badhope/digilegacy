@@ -26,6 +26,12 @@ const routes: RouteRecordRaw[] = [
     meta: { titleKey: "nav.quickCheck" },
   },
   {
+    path: "/first-day",
+    name: "first-day",
+    component: () => import("@/features/first-day/FirstDayView.vue"),
+    meta: { titleKey: "nav.firstDay" },
+  },
+  {
     path: "/assets",
     name: "assets",
     component: () => import("@/features/assets/AssetsView.vue"),

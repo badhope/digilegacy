@@ -1,0 +1,976 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { RouterLink, useRouter } from "vue-router";
+import AppButton from "@/shared/ui/AppButton.vue";
+import AppIcon from "@/shared/icons/AppIcon.vue";
+import EmptyState from "@/shared/ui/EmptyState.vue";
+import ErrorState from "@/shared/ui/ErrorState.vue";
+import PageHeader from "@/shared/ui/PageHeader.vue";
+import SkeletonBlock from "@/shared/ui/SkeletonBlock.vue";
+import StatusPill from "@/shared/ui/StatusPill.vue";
+import { assetKindLabel } from "@/features/assets/model";
+import { platformClient } from "@/platform/client";
+import { useI18n } from "@/platform/i18n";
+import type { Asset, Heir, Locale, Policy } from "@/platform/types";
+import {
+  buildFirstDayPlan,
+  provenanceLabelKey,
+  type FirstDayGap,
+  type FirstDayScenario,
+} from "./model";
+import { buildFirstDayPackHtml, firstDayPackFileName } from "./firstDayPack";
+import { useFirstDayI18n } from "./messages";
+
+const router = useRouter();
+const { locale } = useI18n();
+const { tf } = useFirstDayI18n();
+
+const scenarios: Array<{ id: FirstDayScenario; titleKey: string; descKey: string }> = [
+  {
+    id: "phone_unreachable",
+    titleKey: "firstDay.scene.phone_unreachable.title",
+    descKey: "firstDay.scene.phone_unreachable.desc",
+  },
+  { id: "hospital", titleKey: "firstDay.scene.hospital.title", descKey: "firstDay.scene.hospital.desc" },
+  { id: "first_day", titleKey: "firstDay.scene.first_day.title", descKey: "firstDay.scene.first_day.desc" },
+];
+
+const loading = ref(true);
+const error = ref("");
+const holderName = ref("");
+const heirs = ref<Heir[]>([]);
+const assets = ref<Asset[]>([]);
+const policies = ref<Policy[]>([]);
+const scenario = ref<FirstDayScenario>("phone_unreachable");
+const downloadNotice = ref("");
+
+const plan = computed(() =>
+  buildFirstDayPlan({
+    scenario: scenario.value,
+    holderName: holderName.value,
+    heirs: heirs.value,
+    assets: assets.value,
+    policies: policies.value,
+  }),
+);
+
+const hasData = computed(
+  () => Boolean(holderName.value.trim()) || heirs.value.length > 0 || assets.value.length > 0,
+);
+
+const todaySteps = computed(() =>
+  [1, 2, 3, 4, 5].map((index) => tf(`firstDay.today.${scenario.value}.${index}`)),
+);
+
+const warningKeys: Record<FirstDayGap, string> = {
+  no_holder: "firstDay.warn.noHolder",
+  no_heirs: "firstDay.warn.noHeirs",
+  no_primary: "firstDay.warn.noPrimaryContact",
+  no_primary_contact: "firstDay.warn.noPrimaryContact",
+  missing_credentials: "firstDay.warn.missingCredentials",
+  no_assets: "firstDay.warn.noAssets",
+};
+
+function warningTarget(gap: FirstDayGap): string {
+  if (gap === "missing_credentials" || gap === "no_assets") return "/assets";
+  return "/planning";
+}
+
+function warningText(gap: FirstDayGap): string {
+  if (gap === "missing_credentials") return tf(warningKeys[gap], { count: plan.value.credentialGaps });
+  if (gap === "no_primary") return tf("firstDay.contacts.empty");
+  return tf(warningKeys[gap]);
+}
+
+function policyTone(status: string): "ready" | "planned" | "warn" | "danger" {
+  if (status === "verified") return "ready";
+  if (status === "source_cited") return "planned";
+  if (status === "disputed") return "danger";
+  return "warn";
+}
+
+function policyHref(policy: Policy): string {
+  const value = (policy.officialPolicyUrl || policy.provenance.sourceUrl || "").trim();
+  return /^https?:\/\//i.test(value) ? value : "";
+}
+
+async function load() {
+  loading.value = true;
+  error.value = "";
+  try {
+    const planEnvelope = await platformClient.getPlan();
+    if (!planEnvelope.success || !planEnvelope.data) {
+      error.value = planEnvelope.message || planEnvelope.code;
+      return;
+    }
+    const allAssets: Asset[] = [];
+    let assetCursor: string | null = null;
+    for (let page = 0; page < 5; page += 1) {
+      const envelope = await platformClient.listAssets({
+        limit: 100,
+        ...(assetCursor ? { cursor: assetCursor } : {}),
+      });
+      if (!envelope.success || !envelope.data) {
+        error.value = envelope.message || envelope.code;
+        return;
+      }
+      allAssets.push(...envelope.data.items);
+      assetCursor = envelope.data.nextCursor;
+      if (!assetCursor) break;
+    }
+    const allPolicies: Policy[] = [];
+    let policyCursor: string | null = null;
+    for (let page = 0; page < 3; page += 1) {
+      const envelope = await platformClient.listPolicies({
+        limit: 100,
+        ...(policyCursor ? { cursor: policyCursor } : {}),
+      });
+      if (!envelope.success || !envelope.data) {
+        error.value = envelope.message || envelope.code;
+        return;
+      }
+      allPolicies.push(...envelope.data.items);
+      policyCursor = envelope.data.nextCursor;
+      if (!policyCursor) break;
+    }
+    holderName.value = planEnvelope.data.holder.name;
+    heirs.value = planEnvelope.data.heirs;
+    assets.value = allAssets;
+    policies.value = allPolicies;
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : tf("firstDay.error");
+  } finally {
+    loading.value = false;
+  }
+}
+
+function downloadHtml(html: string, fileName: string) {
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function downloadSheet() {
+  const html = buildFirstDayPackHtml({ plan: plan.value, todaySteps: todaySteps.value });
+  downloadHtml(html, firstDayPackFileName(scenario.value));
+  downloadNotice.value = tf("firstDay.download.notice");
+}
+
+onMounted(load);
+</script>
+
+<template>
+  <div class="first-day-page">
+    <PageHeader
+      :eyebrow="tf('firstDay.eyebrow')"
+      :title="tf('firstDay.title')"
+      :description="tf('firstDay.description')"
+    >
+      <template #actions>
+        <AppButton variant="ghost" @click="router.push('/quick-check')">
+          <AppIcon name="arrow-right" :size="15" />
+          {{ tf("firstDay.actions.quickCheck") }}
+        </AppButton>
+      </template>
+    </PageHeader>
+
+    <section v-if="loading" class="fd-card fd-loading" aria-live="polite">
+      <SkeletonBlock width="180px" height="18px" />
+      <SkeletonBlock width="62%" height="32px" />
+      <SkeletonBlock width="100%" height="92px" radius="14px" />
+      <div class="fd-skeleton-grid">
+        <SkeletonBlock width="100%" height="120px" radius="14px" />
+        <SkeletonBlock width="100%" height="120px" radius="14px" />
+      </div>
+      <p class="fd-loading-copy">{{ tf("firstDay.loading") }}</p>
+    </section>
+
+    <ErrorState v-else-if="error" :title="tf('firstDay.error')" :message="error" :retry-label="tf('firstDay.retry')" @retry="load" />
+
+    <section v-else-if="!hasData" class="fd-card">
+      <EmptyState :title="tf('firstDay.empty.title')" :note="tf('firstDay.empty.desc')" icon="deliverables">
+        <template #action>
+          <div class="fd-empty-actions">
+            <AppButton variant="primary" @click="router.push('/quick-check')">{{ tf("firstDay.actions.quickCheck") }}</AppButton>
+            <AppButton variant="secondary" @click="router.push('/overview')">{{ tf("firstDay.actions.overview") }}</AppButton>
+          </div>
+        </template>
+      </EmptyState>
+    </section>
+
+    <template v-else>
+      <fieldset class="fd-scenes">
+        <legend>{{ tf("firstDay.scene.legend") }}</legend>
+        <div class="fd-scene-grid">
+          <button
+            v-for="item in scenarios"
+            :key="item.id"
+            type="button"
+            class="fd-scene"
+            :class="{ active: scenario === item.id }"
+            :aria-pressed="scenario === item.id"
+            @click="scenario = item.id; downloadNotice = ''"
+          >
+            <strong>{{ tf(item.titleKey) }}</strong>
+            <span>{{ tf(item.descKey) }}</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <section class="fd-summary" aria-labelledby="fd-summary-title">
+        <div class="fd-summary-copy">
+          <span class="fd-kicker">{{ tf("firstDay.summary.tag") }} · {{ tf(`firstDay.scene.${scenario}.title`) }}</span>
+          <h2 id="fd-summary-title">
+            {{ tf("firstDay.summary.title", { holder: plan.holderName || tf("firstDay.summary.holderFallback") }) }}
+          </h2>
+        </div>
+        <div class="fd-stats">
+          <div class="fd-stat">
+            <span>{{ tf("firstDay.stat.contacts") }}</span>
+            <strong>{{ plan.reachableContacts }}</strong>
+          </div>
+          <div class="fd-stat">
+            <span>{{ tf("firstDay.stat.assets") }}</span>
+            <strong>{{ plan.totalAssets }}</strong>
+          </div>
+          <div class="fd-stat" :class="{ 'is-warn': plan.credentialGaps > 0 }">
+            <span>{{ tf("firstDay.stat.credentialGaps") }}</span>
+            <strong>{{ plan.credentialGaps }}</strong>
+          </div>
+          <div class="fd-stat">
+            <span>{{ tf("firstDay.stat.policyMatches") }}</span>
+            <strong>{{ plan.matchedPolicies }}</strong>
+          </div>
+        </div>
+      </section>
+
+      <ul v-if="plan.gaps.length" class="fd-warnings" aria-label="缺口提示">
+        <li v-for="gap in plan.gaps" :key="gap">
+          <span><AppIcon name="alert" :size="16" />{{ warningText(gap) }}</span>
+          <RouterLink :to="warningTarget(gap)">{{ tf("firstDay.warn.see") }}</RouterLink>
+        </li>
+      </ul>
+
+      <section class="fd-section" aria-labelledby="fd-contacts-title">
+        <div class="fd-section-head">
+          <h2 id="fd-contacts-title">{{ tf("firstDay.contacts.title") }}</h2>
+        </div>
+        <p v-if="plan.contacts.length === 0" class="fd-empty-line">
+          {{ tf("firstDay.contacts.empty") }}
+          <RouterLink to="/planning">{{ tf("firstDay.contacts.fix") }} →</RouterLink>
+        </p>
+        <div v-else class="fd-contacts">
+          <article
+            v-for="contact in plan.contacts"
+            :key="contact.id"
+            class="fd-contact"
+            :class="{ 'is-primary': contact.isPrimary, 'is-missing': contact.missingContact }"
+          >
+            <div class="fd-contact-head">
+              <strong>{{ contact.name || "—" }}</strong>
+              <span v-if="contact.isPrimary" class="fd-chip is-primary">{{ tf("firstDay.contacts.primary") }}</span>
+              <span v-else class="fd-chip">{{ tf("firstDay.contacts.other") }}</span>
+            </div>
+            <p v-if="contact.phone"><span>电话</span>{{ contact.phone }}</p>
+            <p v-else class="is-missing-text"><span>电话</span>{{ tf("firstDay.contacts.noPhone") }}</p>
+            <p v-if="contact.email"><span>邮箱</span>{{ contact.email }}</p>
+            <p v-else class="is-missing-text"><span>邮箱</span>{{ tf("firstDay.contacts.noEmail") }}</p>
+            <p v-if="contact.missingContact" class="fd-missing-note">{{ tf("firstDay.contacts.missingContact") }}</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="fd-section" aria-labelledby="fd-assets-title">
+        <div class="fd-section-head">
+          <h2 id="fd-assets-title">{{ tf("firstDay.assets.title") }}</h2>
+          <p>{{ tf("firstDay.assets.subtitle", { scenario: tf(`firstDay.scene.${scenario}.title`) }) }}</p>
+        </div>
+
+        <p v-if="plan.assets.length === 0" class="fd-empty-line">
+          {{ tf("firstDay.warn.noAssets") }}
+          <RouterLink to="/assets">{{ tf("firstDay.warn.see") }} →</RouterLink>
+        </p>
+
+        <ol v-else class="fd-assets">
+          <li v-for="(item, index) in plan.topAssets" :key="item.asset.id" class="fd-asset">
+            <div class="fd-asset-head">
+              <div class="fd-asset-title">
+                <span class="fd-rank">{{ String(index + 1).padStart(2, "0") }}</span>
+                <h3>{{ item.asset.name }}</h3>
+              </div>
+              <RouterLink class="fd-open-asset" :to="`/assets/${item.asset.id}`">{{ tf("firstDay.assets.openAsset") }} →</RouterLink>
+            </div>
+            <div class="fd-asset-tags">
+              <span class="fd-chip">{{ assetKindLabel(item.asset.kind, locale as Locale) }}</span>
+              <span v-if="item.asset.platform" class="fd-chip">{{ item.asset.platform }}</span>
+            </div>
+            <dl class="fd-facts">
+              <div>
+                <dt>{{ tf("firstDay.assets.beneficiary") }}</dt>
+                <dd :class="{ 'is-missing-text': !item.asset.beneficiary.trim() }">
+                  {{ item.asset.beneficiary.trim() || tf("firstDay.assets.beneficiaryMissing") }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ tf("firstDay.assets.credential") }}</dt>
+                <dd :class="{ 'is-missing-text': !item.credentialKnown }">
+                  {{ item.credentialKnown ? item.asset.credentialLocation : tf("firstDay.assets.credentialMissing") }}
+                </dd>
+              </div>
+            </dl>
+
+            <div v-if="item.policy" class="fd-policy">
+              <div class="fd-policy-head">
+                <strong>{{ tf("firstDay.assets.policy") }} · {{ item.policy.name }}</strong>
+                <StatusPill :tone="policyTone(item.policy.provenance.status)" :label="tf(provenanceLabelKey(item.policy.provenance.status))" />
+              </div>
+              <p v-if="item.policy.requiredDocuments"><span>{{ tf("firstDay.assets.policyDocs") }}</span>{{ item.policy.requiredDocuments }}</p>
+              <p v-if="item.policy.processDescription"><span>{{ tf("firstDay.assets.policyProcess") }}</span>{{ item.policy.processDescription }}</p>
+              <a
+                v-if="policyHref(item.policy)"
+                class="fd-source-link"
+                :href="policyHref(item.policy)"
+                target="_blank"
+                rel="noopener noreferrer"
+              >{{ tf("firstDay.assets.policySource") }} ↗</a>
+            </div>
+            <div v-else class="fd-policy is-missing">
+              <strong>{{ tf("firstDay.assets.policyMissing") }}</strong>
+              <span>{{ tf("firstDay.assets.policyMissingNote") }}</span>
+            </div>
+          </li>
+        </ol>
+
+        <details v-if="plan.restAssets.length" class="fd-more">
+          <summary>{{ tf("firstDay.assets.more", { count: plan.restAssets.length }) }}</summary>
+          <ol class="fd-more-list">
+            <li v-for="(item, index) in plan.restAssets" :key="item.asset.id">
+              <div>
+                <strong><span class="fd-rank">{{ String(index + 6).padStart(2, "0") }}</span>{{ item.asset.name }}</strong>
+                <p>
+                  {{ assetKindLabel(item.asset.kind, locale as Locale) }}
+                  <template v-if="item.asset.platform"> · {{ item.asset.platform }}</template>
+                  · {{ item.asset.beneficiary.trim() || tf("firstDay.assets.beneficiaryMissing") }}
+                  · {{ item.credentialKnown ? item.asset.credentialLocation : tf("firstDay.assets.credentialMissing") }}
+                </p>
+              </div>
+              <RouterLink class="fd-open-asset" :to="`/assets/${item.asset.id}`">{{ tf("firstDay.assets.openAsset") }} →</RouterLink>
+            </li>
+          </ol>
+        </details>
+      </section>
+
+      <section class="fd-section fd-today" aria-labelledby="fd-today-title">
+        <h2 id="fd-today-title">{{ tf("firstDay.today.title") }}</h2>
+        <ol class="fd-steps">
+          <li v-for="(step, index) in todaySteps" :key="index">
+            <span class="fd-step-num">{{ index + 1 }}</span>
+            <span>{{ step }}</span>
+          </li>
+        </ol>
+      </section>
+
+      <section class="fd-actions" aria-label="导出与下一步">
+        <div>
+          <p v-if="downloadNotice" class="fd-notice" role="status">{{ downloadNotice }}</p>
+          <div class="fd-action-buttons">
+            <AppButton variant="primary" @click="downloadSheet">
+              <AppIcon name="deliverables" :size="16" />
+              {{ tf("firstDay.actions.download") }}
+            </AppButton>
+            <AppButton variant="secondary" @click="router.push('/deliverables#drill')">
+              {{ tf("firstDay.actions.drill") }}
+            </AppButton>
+          </div>
+        </div>
+        <p class="fd-boundary">{{ tf("firstDay.boundary") }}</p>
+      </section>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.first-day-page {
+  width: min(100%, 1080px);
+  margin: 0 auto;
+  padding-bottom: 28px;
+}
+
+.fd-card {
+  margin-top: 20px;
+  padding: clamp(22px, 2.6vw, 34px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.fd-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fd-skeleton-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.fd-loading-copy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.fd-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.fd-scenes {
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.fd-scenes legend {
+  margin-bottom: 10px;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.fd-scene-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fd-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.fd-scene strong {
+  font-size: 16px;
+}
+
+.fd-scene span {
+  color: var(--muted-strong);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.fd-scene.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.fd-scene:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.fd-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  margin-top: 18px;
+  padding: clamp(20px, 2.4vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.fd-kicker {
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.fd-summary h2 {
+  margin: 8px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.25;
+  font-weight: 500;
+}
+
+.fd-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fd-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.fd-stat span {
+  color: var(--muted-strong);
+  font-size: 13px;
+}
+
+.fd-stat strong {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.fd-stat.is-warn strong {
+  color: var(--danger);
+}
+
+.fd-warnings {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-warnings li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--clay);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.fd-warnings li span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+}
+
+.fd-warnings a {
+  flex-shrink: 0;
+  color: var(--accent-strong);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.fd-section {
+  margin-top: 22px;
+  padding: clamp(20px, 2.4vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.fd-section h2 {
+  margin: 0;
+  font-size: clamp(22px, 2.2vw, 26px);
+  line-height: 1.25;
+}
+
+.fd-section-head p {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.fd-empty-line {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.fd-empty-line a {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.fd-contacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.fd-contact {
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.fd-contact.is-primary {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.fd-contact.is-missing {
+  border-color: var(--clay);
+}
+
+.fd-contact-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.fd-contact-head strong {
+  font-size: 18px;
+}
+
+.fd-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted-strong);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.fd-chip.is-primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.fd-contact p {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.fd-contact p span {
+  flex-shrink: 0;
+  color: var(--muted-strong);
+}
+
+.fd-contact p.is-missing-text,
+.fd-facts dd.is-missing-text {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.fd-missing-note {
+  margin-top: 8px !important;
+  color: var(--danger) !important;
+  font-weight: 600;
+}
+
+.fd-assets {
+  display: grid;
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-asset {
+  padding: 17px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.fd-asset-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fd-asset-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.fd-asset-title h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.fd-rank {
+  color: var(--muted);
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  margin-right: 8px;
+}
+
+.fd-asset-title .fd-rank {
+  margin-right: 0;
+}
+
+.fd-open-asset {
+  flex-shrink: 0;
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.fd-asset-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.fd-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.fd-facts div {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.fd-facts dt {
+  color: var(--muted-strong);
+  font-size: 12.5px;
+}
+
+.fd-facts dd {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.fd-policy {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.fd-policy-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fd-policy p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.fd-policy p span {
+  margin-right: 7px;
+  color: var(--muted-strong);
+  font-weight: 600;
+}
+
+.fd-policy.is-missing {
+  color: var(--muted-strong);
+  background: var(--surface-soft);
+}
+
+.fd-policy.is-missing span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.fd-source-link {
+  width: fit-content;
+  color: var(--accent-strong);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.fd-more {
+  margin-top: 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.fd-more summary {
+  padding: 12px 14px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fd-more-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0 14px 14px;
+  list-style: none;
+}
+
+.fd-more-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.fd-more-list strong {
+  font-size: 14.5px;
+}
+
+.fd-more-list p {
+  margin: 4px 0 0;
+  color: var(--muted-strong);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.fd-today {
+  background: var(--surface);
+}
+
+.fd-steps {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.fd-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--surface);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fd-actions {
+  margin-top: 20px;
+  padding: clamp(20px, 2.4vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.fd-notice {
+  margin: 0 0 12px;
+  color: var(--accent-strong);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fd-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.fd-boundary {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+@media (max-width: 820px) {
+  .fd-scene-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .fd-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .fd-skeleton-grid,
+  .fd-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .fd-warnings li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .fd-asset-head,
+  .fd-more-list li {
+    flex-direction: column;
+  }
+}
+</style>

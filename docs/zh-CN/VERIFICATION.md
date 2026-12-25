@@ -48,6 +48,17 @@
 8. Web `npm run build`
 9. `node tools/bench/web-budget.mjs`
 
+## 0.0.45 第一天行动路径：真实资产 + 政策路径（2026-12-25）
+
+- **新懒加载路由 `/first-day`。** 通过既有只读命令读取真实计划、在用资产与政策库（资产最多 5 页、政策最多 3 页），`web/src/features/first-day/model.ts` 按 `phone_unreachable`、`hospital`、`first_day` 确定性排序；显示主要执行人与联系人、四项实时统计（可联系家人、在用资产、缺凭证位置、匹配到路径）、优先 5 项资产与可展开的其余资产、五条当天步骤，每项资产可跳转 `/assets/:id`。
+- **政策匹配与溯源。** 先精确匹配平台名/名称，再用有限关键词表（微信/微信支付按资产类型区分、支付宝、公积金、社保、医保、域名、博客、iCloud/Apple ID、QQ、GitHub、百度网盘、阿里云盘）。匹配卡片显示「材料 / 口径」、办理线索、溯源状态（默认未核实）与仅接受 `http(s)` 的官方来源链接；未匹配平台明确提示暂无条目。`firstDayPack.ts` 生成零脚本可打印「第一天行动单」（验收 7,854 字节），用户文本做 HTML 转义、URL 清洗、文件名白名单。
+- **入口与文案。** 空库欢迎卡、概览体检卡与 `/quick-check` 报告新增入口；路由文案放在 `content/i18n/first-day/{zh-CN,en-US}.json` 仅随懒加载块加载；全局新增 `nav.firstDay`、`overview.demo.firstDayLink`、`overview.checkup.firstDayLink`。
+- **单元与无障碍测试。** 新增 `firstDay.test.ts`（6 条：场景排序、政策匹配不猜测、前 5/其余与缺口、缺持有人/继承人与联系方式、HTML 转义/URL 清洗/文件名）；路由无障碍门禁增至 18 条；`router.test.ts` 覆盖 `/first-day`；live smoke 增加 first-day 桌面与 390px 移动端（22 路由）。
+- **真实 API + Chromium**（`tools/visual/first_day.py`，已安装 0.0.45 发布包）：载入样例成功；3 个场景、默认「联系不上爸妈」；2 位联系人、主要执行人林晓梅；统计 `2 / 6 / 0 / 5`；手机场景微信在前、家庭邮箱无匹配条目；医院场景首项「定期存款」、凭证位置「书房保险柜 · 存单夹」、中国银行政策卡（未核实，以官方为准 / 材料 / 口径 / 官方来源）、「查看其余 1 项资产」、今日 5 步；离世第一天场景首项「社保与公积金记录」；下载 **7,854 字节**行动单（0 个 `<script>`、打印 CSS、边界声明）；390px scrollWidth = 390；零控制台错误。证据 `docs/operations/measurements/first-day-0.0.45-2026-12-25.json`；截图 `docs/assets/screenshots/0.0.45/`。
+- **门禁与预算。** `./tools/verify.sh` exit 0：**242 Rust + 132 Web（24 文件）**；契约 67 / 23 / 87 / 21；schema v22 / 34 表；入口 131.51/134 KB，vendor 101.83/130 KB，最大路由 34.22/40 KB（FirstDayView），JS gzip 176.07/178 KB，CSS 34.78/36 KB，总 210.85/214 KB。
+- **真实浏览器冒烟。** 已安装发布包上 22/22 路由通过（新增 first-day 桌面/移动端），axe 0 违规、页面/API 错误 0、无横向溢出（`docs/operations/measurements/live-browser-0.0.45-2026-12-25.json`）。
+- **归档与干净机。** `packages/digilegacy-0.0.45-linux-x86_64.tar.gz`（sha256 `61d65ea520221720c2fa31d8cbfc9fc205c1fe842e0acedee6bfa28cf4ca4ef1`，同目录 `.sha256` 为准）；干净机演练 **14/14 PASS**（`docs/operations/measurements/install-0.0.45-2026-12-25.json`）。第一天路径浏览器验收在已安装发布包上也通过。
+
 ## 0.0.44 场景化家人事故演练（2026-12-25）
 
 - **四个事故演练场景。** 现有六问家人演练先选一个真实事故：`phone_unreachable`（联系不上爸妈）、`hospital`（爸爸住院急用钱）、`first_day`（家人离世第一天）和 `general`（常规演练）；每个场景给出三项限时演练任务，再回答同样的六项独立走通检查；中英文案均补在 `content/i18n/{zh-CN,en-US}/ui.json`。

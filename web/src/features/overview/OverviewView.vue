@@ -594,6 +594,9 @@ onMounted(() => {
           <AppButton variant="secondary" :disabled="demoBusy !== ''" @click="loadSample">
             {{ demoBusy === "load" ? t("overview.demo.loading") : t("overview.demo.load") }}
           </AppButton>
+          <button type="button" class="visual-link" @click="router.push('/first-day')">
+            {{ t("overview.demo.firstDayLink") }}
+          </button>
           <button type="button" class="visual-link" @click="router.push('/assets')">
             {{ t("overview.demo.startOwn") }}
           </button>
@@ -740,6 +743,9 @@ onMounted(() => {
             <div class="quick-check-row">
               <button type="button" class="visual-link" @click="router.push('/quick-check')">
                 {{ t("overview.checkup.quickCheckLink") }}
+              </button>
+              <button type="button" class="visual-link" @click="router.push('/first-day')">
+                {{ t("overview.checkup.firstDayLink") }}
               </button>
             </div>
 
@@ -1513,6 +1519,9 @@ onMounted(() => {
 }
 
 .quick-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
   margin-top: 10px;
 }
 
