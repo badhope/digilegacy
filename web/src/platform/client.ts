@@ -1,3 +1,4 @@
+import { WRITE_TOKEN_KEY } from "./bootstrapToken";
 import { COMMAND_PERMISSION, COMMANDS, INVOKE_PATH, type CommandName } from "./generated/ipc";
 import { mockInvoke } from "./generated/mock";
 import { cachedQuery, clearQueryCache, invalidateQuery, queryCacheKey } from "./queryCache";
@@ -8,7 +9,6 @@ import type { CheckupFixStep, HandoffCheckup, DemoStatus, DemoTriggerResult, Dri
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 const API_BASE = import.meta.env.VITE_API_BASE ?? "";
-const WRITE_TOKEN_KEY = "digilegacy.writeToken";
 
 function readWriteToken(): string {
   if (typeof window === "undefined") return "";

@@ -37,6 +37,7 @@ const pendingLabel = ref("");
 const activeRunId = ref("");
 const activeApproval = ref<Approval | null>(null);
 const approveBusy = ref(false);
+const hasWriteToken = ref(platformClient.getWriteToken().trim() !== "");
 const RING_RADIUS = 50;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
@@ -318,6 +319,11 @@ async function loadPendingApproval(runId: string) {
   }
 }
 
+function demoFailure(envelope: { code: string; message?: string }): string {
+  if (envelope.code === "AUTH_REQUIRED") return t("overview.demo.authRequired");
+  return t("overview.demo.error", { message: envelope.message || envelope.code });
+}
+
 async function loadSample() {
   if (demoBusy.value) return;
   demoBusy.value = "load";
@@ -333,7 +339,7 @@ async function loadSample() {
     activeRunId.value = "";
     await Promise.all([loadCheckup(), loadHandoff(), reload()]);
   } else {
-    demoError.value = t("overview.demo.error", { message: envelope.message || envelope.code });
+    demoError.value = demoFailure(envelope);
   }
   demoBusy.value = "";
 }
@@ -353,7 +359,7 @@ async function resetSample() {
     activeRunId.value = "";
     await Promise.all([loadCheckup(), loadHandoff(), reload()]);
   } else {
-    demoError.value = t("overview.demo.error", { message: envelope.message || envelope.code });
+    demoError.value = demoFailure(envelope);
   }
   demoBusy.value = "";
 }
@@ -368,7 +374,7 @@ async function triggerSample() {
     await Promise.all([loadDemo(), loadHandoff(), reload()]);
     if (demo.value) demo.value = { ...demo.value, triggered: true, familyPath: envelope.data.familyPath };
   } else {
-    demoError.value = t("overview.demo.error", { message: envelope.message || envelope.code });
+    demoError.value = demoFailure(envelope);
   }
   demoBusy.value = "";
 }
@@ -578,12 +584,19 @@ onMounted(() => {
           <span class="demo-kicker">{{ t("overview.demo.eyebrow") }}</span>
           <h2 id="demo-welcome-title">{{ t("overview.demo.welcomeTitle") }}</h2>
           <p>{{ t("overview.demo.welcomeDesc") }}</p>
+          <p v-if="!hasWriteToken" class="demo-auth-hint">{{ t("overview.demo.authMissing") }}</p>
           <p v-if="demoError" class="inline-error" role="alert">{{ demoError }}</p>
         </div>
         <div class="demo-actions">
           <AppButton variant="primary" :disabled="demoBusy !== ''" @click="loadSample">
             {{ demoBusy === "load" ? t("overview.demo.loading") : t("overview.demo.load") }}
           </AppButton>
+          <button type="button" class="visual-link" @click="router.push('/assets')">
+            {{ t("overview.demo.startOwn") }}
+          </button>
+          <button v-if="!hasWriteToken" type="button" class="visual-link" @click="router.push('/settings/security')">
+            {{ t("overview.demo.openSettings") }}
+          </button>
         </div>
       </section>
 
@@ -995,6 +1008,17 @@ onMounted(() => {
   color: var(--muted-strong);
   font-size: 14px;
   line-height: 1.65;
+}
+
+.demo-panel .demo-auth-hint {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--amber);
+  border-radius: 6px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .demo-actions {

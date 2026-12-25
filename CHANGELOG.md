@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.0.42] - 2026-12-25
+
+### Added
+
+- **Same-origin Web console in the API server.** `digilegacy-server` now serves the built SPA from the same port as `/api` (`DIGILEGACY_WEB_DIR`, else installed `<prefix>/web`, else `web/dist`). Local installs open `http://127.0.0.1:8787/` without nginx. Unknown `/api/*` and `/family/*` keep their existing contracts; extensionless GETs fall back to `index.html`; `/assets/*` gets long-lived immutable cache headers and missing files return 404. Paths containing `..`, `.`, `%` or `\\` are rejected, canonicalization blocks symlink escapes, and non-GET/HEAD returns 405.
+- **Local quick-start sign-in link.** `packaging/start.sh` prints the Web URL plus `#token=<write token>` (and opens it with `xdg-open` on desktop sessions; `--no-open` disables that). Calling start while already running also prints the link. The token stays in `sessionStorage`; a tiny `bootstrapToken` module runs before Vue Router reads the location so the fragment is removed from the address bar and route resolution is not affected.
+- **First-run guidance.** The empty-workspace welcome card adds a "从空白开始：登记第一项资产" action. If the browser has no write token, it shows a plain-language hint and a link to Settings → Security & data, and a failed demo action maps `AUTH_REQUIRED` to the same friendly message instead of exposing the raw Authorization error.
+
+### Changed
+
+- **Packaging and install docs.** Release quick-start instructions now use `install.sh` + `digilegacy-start` + the printed local link. `packaging/README.md`, both install docs and both runbooks describe same-origin Web hosting and `DIGILEGACY_WEB_DIR`; the stale `schemaVersion: 19 / 32 tables` references are corrected to **v22 / 34 tables**. `tools/package/clean_drill.py` now verifies the rendered console, SPA fallback, hashed asset, missing-asset 404, start script's local link and an authenticated `demo.load` over HTTP; `tools/verify.sh` also compiles `tools/visual/quick_start.py`.
+- **Version and budgets.** Workspace/Web versions move to 0.0.42; contracts stay at 67 commands / 23 tools / 87 schemas / 21 error codes and schema v22 / 34 tables. Bundle budget: JS gzip 151 → 152 KB, total 182 → 183 KB; entry 126.55/128 KB, max route 24.63/26 KB (OverviewView), CSS 31.06/32 KB.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **241 Rust + 120 Web tests in 22 files**, fmt/clippy/typecheck/build clean, budget OK (entry 126.55/128 KB, vendor 101.83/130 KB, route max 24.63/26 KB, JS gzip 151.22/152 KB, CSS gzip 31.06/32 KB, total 182.29/183 KB).
+- Real API + Chromium quick-start (`tools/visual/quick_start.py`): a bare visit shows the friendly no-token hint and a friendly demo error; opening `/#token=…` stores the token in `sessionStorage`, removes `token=` from the URL (`/overview`), shows the blank-start action, and loads the sample family at checkup **81** with zero console errors. Evidence: `docs/operations/measurements/quick-start-0.0.42-2026-12-25.json`; screenshots `docs/assets/screenshots/0.0.42/`.
+- Unit coverage: server test for same-origin SPA/assets/traversal/404 contract; Web tests for fragment/query token consumption, address-bar cleanup and no-op behavior.
+- Archive: `packages/digilegacy-0.0.42-linux-x86_64.tar.gz` (sha256 `cd8abad0a458a1c16ef4e348ac7dacad4df40930be28ea2a1133cbd7012e2e46`; sidecar `.sha256` authoritative). Clean-host drill **14/14 PASS** — includes same-origin Web, SPA fallback, hashed asset, missing-asset 404, local sign-in link and authenticated demo load; evidence: `docs/operations/measurements/install-0.0.42-2026-12-25.json`. Installed-package quick-start browser run also passes against port 8791.
+
+### Boundary
+
+- Local quick-start still targets Linux x86_64 release archives; no Windows/macOS native package or hosted public demo is added in 0.0.42.
+- The printed local link contains the write token in the URL fragment. The fragment is not sent to the server and is removed from the address bar immediately, but it briefly appears in the terminal/browser; only use it on a trusted machine and never forward it. Public deployments should keep using nginx/TLS and a secret token.
+- Static hosting serves one Web root; there is no multi-tenant hosting or per-user login added.
+
 ## [0.0.41] - 2026-12-25
 
 ### Added

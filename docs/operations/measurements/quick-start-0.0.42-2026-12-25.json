@@ -1,0 +1,21 @@
+{
+  "version": "0.0.42",
+  "base": "http://127.0.0.1:8791",
+  "capturedAt": "2026-12-25T08:25:02.828150+00:00",
+  "bareVisit": {
+    "authHintVisible": true,
+    "authHintText": "尚未连接本机写令牌：从安装目录重新运行 digilegacy-start，打开带登录的本地入口；或到设置 → 安全与数据粘贴写令牌。",
+    "errorText": "当前浏览器还没有写令牌，操作未执行。请用 digilegacy-start 打开的本地入口，或到设置 → 安全与数据填写令牌。",
+    "friendlyError": true
+  },
+  "tokenLink": {
+    "urlAfterLoad": "http://127.0.0.1:8791/overview",
+    "tokenRemovedFromUrl": true,
+    "storedInSession": true,
+    "startOwnVisible": true,
+    "authHintVisible": false,
+    "checkupScore": "81"
+  },
+  "consoleErrors": [],
+  "pass": true
+}

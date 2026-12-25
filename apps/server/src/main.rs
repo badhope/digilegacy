@@ -11,7 +11,7 @@ mod local_models;
 use axum::{
     body::Body,
     extract::{DefaultBodyLimit, Json, Path, Query, Request, State},
-    http::{header, HeaderMap, StatusCode},
+    http::{header, HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri},
     middleware::{self, Next},
     response::{
         sse::{Event, KeepAlive, Sse},
@@ -27,6 +27,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::convert::Infallible;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -37,6 +38,7 @@ pub struct AppState {
     pub app: Arc<Application>,
     pub write_token: Option<String>,
     pub metrics: Arc<Metrics>,
+    pub web_dir: Option<PathBuf>,
 }
 
 const LATENCY_BOUNDS_MS: [u64; 12] = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000];
@@ -174,10 +176,17 @@ async fn main() {
     } else {
         info!("Platform API write token not configured; write routes stay closed");
     }
+    let web_dir = resolve_web_dir();
+    if let Some(dir) = &web_dir {
+        info!(path = %dir.display(), "serving Web console from the same origin");
+    } else {
+        info!("Web console static files not found; API-only mode");
+    }
     let app = router(AppState {
         app: application,
         write_token,
         metrics: Arc::new(Metrics::new()),
+        web_dir,
     });
     let addr: SocketAddr = std::env::var("DIGILEGACY_BIND")
         .unwrap_or_else(|_| "127.0.0.1:8787".to_string())
@@ -297,7 +306,7 @@ pub fn router(state: AppState) -> Router {
             post(agent_approval_decide),
         )
         .route("/api/v1/invoke", post(invoke))
-        .fallback(not_found)
+        .fallback(static_web_or_not_found)
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
         .layer(middleware::from_fn_with_state(metrics, track_metrics))
         .with_state(state)
@@ -1183,6 +1192,154 @@ async fn not_found() -> impl IntoResponse {
     )
 }
 
+/// Locate the built Web console. Explicit env wins; otherwise use the
+/// `<prefix>/bin/../web` layout created by `packaging/install.sh`, then the
+/// repository's `web/dist` for local development.
+fn resolve_web_dir() -> Option<PathBuf> {
+    if let Ok(value) = std::env::var("DIGILEGACY_WEB_DIR") {
+        let dir = PathBuf::from(value);
+        if dir.join("index.html").is_file() {
+            return Some(dir);
+        }
+        info!(path = %dir.display(), "DIGILEGACY_WEB_DIR has no index.html; Web console disabled");
+        return None;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(bin_dir) = exe.parent() {
+            let installed = bin_dir.join("..").join("web");
+            if installed.join("index.html").is_file() {
+                return Some(installed);
+            }
+        }
+    }
+    let dev = PathBuf::from("web").join("dist");
+    if dev.join("index.html").is_file() {
+        return Some(dev);
+    }
+    None
+}
+
+fn static_mime(path: &std::path::Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "html" | "htm" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" | "map" | "webmanifest" => "application/json; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "ico" => "image/x-icon",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "wasm" => "application/wasm",
+        "txt" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Serve the built SPA from the same origin as the API so a local install works
+/// at `http://127.0.0.1:8787/` without nginx. Unknown `/api/*` and `/family/*`
+/// paths keep the JSON/HTML contracts; extensionless GETs fall back to
+/// `index.html` for Vue history routes. Any `..`, `.`, `%` or backslash is
+/// rejected before joining with the Web root, and canonicalization prevents
+/// symlinks from escaping it.
+async fn static_web_or_not_found(
+    State(state): State<AppState>,
+    method: Method,
+    uri: Uri,
+) -> Response {
+    let path = uri.path();
+    if path.starts_with("/api/")
+        || path == "/api"
+        || path.starts_with("/family/")
+        || path == "/family"
+    {
+        return not_found().await.into_response();
+    }
+    let Some(root) = state.web_dir.as_deref() else {
+        return not_found().await.into_response();
+    };
+    if method != Method::GET && method != Method::HEAD {
+        return (
+            StatusCode::METHOD_NOT_ALLOWED,
+            [(header::ALLOW, "GET, HEAD")],
+            Json(Envelope::<Value>::err(PlatformError::new(
+                "METHOD_NOT_ALLOWED",
+                "静态资源只支持 GET/HEAD",
+            ))),
+        )
+            .into_response();
+    }
+    let relative = path.trim_start_matches('/');
+    if relative.contains('%')
+        || relative.contains('\\')
+        || relative.contains('\0')
+        || relative
+            .split('/')
+            .any(|segment| segment == ".." || segment == ".")
+    {
+        return (StatusCode::NOT_FOUND, "Not Found").into_response();
+    }
+    let last = relative.rsplit('/').next().unwrap_or("");
+    let has_extension = last.contains('.');
+    let candidate = if relative.is_empty() {
+        root.join("index.html")
+    } else if has_extension {
+        root.join(relative)
+    } else {
+        root.join("index.html")
+    };
+    let Ok(root_canon) = tokio::fs::canonicalize(root).await else {
+        return not_found().await.into_response();
+    };
+    let Ok(file_canon) = tokio::fs::canonicalize(&candidate).await else {
+        return not_found().await.into_response();
+    };
+    if !file_canon.starts_with(&root_canon) || !file_canon.is_file() {
+        return (StatusCode::NOT_FOUND, "Not Found").into_response();
+    }
+    let Ok(bytes) = tokio::fs::read(&file_canon).await else {
+        return (StatusCode::NOT_FOUND, "Not Found").into_response();
+    };
+    let is_index = file_canon.file_name().and_then(|value| value.to_str()) == Some("index.html");
+    let cache = if is_index {
+        "no-cache"
+    } else if relative.starts_with("assets/") {
+        "public, max-age=31536000, immutable"
+    } else {
+        "public, max-age=3600"
+    };
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(static_mime(&file_canon)),
+    );
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    headers.insert(
+        HeaderName::from_static("x-content-type-options"),
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        HeaderName::from_static("referrer-policy"),
+        HeaderValue::from_static("same-origin"),
+    );
+    let body = if method == Method::HEAD {
+        Body::empty()
+    } else {
+        Body::from(bytes)
+    };
+    (StatusCode::OK, headers, body).into_response()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1203,6 +1360,7 @@ mod tests {
             app: Arc::new(app),
             write_token: token.map(str::to_string),
             metrics: Arc::new(Metrics::new()),
+            web_dir: None,
         }
     }
 
@@ -1221,6 +1379,121 @@ mod tests {
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         let Json(envelope) = metrics_snapshot(State(state)).await;
         assert_eq!(envelope.data.unwrap()["requests"]["total"], 1);
+    }
+
+    #[tokio::test]
+    async fn same_origin_web_console_serves_spa_and_assets_safely() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("digilegacy-web-{}-{stamp}", std::process::id()));
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        std::fs::write(
+            root.join("index.html"),
+            "<!doctype html><div id=\"app\"></div>",
+        )
+        .unwrap();
+        std::fs::write(root.join("assets/app-abc.js"), "console.log('ok')").unwrap();
+        let mut state = test_app();
+        state.web_dir = Some(root.clone());
+        let app = router(state);
+
+        let index = app
+            .clone()
+            .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(index.status(), StatusCode::OK);
+        assert_eq!(
+            index.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/html; charset=utf-8"
+        );
+        assert_eq!(
+            index.headers().get(header::CACHE_CONTROL).unwrap(),
+            "no-cache"
+        );
+        let body = axum::body::to_bytes(index.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        assert!(String::from_utf8_lossy(&body).contains("id=\"app\""));
+
+        let spa = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/overview")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(spa.status(), StatusCode::OK);
+        assert_eq!(
+            spa.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/html; charset=utf-8"
+        );
+
+        let asset = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/assets/app-abc.js")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(asset.status(), StatusCode::OK);
+        assert_eq!(
+            asset.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/javascript; charset=utf-8"
+        );
+        assert_eq!(
+            asset.headers().get(header::CACHE_CONTROL).unwrap(),
+            "public, max-age=31536000, immutable"
+        );
+
+        let missing_asset = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/assets/missing.js")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(missing_asset.status(), StatusCode::NOT_FOUND);
+
+        let traversal = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/..%2f..%2fetc/passwd")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(traversal.status(), StatusCode::NOT_FOUND);
+
+        let api_missing = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/missing")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(api_missing.status(), StatusCode::NOT_FOUND);
+        assert_eq!(
+            api_missing.headers().get(header::CONTENT_TYPE).unwrap(),
+            "application/json"
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[tokio::test]

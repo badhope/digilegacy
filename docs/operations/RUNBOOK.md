@@ -14,7 +14,8 @@ in a repository, shell history or the unit file.
 | `DIGILEGACY_DB` | Recommended | Absolute database path, e.g. `/var/lib/digilegacy/digilegacy.db`. Defaults to `data/digilegacy.db` relative to the working directory. |
 | `DIGILEGACY_DB_KEY_FILE` | For encrypted deployments | 32-byte SQLCipher key file. Losing it makes the database unreadable; back it up separately from the database. |
 | `DIGILEGACY_CONFIG_KEY_FILE` | Optional | Separate key for encrypted connection config. If absent, a domain key is derived from the database key. |
-| `DIGILEGACY_BIND` | Yes | API bind address, default `127.0.0.1:8787`. Use a reverse proxy for remote access. |
+| `DIGILEGACY_BIND` | Yes | API and Web console bind address, default `127.0.0.1:8787`. Use a reverse proxy for public remote access. |
+| `DIGILEGACY_WEB_DIR` | Optional | Built Web console directory; defaults to the installed `<prefix>/web` or source `web/dist`. Without it the server stays API-only. |
 | `DIGILEGACY_API_TOKEN` | For writes | Bearer token required by write routes. Without it, write routes stay closed. |
 | `DIGILEGACY_ALLOW_PRIVATE_NETWORK` | Only for LAN integrations | `1`, `true` or `yes` allows private-network outbound URLs after DNS resolution. Cloud metadata remains blocked. |
 | `DIGILEGACY_OUTBOUND_ALLOWLIST` | Optional | Comma-separated host allowlist, e.g. `smtp.example.com,*.feishu.cn`. When set, all other outbound hosts are refused before DNS resolution. |
@@ -68,9 +69,15 @@ Health check:
 curl -fsS http://127.0.0.1:8787/api/v1/health
 ```
 
-Expected fields include `success: true`, `schemaVersion: 19` and `tables: 32`.
+Expected fields include `success: true`, `schemaVersion: 22` and `tables: 34`.
 A health response proves the process can open the store; it does not prove the
 write token or outbound integrations work.
+
+**Local quick start:** after the release package's `digilegacy-start`, the API
+serves `<prefix>/web` from the same origin and prints `http://127.0.0.1:8787/`
+plus a local sign-in link (`#token=…`, kept only in the browser session and
+removed from the address bar). Local use needs no nginx; public deployments
+should still terminate TLS and proxy both `/api/` and `/family/`.
 
 ## Daily checks
 

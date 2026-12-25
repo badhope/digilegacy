@@ -15,10 +15,18 @@ Self-hosted digital legacy planning for the accounts, files and property you lea
 - **Handoff checkup and demo mode (0.0.40).** The overview scores handoff readiness from real records (100 points minus 25 per critical gap, 8 per warning, 3 per note), lists findings with severity bars, and lets the Agent propose a field-level fix that only runs after you approve it. A one-click sample family walks through checkup → approval → simulated trigger → zero-account family page in about three minutes and can be reset at any time.
 - **Automation.** An Agent that can read, plan and draft. Any action that changes data waits for human approval.
 - **Operations.** Encrypted connections, notification channels, background jobs and an audit hash chain. Checkpoints can be created, verified, downloaded and scheduled for restore from the console or HTTP API.
+- **Ready out of the box (0.0.42).** The API serves the Web console from the same origin. `digilegacy-start` prints a local sign-in link carrying the write token in the URL fragment (`#token=…`, kept only in the browser session and removed from the address bar) and opens the browser on desktop sessions. Local use no longer needs nginx; a bare visit without a token shows a plain-language hint instead of a raw auth error.
 
 Sensitive fields are encrypted before they reach the database, and exports are blocked while the vault is locked.
 
 ## Screenshots
+
+**Ready out of the box (0.0.42)**
+
+| Bare visit without a token | Console after the local sign-in link | Sample family loaded |
+| :---: | :---: | :---: |
+| ![Plain-language hint when a bare local visit has no write token](docs/assets/screenshots/0.0.42/01-bare-visit-hint.png) | ![Console after the local link connected this browser session](docs/assets/screenshots/0.0.42/02-quick-start.png) | ![Sample family loaded with checkup score 81](docs/assets/screenshots/0.0.42/03-loaded-with-token.png) |
+| No raw technical error; explains how to connect | Token removed from the address bar and writes work | Checkup 81 proves the one-click demo path |
 
 **Offline family handoff pack (0.0.41)**
 
@@ -97,7 +105,7 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 | ![Asset detail with valuation basis and beneficiary](docs/assets/screenshots/0.0.34/asset-detail.png) | ![Permanent delete confirmation for an archived asset](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | Valuation basis, ownership and beneficiary details | Permanent delete after archive, with confirmation |
 
-Screens taken from the 0.0.41, 0.0.40, 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
+Screens taken from the 0.0.42, 0.0.41, 0.0.40, 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
 
 ## How it works
 
@@ -118,7 +126,18 @@ Every entry point calls the same command layer. Commands are declared once in `c
 
 ## Quick start
 
-You need Rust, Node.js and a C toolchain for SQLCipher.
+**Release package (recommended, ready to use):** unpack the Linux x86_64 archive, run the installer and start script; no nginx required:
+
+```bash
+tar -xzf digilegacy-0.0.42-linux-x86_64.tar.gz
+cd digilegacy-0.0.42
+./install.sh --prefix "$HOME/digilegacy" --data-dir "$HOME/digilegacy-data"
+"$HOME/digilegacy/bin/digilegacy-start"
+```
+
+The start script prints `http://127.0.0.1:8787/` and a local sign-in link that connects the browser session automatically; it opens the browser on desktop sessions. Add `--no-open` to only print the address and local link.
+
+**From source:** you need Rust, Node.js and a C toolchain for SQLCipher.
 
 ```bash
 node tools/generate.mjs

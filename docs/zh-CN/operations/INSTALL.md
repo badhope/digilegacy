@@ -13,11 +13,13 @@
 ## 全新安装
 
 ```bash
-tar -xzf packages/digilegacy-0.0.19-linux-x86_64.tar.gz -C /tmp
-cd /tmp/digilegacy-0.0.19
+tar -xzf packages/digilegacy-0.0.42-linux-x86_64.tar.gz -C /tmp
+cd /tmp/digilegacy-0.0.42
 ./install.sh --prefix /opt/digilegacy --data-dir /var/lib/digilegacy
 /opt/digilegacy/bin/digilegacy-start
 ```
+
+`digilegacy-start` 会打印 Web 地址与本机登录链接（`http://127.0.0.1:8787/#token=…`），并在有桌面环境时自动用 `xdg-open` 打开；令牌只存在当前浏览器会话，打开后立即从地址栏移除。终端里的本机链接包含写令牌，不要转发。加 `--no-open` 可禁止自动打开浏览器。
 
 安装脚本可重复执行用于升级：替换二进制、Web 资源、内容与文档，但保留 `etc/digilegacy.env` 和数据目录。写令牌只生成一次，且不打印。
 
@@ -25,9 +27,9 @@ cd /tmp/digilegacy-0.0.19
 
 ## Web 控制台
 
-API 不直接托管 SPA，需要反向代理：
+默认情况下，API 服务会从同源直接托管构建好的 Web 控制台：安装布局下自动寻找 `<prefix>/web`，也支持 `DIGILEGACY_WEB_DIR` 指定目录。本机使用不需要 nginx，启动后打开 `http://127.0.0.1:8787/` 即可；未知的 `/api/*` 仍返回 JSON 404，未知的 `/family/*` 走原有 HTML 契约，前端 history 路由回退到 `index.html`，`/assets/*` 缺失返回 404 且带长期缓存。
 
-可直接修改的同源 server 块随包提供：`<prefix>/share/nginx/digilegacy.conf.example`（源码位置 `packaging/nginx/digilegacy.conf.example`）。把 `root` 指向安装后的 `web/` 目录，并保持 `/api/` 同源。简化示例如下：
+公网 HTTPS 部署仍可使用同源 nginx 样例：`<prefix>/share/nginx/digilegacy.conf.example`（源码位置 `packaging/nginx/digilegacy.conf.example`），把 `root` 指向安装后的 `web/` 目录，并同时代理 `/api/` 与 `/family/`。简化示例如下：
 
 ```nginx
 server {
@@ -46,10 +48,18 @@ server {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
   }
+
+  location /family/ {
+    proxy_pass http://127.0.0.1:8787;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
 }
 ```
 
 控制台按同源 `/api` 调用；除非明确补了 CORS，不要把 `VITE_API_BASE` 指向另一个源。示例已在 nginx 1.18.0 实测：`/`、`/settings`、`/api/v1/health` 与哈希资源均返回 200，安全/缓存头与样例一致；证据 `docs/operations/measurements/proxy-2026-11-20.json`。
+
+> 安全提示：`#token=` 片段不会发往服务端，且前端读取后会从地址栏移除；但它仍会短暂出现在浏览器地址栏/历史与终端输出中。只在受信任的本机终端使用 `digilegacy-start` 打印的登录链接，不要放进聊天群、工单或截屏。若部署在无法信任本机其他用户的共享主机，请关闭自动打开并使用设置页手动粘贴令牌。
 
 ## 导出与检查点
 

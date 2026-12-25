@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.0.42] - 2026-12-25
+
+### 新增
+
+- **API 同端口托管 Web 控制台。** `digilegacy-server` 现在把构建好的 SPA 与 `/api` 从同一端口提供（优先 `DIGILEGACY_WEB_DIR`，其次安装布局 `<prefix>/web`，再次源码 `web/dist`）。本机安装后直接打开 `http://127.0.0.1:8787/`，不再需要 nginx。未知 `/api/*` 与 `/family/*` 保持原有契约；无扩展名的 GET 回退 `index.html`；`/assets/*` 带长期不可变缓存头、缺失返回 404；含 `..`、`.`、`%` 或反斜杠的路径直接拒绝，canonicalize 阻止符号链接逃逸，非 GET/HEAD 返回 405。
+- **本机即开即用登录链接。** `packaging/start.sh` 打印 Web 地址和带 `#token=<写令牌>` 的本机入口链接，有桌面环境时自动用 `xdg-open` 打开（`--no-open` 可关闭）；服务已运行时再次启动也会打印该链接。令牌只存 `sessionStorage`；`bootstrapToken` 模块在 Vue Router 读取地址前执行，读取后立刻从地址栏移除片段，不影响路由解析。
+- **首次使用引导。** 空库欢迎卡新增「从空白开始：登记第一项资产」；浏览器没有写令牌时显示人话提示和「去设置 → 安全与数据」入口；演示操作遇到 `AUTH_REQUIRED` 也会翻译成同一句提示，不再露出原始 Authorization 错误。
+
+### 变更
+
+- **打包与安装文档。** 发布包快速开始改为 `install.sh` → `digilegacy-start` → 打开打印的本机链接；`packaging/README.md`、中英文安装文档与运行手册都补充同源托管与 `DIGILEGACY_WEB_DIR`，并把过期的 `schemaVersion: 19 / 32 tables` 更正为 **v22 / 34 tables**。`tools/package/clean_drill.py` 新增对 Web 首页、SPA 回退、哈希资源、缺失资源 404、启动脚本本机链接与带令牌 `demo.load` 的检查；`tools/verify.sh` 一并编译 `tools/visual/quick_start.py`。
+- **版本与预算。** 工作区与 Web 版本升到 0.0.42；契约仍为 67 命令 / 23 工具 / 87 schema / 21 错误码，schema v22 / 34 表不变。体积预算：JS gzip 151 → 152 KB、总 182 → 183 KB；入口 126.55/128 KB、单路由最大 24.63/26 KB（OverviewView）、CSS 31.06/32 KB。
+
+### 验证
+
+- `./tools/verify.sh` exit 0：**241 Rust + 120 Web（22 文件）** 测试通过，fmt/clippy/typecheck/build 干净，预算 OK（入口 126.55/128 KB、vendor 101.83/130 KB、单路由最大 24.63/26 KB、JS gzip 151.22/152 KB、CSS 31.06/32 KB、总 182.29/183 KB）。
+- 真实 API + Chromium 本机入口验收（`tools/visual/quick_start.py`）：裸访问显示无令牌人话提示，演示按钮给出友好错误；打开 `/#token=…` 后令牌进入 `sessionStorage`、地址栏移除 `token=` 并跳到 `/overview`、出现“从空白开始”入口、载入样例家庭体检 **81** 分，零控制台错误。证据 `docs/operations/measurements/quick-start-0.0.42-2026-12-25.json`，截图 `docs/assets/screenshots/0.0.42/`。
+- 单元测试：服务端覆盖同源 SPA/资源/路径穿越/404 契约；Web 覆盖 fragment/query 令牌消费、地址栏清理与无令牌无操作。
+- 归档 `packages/digilegacy-0.0.42-linux-x86_64.tar.gz`（sha256 `cd8abad0a458a1c16ef4e348ac7dacad4df40930be28ea2a1133cbd7012e2e46`，同目录 `.sha256` 为准）；干净机演练 **14/14 PASS**——包含同源 Web、SPA 回退、哈希资源、缺失资源 404、启动脚本本机链接与带令牌 demo.load；证据 `docs/operations/measurements/install-0.0.42-2026-12-25.json`。已安装发布包上的 quick-start 浏览器验收也通过（端口 8791）。
+
+### 边界
+
+- 本机即开即用仍面向 Linux x86_64 发布包；0.0.42 不含 Windows/macOS 原生包或公开托管演示站。
+- 启动脚本打印的本机链接把写令牌放在 URL fragment 中；片段不会发往服务端且读取后立即从地址栏移除，但仍会短暂出现在终端/浏览器里，只能在受信任机器使用、不要转发；公网部署仍应使用 nginx/TLS 与秘密令牌。
+- 静态托管只服务一个 Web 根目录，未新增多租户或每用户登录。
+
 ## [0.0.41] - 2026-12-25
 
 ### 新增

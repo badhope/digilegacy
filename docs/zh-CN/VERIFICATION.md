@@ -48,6 +48,15 @@
 8. Web `npm run build`
 9. `node tools/bench/web-budget.mjs`
 
+## 0.0.42 本机即开即用：同端口托管 Web 与自动连接（2026-12-25）
+
+- **同源托管。** `digilegacy-server` 的 fallback 直接服务 `<prefix>/web`（或 `DIGILEGACY_WEB_DIR` / 源码 `web/dist`），`/` 与 `/overview` 返回 `index.html`，`/assets/*` 返回哈希资源与长期缓存头，缺失资源 404、路径穿越 404、`/api/*` 保持 JSON 404；非 GET/HEAD 返回 405。服务端单测 `same_origin_web_console_serves_spa_and_assets_safely` 通过。
+- **启动与人话引导。** `packaging/start.sh` 打印并（桌面环境）打开 `http://127.0.0.1:8787/#token=…`；`web/src/platform/bootstrapToken.ts` 在 Router 初始化前消费 fragment、写入 sessionStorage 并从地址栏移除；`main.ts` 保证执行顺序；空库欢迎卡新增“从空白开始”，无令牌时显示人话提示并把 `AUTH_REQUIRED` 映射为友好错误。新增 3 个 Web 单测。
+- **真实 API + Chromium 本机入口验收**（`tools/visual/quick_start.py`）：裸访问显示无令牌提示与友好错误；打开 `/#token=local-test-token` 后地址变为 `/overview`、令牌进入 sessionStorage、出现“从空白开始”、载入样例家庭体检 81 分，零控制台错误。证据：`docs/operations/measurements/quick-start-0.0.42-2026-12-25.json`；截图 `docs/assets/screenshots/0.0.42/`。
+- **门禁与预算。** `./tools/verify.sh` exit 0：**241 Rust + 120 Web（22 文件）**；67 命令 / 23 工具 / 87 schema / 21 错误码；schema v22 / 34 表；入口 126.55/128 KB，vendor 101.83/130 KB，单路由最大 24.63/26 KB（OverviewView），JS gzip 151.22/152 KB，CSS gzip 31.06/32 KB，总 182.29/183 KB。
+- **文档事实修正。** 安装文档、运行手册与打包 README 统一说明同源托管、`DIGILEGACY_WEB_DIR` 与 `--no-open`，并把过期的 `schemaVersion: 19 / 32 tables` 更正为 v22 / 34 表。
+- **归档与干净机。** `packages/digilegacy-0.0.42-linux-x86_64.tar.gz`（sha256 `cd8abad0a458a1c16ef4e348ac7dacad4df40930be28ea2a1133cbd7012e2e46`；同目录 `.sha256` 为准）；干净机演练 **14/14 PASS**（同源 Web 首页 / `/overview` 回退 / 哈希资源 200 / 缺失资源 404 / 启动脚本本机链接 / 带令牌 `demo.load`），证据 `docs/operations/measurements/install-0.0.42-2026-12-25.json`。已安装发布包上的 quick-start 浏览器验收也通过。
+
 ## 0.0.41 离线家庭交接包（2026-12-25）
 
 - **导出类型 `handoff`。** `deliver.export` 新增单文件、零脚本、可打印的离线家庭交接包（`digilegacy-handoff-<时间戳>.html`），含持有人、资产构成、继承人联系人、四份交付物与打印样式。`handoff_offline_page` 使用独立的边界文案：标注"离线副本"，不会随记录修改或链接撤销自动更新。单测 `handoff_export_is_a_self_contained_script_free_pack` 及 `handoff_page_escapes_holder_input_and_marks_boundaries` 中的离线文案断言通过。

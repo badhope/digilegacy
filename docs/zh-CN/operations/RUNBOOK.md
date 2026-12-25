@@ -11,7 +11,8 @@
 | `DIGILEGACY_DB` | 建议 | 数据库绝对路径，例如 `/var/lib/digilegacy/digilegacy.db`；默认相对工作目录的 `data/digilegacy.db`。 |
 | `DIGILEGACY_DB_KEY_FILE` | 加密部署必需 | 32 字节 SQLCipher 密钥文件。丢失后数据库无法解密；必须与数据库分开备份。 |
 | `DIGILEGACY_CONFIG_KEY_FILE` | 可选 | 连接配置的独立密钥。缺省时从数据库密钥派生域密钥。 |
-| `DIGILEGACY_BIND` | 是 | API 绑定地址，默认 `127.0.0.1:8787`；远程访问应经反向代理。 |
+| `DIGILEGACY_BIND` | 是 | API 与 Web 控制台的绑定地址，默认 `127.0.0.1:8787`；远程访问应经反向代理。 |
+| `DIGILEGACY_WEB_DIR` | 可选 | 构建好的 Web 控制台目录；缺省自动寻找安装布局 `<prefix>/web` 或源码目录 `web/dist`。找不到时仅提供 API。 |
 | `DIGILEGACY_API_TOKEN` | 写入需要 | 写路由的 Bearer token。未配置时写路由保持关闭。 |
 | `DIGILEGACY_ALLOW_PRIVATE_NETWORK` | 仅 LAN 集成 | `1`、`true` 或 `yes` 放行 DNS 解析后的私网地址；云元数据始终拒绝。 |
 | `DIGILEGACY_OUTBOUND_ALLOWLIST` | 可选 | 逗号分隔的主机 allowlist，例如 `smtp.example.com,*.feishu.cn`；设置后其他出站主机在 DNS 解析前即拒绝。 |
@@ -52,7 +53,9 @@ exec /opt/digilegacy/bin/digilegacy-server
 curl -fsS http://127.0.0.1:8787/api/v1/health
 ```
 
-期望包含 `success: true`、`schemaVersion: 19`、`tables: 32`。健康响应只证明进程能打开存储，不证明写 token 或外部集成可用。
+期望包含 `success: true`、`schemaVersion: 22`、`tables: 34`。健康响应只证明进程能打开存储，不证明写 token 或外部集成可用。
+
+**本机直接打开：** 发布包运行 `digilegacy-start` 后，API 会从同源托管 `<prefix>/web`，终端打印 `http://127.0.0.1:8787/` 与本机登录链接（`#token=…`，只在当前浏览器会话生效、读取后从地址栏移除）。本机使用不需要 nginx；公网部署仍建议用 nginx 终止 TLS 并代理 `/api/` 与 `/family/`。
 
 ## 日常检查
 

@@ -17,11 +17,17 @@ verification gate.
 ## Fresh install
 
 ```bash
-tar -xzf packages/digilegacy-0.0.19-linux-x86_64.tar.gz -C /tmp
-cd /tmp/digilegacy-0.0.19
+tar -xzf packages/digilegacy-0.0.42-linux-x86_64.tar.gz -C /tmp
+cd /tmp/digilegacy-0.0.42
 ./install.sh --prefix /opt/digilegacy --data-dir /var/lib/digilegacy
 /opt/digilegacy/bin/digilegacy-start
 ```
+
+`digilegacy-start` prints the Web address and a local sign-in link
+(`http://127.0.0.1:8787/#token=…`), and opens it with `xdg-open` when a desktop
+session is available; the console keeps the token in sessionStorage and removes
+it from the address bar. Treat the local link as a secret and do not forward
+it. Pass `--no-open` to skip opening the browser.
 
 The installer is idempotent for an upgrade: it replaces binaries, Web assets,
 content and docs, but keeps `etc/digilegacy.env` and the data directory. It
@@ -33,12 +39,17 @@ LAN integrations or an explicit outbound host list.
 
 ## Web console
 
-The API does not serve the SPA. Put a reverse proxy in front:
+By default the API serves the built console from the same origin: installed
+layouts use `<prefix>/web`, and `DIGILEGACY_WEB_DIR` overrides it. Local use
+needs no nginx; open `http://127.0.0.1:8787/` after start. Unknown `/api/*`
+paths keep the JSON 404 contract, `/family/*` keeps its HTML contract, Vue
+history routes fall back to `index.html`, and missing `/assets/*` files return
+404 with long-lived cache headers for existing assets.
 
-A ready-to-edit same-origin server block ships at
+Public HTTPS deployments can still use the same-origin nginx sample at
 `<prefix>/share/nginx/digilegacy.conf.example` (source:
 `packaging/nginx/digilegacy.conf.example`). Set `root` to the installed `web/`
-directory and keep `/api/` on the same origin. The abbreviated example is:
+directory and proxy both `/api/` and `/family/`. The abbreviated example is:
 
 ```nginx
 server {
@@ -57,6 +68,12 @@ server {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
   }
+
+  location /family/ {
+    proxy_pass http://127.0.0.1:8787;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
 }
 ```
 
@@ -65,6 +82,13 @@ different origin unless CORS is added deliberately. The sample was checked with
 nginx 1.18.0: `/`, `/settings`, `/api/v1/health` and a hashed asset all returned
 200, and the security/cache headers matched the sample. Evidence:
 `docs/operations/measurements/proxy-2026-11-20.json`.
+
+> Security note: the `#token=` fragment is never sent to the server and is
+> removed from the address bar after the console reads it, but it briefly
+> appears in the browser/terminal. Only use the local link printed by
+> `digilegacy-start` on a trusted machine and never paste it into chats, tickets
+> or screenshots. On a shared host you do not trust, pass `--no-open` and paste
+> the token manually in Settings.
 
 ## Export and checkpoint
 

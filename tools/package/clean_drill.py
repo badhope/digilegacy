@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import socket
 import stat
@@ -26,7 +27,8 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -71,9 +73,25 @@ def run(cmd: list[str], *, env: dict[str, str], cwd: Path | None = None) -> tupl
     return completed.stdout, elapsed
 
 
-def http_json(url: str, timeout: float = 5.0) -> dict:
-    with urlopen(url, timeout=timeout) as response:
+def http_json(url: str, timeout: float = 5.0, token: str | None = None) -> dict:
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    request = Request(url, headers=headers)
+    with urlopen(request, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
+
+
+def http_text(url: str, timeout: float = 5.0) -> tuple[int, str, dict[str, str]]:
+    with urlopen(url, timeout=timeout) as response:
+        headers = {key.lower(): value for key, value in response.headers.items()}
+        return response.status, response.read().decode("utf-8", errors="replace"), headers
+
+
+def http_status(url: str, timeout: float = 5.0) -> int:
+    try:
+        with urlopen(url, timeout=timeout) as response:
+            return response.status
+    except HTTPError as error:
+        return error.code
 
 
 def main() -> int:
@@ -194,9 +212,46 @@ def main() -> int:
             raise RuntimeError(f"unexpected store shape: {checks['health']}")
         steps.append({"name": "health", "status": "done", "durationMs": 0, "detail": "HTTP /api/v1/health and /api/v1/metrics"})
 
+        web_status, web_html, web_headers = http_text(f"{base}/")
+        spa_status, spa_html, _ = http_text(f"{base}/overview")
+        script_match = re.search(r'src="(/assets/[^"]+\.js)"', web_html)
+        asset_status = http_status(f"{base}{script_match.group(1)}") if script_match else 0
+        missing_asset_status = http_status(f"{base}/assets/missing-clean-drill.js")
+        if web_status != 200 or spa_status != 200 or "id=\"app\"" not in web_html or spa_html != web_html:
+            raise RuntimeError(f"same-origin Web console failed: root={web_status} spa={spa_status}")
+        if "text/html" not in web_headers.get("content-type", ""):
+            raise RuntimeError(f"unexpected Web content type: {web_headers.get('content-type')}")
+        if asset_status != 200 or missing_asset_status != 404:
+            raise RuntimeError(f"asset contract failed: asset={asset_status} missing={missing_asset_status}")
+        if "local sign-in link" not in start_output or "#token=" not in start_output:
+            raise RuntimeError("start script did not print the local sign-in link")
+        checks["webConsole"] = {
+            "rootStatus": web_status,
+            "spaFallbackStatus": spa_status,
+            "hashedAssetStatus": asset_status,
+            "missingAssetStatus": missing_asset_status,
+            "startPrintedLocalLink": True,
+        }
+        steps.append({"name": "web-console", "status": "done", "durationMs": 0, "detail": "same-origin SPA, hashed asset and 404 contract"})
+
         env_file = prefix / "etc" / "digilegacy.env"
         runtime_env = dict(env)
         runtime_env.update(parse_env(env_file))
+        request = Request(
+            f"{base}/api/v1/demo/load",
+            data=b"{}",
+            headers={
+                "Authorization": f"Bearer {runtime_env['DIGILEGACY_API_TOKEN']}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        with urlopen(request, timeout=5.0) as response:
+            demo = json.loads(response.read().decode("utf-8"))
+        if demo.get("code") != "OK":
+            raise RuntimeError(f"demo load through same-origin API failed: {demo.get('code')}")
+        checks["demoLoad"] = {"code": demo.get("code")}
+        steps.append({"name": "demo-load", "status": "done", "durationMs": 0, "detail": "authenticated sample family loaded via HTTP"})
         cli = str(prefix / "bin" / "digilegacy-cli")
         diag_output, diag_ms = run([cli, "diagnostics", "export", "--allow-write", "--json"], env=runtime_env)
         diag = json.loads(diag_output)
@@ -308,8 +363,8 @@ def main() -> int:
             "steps": steps,
             "checks": checks,
             "notes": [
-                "The Web SPA is included but not served by the API; a reverse proxy is required for the console.",
-                "This drill proves install, start, diagnostics export, checkpoint verification, uninstall, key preservation and reinstall.",
+                "The API serves the built Web console from the same origin; no reverse proxy is required for local use.",
+                "This drill proves install, start, Web SPA/asset serving, authenticated demo load, diagnostics export, checkpoint verification, uninstall, key preservation and reinstall.",
                 "Real SMTP/Webhook delivery latency and human screen-reader review remain external acceptance items.",
             ],
         }

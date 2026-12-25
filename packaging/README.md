@@ -9,10 +9,11 @@ the built Web console, policy content and operations docs.
 - A writable install prefix and data directory.
 - `curl` for the readiness check in `digilegacy-start`.
 
-The Web console is a static SPA. Serve `web/` from a reverse proxy and proxy
-`/api/` to the API bind address; do not open `web/index.html` from disk, because
-the console uses same-origin `/api` calls. A same-origin nginx server block is
-included at `share/nginx/digilegacy.conf.example`.
+The API serves the Web console from the same origin by default (it finds
+`<prefix>/web`, or `DIGILEGACY_WEB_DIR`). No reverse proxy is required for
+local use: open `http://127.0.0.1:8787/` after start. For a public HTTPS
+deployment, keep the optional same-origin nginx server block in
+`share/nginx/digilegacy.conf.example` and proxy both `/api/` and `/family/`.
 
 ## Install
 
@@ -20,16 +21,22 @@ included at `share/nginx/digilegacy.conf.example`.
 tar -xzf digilegacy-<version>-linux-x86_64.tar.gz
 cd digilegacy-<version>
 ./install.sh --prefix "$HOME/digilegacy" --data-dir "$HOME/digilegacy-data"
+"$HOME/digilegacy/bin/digilegacy-start"
 ```
 
 The installer:
 
 - copies binaries, Web assets, content, docs and the optional operations tools;
 - creates `etc/digilegacy.env` with mode `0600` and a random write token;
-- creates the data directory and initializes schema v19 plus key files;
+- creates the data directory and initializes the current schema plus key files;
 - never prints the write token.
 
-Read the token when you need it:
+`digilegacy-start` prints the Web address and a **local sign-in link** with the
+token in the URL fragment (`#token=…`); the console consumes it into
+sessionStorage and removes it from the address bar. The fragment is never sent
+to the server, but treat the link as a local secret and do not forward it. On a
+desktop session the script also opens it with `xdg-open`; pass `--no-open` to
+disable that, or read the token manually:
 
 ```bash
 sed -n 's/^DIGILEGACY_API_TOKEN=//p' "$HOME/digilegacy/etc/digilegacy.env"
@@ -40,7 +47,8 @@ sed -n 's/^DIGILEGACY_API_TOKEN=//p' "$HOME/digilegacy/etc/digilegacy.env"
 ```bash
 "$HOME/digilegacy/bin/digilegacy-start"
 "$HOME/digilegacy/bin/digilegacy-cli" health --json
-curl -fsS http://127.0.0.1:8787/api/v1/metrics
+curl -fsS http://127.0.0.1:8787/api/v1/health
+curl -fsS http://127.0.0.1:8787/ | head -5       # same-origin Web console
 "$HOME/digilegacy/bin/digilegacy-stop"
 ```
 

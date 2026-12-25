@@ -804,5 +804,9 @@
   "overview.handoff.demoSandbox": "In demo mode notifications stay as drafts and the family page opens from a local sandbox link.",
   "overview.demo.triggeredMetaSimple": "Notification drafts and trigger events created; no real email was sent, and the family link stays available after reload.",
   "deliverables.kind.handoff": "Offline family handoff pack",
-  "deliverables.kind.handoff.desc": "One self-contained file with every deliverable: works without the server, after a reinstall, or printed."
+  "deliverables.kind.handoff.desc": "One self-contained file with every deliverable: works without the server, after a reinstall, or printed.",
+  "overview.demo.startOwn": "Start from scratch: add your first asset",
+  "overview.demo.authMissing": "No local write token yet: run digilegacy-start again and open its local link, or paste the token in Settings → Security & data.",
+  "overview.demo.openSettings": "Open Settings → Security & data",
+  "overview.demo.authRequired": "This browser has no write token yet, so nothing was changed. Open the local link printed by digilegacy-start, or paste the token in Settings → Security & data."
 }

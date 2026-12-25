@@ -804,5 +804,9 @@
   "overview.handoff.demoSandbox": "演示模式下通知保留为草稿，领取页在本地沙盒直接开放。",
   "overview.demo.triggeredMetaSimple": "已生成通知草稿与触发事件；未向外发送任何邮件，刷新后仍可打开家人领取页。",
   "deliverables.kind.handoff": "离线家庭交接包",
-  "deliverables.kind.handoff.desc": "一个文件带走全部内容：断网、换机、打印出来，家人都能照着办。"
+  "deliverables.kind.handoff.desc": "一个文件带走全部内容：断网、换机、打印出来，家人都能照着办。",
+  "overview.demo.startOwn": "从空白开始：登记第一项资产",
+  "overview.demo.authMissing": "尚未连接本机写令牌：从安装目录重新运行 digilegacy-start，打开带登录的本地入口；或到设置 → 安全与数据粘贴写令牌。",
+  "overview.demo.openSettings": "去设置 → 安全与数据",
+  "overview.demo.authRequired": "当前浏览器还没有写令牌，操作未执行。请用 digilegacy-start 打开的本地入口，或到设置 → 安全与数据填写令牌。"
 }
