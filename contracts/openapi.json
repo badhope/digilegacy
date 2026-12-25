@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DigiLegacy Platform API",
-    "version": "0.0.43",
+    "version": "0.0.44",
     "description": "Generated from contracts/commands.json. Platform API for web, CLI, MCP and agents."
   },
   "servers": [
@@ -5815,6 +5815,7 @@
           "startedAt",
           "finishedAt",
           "result",
+          "scenario",
           "platformCount",
           "checkCount",
           "blockerCount",
@@ -5842,6 +5843,15 @@
               "passed",
               "partial",
               "blocked"
+            ]
+          },
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "general",
+              "phone_unreachable",
+              "hospital",
+              "first_day"
             ]
           },
           "platformCount": {
@@ -5978,6 +5988,16 @@
               "en-US"
             ],
             "default": "zh-CN"
+          },
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "general",
+              "phone_unreachable",
+              "hospital",
+              "first_day"
+            ],
+            "default": "general"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"

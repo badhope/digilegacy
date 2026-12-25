@@ -5,7 +5,7 @@ import AppButton from "@/shared/ui/AppButton.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
 import { platformClient } from "@/platform/client";
-import type { DrillCheckId, DrillResult, DrillRun } from "@/platform/types";
+import type { DrillCheckId, DrillResult, DrillRun, DrillScenario } from "@/platform/types";
 
 const { t, locale } = useI18n();
 
@@ -18,12 +18,47 @@ const questions: Array<{ id: DrillCheckId; key: string }> = [
   { id: "independent", key: "drills.q.independent" },
 ];
 
+const scenarios: Array<{ id: DrillScenario; titleKey: string; descKey: string; taskKeys: string[] }> = [
+  {
+    id: "phone_unreachable",
+    titleKey: "drills.scene.phoneUnreachable.title",
+    descKey: "drills.scene.phoneUnreachable.desc",
+    taskKeys: [
+      "drills.scene.phoneUnreachable.task1",
+      "drills.scene.phoneUnreachable.task2",
+      "drills.scene.phoneUnreachable.task3",
+    ],
+  },
+  {
+    id: "hospital",
+    titleKey: "drills.scene.hospital.title",
+    descKey: "drills.scene.hospital.desc",
+    taskKeys: ["drills.scene.hospital.task1", "drills.scene.hospital.task2", "drills.scene.hospital.task3"],
+  },
+  {
+    id: "first_day",
+    titleKey: "drills.scene.firstDay.title",
+    descKey: "drills.scene.firstDay.desc",
+    taskKeys: ["drills.scene.firstDay.task1", "drills.scene.firstDay.task2", "drills.scene.firstDay.task3"],
+  },
+  {
+    id: "general",
+    titleKey: "drills.scene.general.title",
+    descKey: "drills.scene.general.desc",
+    taskKeys: ["drills.scene.general.task1", "drills.scene.general.task2", "drills.scene.general.task3"],
+  },
+];
+
 const loading = ref(true);
 const loadError = ref("");
 const runs = ref<DrillRun[]>([]);
 const total = ref(0);
 
 const open = ref(false);
+const selectedScenario = ref<DrillScenario>("phone_unreachable");
+const activeScenario = computed(
+  () => scenarios.find((scene) => scene.id === selectedScenario.value) ?? scenarios[0],
+);
 const answers = reactive<Record<string, boolean | undefined>>({});
 const blockers = ref("");
 const suggestions = ref("");
@@ -60,6 +95,11 @@ function toneFor(result: DrillResult): "ready" | "warn" | "danger" {
   if (result === "passed") return "ready";
   if (result === "partial") return "warn";
   return "danger";
+}
+
+function scenarioLabel(id: string): string {
+  const scene = scenarios.find((item) => item.id === id);
+  return scene ? t(scene.titleKey) : t("drills.scene.general.title");
 }
 
 function formatTime(value: string): string {
@@ -134,6 +174,7 @@ async function saveDrill() {
       suggestions: suggestions.value.trim(),
       durationSeconds: startedAt.value ? Math.max(0, Math.floor((Date.now() - startedAt.value) / 1000)) : 0,
       locale: locale.value === "en-US" ? "en-US" : "zh-CN",
+      scenario: selectedScenario.value,
     });
     if (!envelope.success || !envelope.data) {
       formError.value = envelope.message || envelope.code;
@@ -200,6 +241,32 @@ onUnmounted(() => {
         <span class="mono">{{ t("drills.elapsed", { time: elapsed }) }}</span>
       </div>
 
+      <fieldset class="drill-scenes">
+        <legend>{{ t("drills.scene.legend") }}</legend>
+        <div class="drill-scene-grid">
+          <button
+            v-for="scene in scenarios"
+            :key="scene.id"
+            type="button"
+            class="drill-scene"
+            :class="{ active: selectedScenario === scene.id }"
+            :aria-pressed="selectedScenario === scene.id"
+            @click="selectedScenario = scene.id"
+          >
+            <strong>{{ t(scene.titleKey) }}</strong>
+            <span>{{ t(scene.descKey) }}</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <div class="drill-mission">
+        <span class="eyebrow">{{ t("drills.mission") }} · {{ t(activeScenario.titleKey) }}</span>
+        <p>{{ t("drills.missionLead") }}</p>
+        <ol>
+          <li v-for="taskKey in activeScenario.taskKeys" :key="taskKey">{{ t(taskKey) }}</li>
+        </ol>
+      </div>
+
       <ol class="drill-questions">
         <li v-for="(question, index) in questions" :key="question.id" class="drill-question">
           <div class="drill-question-copy">
@@ -264,6 +331,7 @@ onUnmounted(() => {
         <li v-for="run in runs" :key="run.id" class="drill-run">
           <div class="drill-run-head">
             <StatusPill :tone="toneFor(run.result)" :label="t(`drills.result.${run.result}`)" />
+            <span class="drill-run-scene">{{ scenarioLabel(run.scenario) }}</span>
             <span class="mono drill-run-time">{{ formatTime(run.finishedAt) }}</span>
             <span class="drill-run-meta">{{ t("drills.run.meta", { platforms: run.platformCount, blockers: run.blockerCount }) }}</span>
             <span v-if="!run.planComplete" class="drill-run-flag">
@@ -386,6 +454,93 @@ onUnmounted(() => {
   gap: 12px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.drill-scenes {
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.drill-scenes legend {
+  margin-bottom: 8px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.drill-scene-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.drill-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.drill-scene strong {
+  font-size: 15px;
+}
+
+.drill-scene span {
+  color: var(--muted-strong);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.drill-scene.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.drill-scene:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.drill-mission {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface);
+}
+
+.drill-mission p {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.drill-mission ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.drill-run-scene {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .drill-questions {
@@ -596,6 +751,10 @@ onUnmounted(() => {
 
   .drill-choices {
     align-self: stretch;
+  }
+
+  .drill-scene-grid {
+    grid-template-columns: 1fr;
   }
 
   .drill-choice {

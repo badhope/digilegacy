@@ -48,6 +48,17 @@
 8. Web `npm run build`
 9. `node tools/bench/web-budget.mjs`
 
+## 0.0.44 场景化家人事故演练（2026-12-25）
+
+- **四个事故演练场景。** 现有六问家人演练先选一个真实事故：`phone_unreachable`（联系不上爸妈）、`hospital`（爸爸住院急用钱）、`first_day`（家人离世第一天）和 `general`（常规演练）；每个场景给出三项限时演练任务，再回答同样的六项独立走通检查；中英文案均补在 `content/i18n/{zh-CN,en-US}/ui.json`。
+- **场景持久化不动数据库结构。** `drill.record.input.json` 新增可选 `scenario`（枚举，默认 `general`），`drill.output.json` 返回该字段；领域层把新记录写成 `{scenario, checks}` 存入现有 `checks_json` 列，旧数组记录自动读回 `general`，schema 仍为 v22 / 34 表。契约计数仍 67 命令 / 23 工具 / 87 schema / 21 错误码；OpenAPI 与 mock 已重新生成。
+- **历史与审计。** 演练历史显示场景标签；审计行带 `scenario=…`；`DrillSection.vue` 再次演练时保留所选场景，390px 下场景卡单列排列。
+- **单元与无障碍测试。** Rust 新增领域测试 `legacy_array_checks_read_back_as_general_scenario`，并补充场景校验与读写断言；Web `DrillSection.test.ts` 覆盖四张场景卡、医院任务文案与提交载荷 `scenario: "hospital"`；路由无障碍门禁不变（23 文件 / 125 Web 测试）。
+- **真实 API + Chromium**（`tools/visual/drill_scenario.py`，已安装 0.0.44 发布包）：四张场景卡、默认选中「联系不上爸妈」；选择「爸爸住院急用钱」显示三项任务；5 个「能」+ 1 个「不能」保存为 **部分走通**、1 个卡点，历史标签显示「爸爸住院急用钱」，刷新后场景与卡点仍在；API 返回 `scenario=hospital`、`result=partial`、`blockerCount=1`、6 项检查；390px scrollWidth = 390；零控制台错误。证据 `docs/operations/measurements/drill-scenario-0.0.44-2026-12-25.json`；截图 `docs/assets/screenshots/0.0.44/`。
+- **门禁与预算。** `./tools/verify.sh` exit 0：**242 Rust + 125 Web（23 文件）**；契约仍 67 / 23 / 87 / 21；schema v22 / 34 表；入口 130.88/132 KB，vendor 101.83/130 KB，最大路由 25.98/28 KB（QuickCheckView），JS gzip 164.02/166 KB，CSS 32.99/34 KB，总 197.02/200 KB。
+- **真实浏览器冒烟。** 在已安装发布包上 20/20 路由通过，axe 0 违规、页面/API 错误 0、无横向溢出（`docs/operations/measurements/live-browser-0.0.44-2026-12-25.json`）。
+- **归档与干净机。** `packages/digilegacy-0.0.44-linux-x86_64.tar.gz`（sha256 `992479737eedecec5b1b28e9c2ab58f7e9298cab3186e657a8be3877fecb23b8`，同目录 `.sha256` 为准）；干净机演练 **14/14 PASS**（`docs/operations/measurements/install-0.0.44-2026-12-25.json`）。场景演练浏览器验收在已安装发布包上也通过。
+
 ## 0.0.43 两分钟家庭数字交接体检与第一天行动交接包（2026-12-25）
 
 - **新路由 `/quick-check`。** 8 题一题一屏向导（持有人、第一执行人、手机号/微信/支付宝、存款/存单/社保、相册/聊天/云盘、凭证位置、家庭分工、演练）；`web/src/features/quick-check/model.ts` 确定性评分（总分 100，三个最危险缺口、三件今天能做的事），`firstDayPack.ts` 在浏览器本地生成零脚本可打印「第一天行动交接包」；`QuickCheckView.vue` 提供匿名下载、空库一键保存并导出完整 `handoff` 离线包、已有工作区不覆盖保护。

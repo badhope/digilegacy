@@ -1,0 +1,175 @@
+{
+  "generatedAt": "2026-12-25T10:04:04.615469+00:00",
+  "result": "PASS",
+  "cleanEnvironment": {
+    "freshHome": true,
+    "freshPrefix": true,
+    "freshDataDirectory": true,
+    "minimalEnvironment": [
+      "PATH",
+      "HOME",
+      "LANG",
+      "LC_ALL",
+      "TZ",
+      "TMPDIR"
+    ],
+    "loopbackBind": "127.0.0.1:59427"
+  },
+  "archive": {
+    "name": "digilegacy-0.0.44-linux-x86_64.tar.gz",
+    "bytes": 19605163,
+    "sha256": "992479737eedecec5b1b28e9c2ab58f7e9298cab3186e657a8be3877fecb23b8"
+  },
+  "host": {
+    "platform": "Linux-6.6.95.bck.4-rc6-amd64-x86_64-with-glibc2.35",
+    "machine": "x86_64"
+  },
+  "totalDurationMs": 2203,
+  "steps": [
+    {
+      "name": "extract",
+      "status": "done",
+      "durationMs": 827,
+      "detail": "unpacked digilegacy-0.0.44-linux-x86_64.tar.gz"
+    },
+    {
+      "name": "install",
+      "status": "done",
+      "durationMs": 263,
+      "detail": "fresh prefix and data"
+    },
+    {
+      "name": "start",
+      "status": "done",
+      "durationMs": 313,
+      "detail": "health probe inside start script"
+    },
+    {
+      "name": "health",
+      "status": "done",
+      "durationMs": 0,
+      "detail": "HTTP /api/v1/health and /api/v1/metrics"
+    },
+    {
+      "name": "web-console",
+      "status": "done",
+      "durationMs": 0,
+      "detail": "same-origin SPA, hashed asset and 404 contract"
+    },
+    {
+      "name": "demo-load",
+      "status": "done",
+      "durationMs": 0,
+      "detail": "authenticated sample family loaded via HTTP"
+    },
+    {
+      "name": "diagnostics-export",
+      "status": "done",
+      "durationMs": 15,
+      "detail": "sanitized export with valid audit chain"
+    },
+    {
+      "name": "checkpoint",
+      "status": "done",
+      "durationMs": 32,
+      "detail": "created and verified"
+    },
+    {
+      "name": "stop",
+      "status": "done",
+      "durationMs": 34,
+      "detail": "SIGTERM"
+    },
+    {
+      "name": "uninstall-preserve-data",
+      "status": "done",
+      "durationMs": 47,
+      "detail": "prefix removed; database and keys preserved"
+    },
+    {
+      "name": "reinstall",
+      "status": "done",
+      "durationMs": 200,
+      "detail": "same data directory and preserved keys"
+    },
+    {
+      "name": "reinstall-health",
+      "status": "done",
+      "durationMs": 324,
+      "detail": "preserved database reopened and audit chain valid"
+    },
+    {
+      "name": "stop-again",
+      "status": "done",
+      "durationMs": 33,
+      "detail": "SIGTERM"
+    },
+    {
+      "name": "uninstall-purge",
+      "status": "done",
+      "durationMs": 29,
+      "detail": "prefix and data removed"
+    }
+  ],
+  "checks": {
+    "permissions": {
+      "expected": {
+        "web/index.html": "0o644",
+        "share/nginx/digilegacy.conf.example": "0o644",
+        "docs/operations/INSTALL.md": "0o644",
+        "tools/policies/source_audit.py": "0o755",
+        "etc/digilegacy.env": "0o600"
+      },
+      "actual": {
+        "web/index.html": "0o644",
+        "share/nginx/digilegacy.conf.example": "0o644",
+        "docs/operations/INSTALL.md": "0o644",
+        "tools/policies/source_audit.py": "0o755",
+        "etc/digilegacy.env": "0o600"
+      }
+    },
+    "health": {
+      "code": "OK",
+      "version": "0.0.44",
+      "schemaVersion": 22,
+      "tables": 34
+    },
+    "webConsole": {
+      "rootStatus": 200,
+      "spaFallbackStatus": 200,
+      "hashedAssetStatus": 200,
+      "missingAssetStatus": 404,
+      "startPrintedLocalLink": true
+    },
+    "demoLoad": {
+      "code": "OK"
+    },
+    "diagnostics": {
+      "code": "OK",
+      "auditValid": true,
+      "schemaVersion": 22
+    },
+    "checkpoint": {
+      "id": "20261225-100403-880601463",
+      "verified": true
+    },
+    "uninstall": {
+      "prefixRemoved": true,
+      "dataPreserved": true,
+      "keysPreserved": true
+    },
+    "reinstall": {
+      "healthCode": "OK",
+      "auditValid": true
+    },
+    "purge": {
+      "prefixRemoved": true,
+      "dataRemoved": true
+    }
+  },
+  "notes": [
+    "The API serves the built Web console from the same origin; no reverse proxy is required for local use.",
+    "This drill proves install, start, Web SPA/asset serving, authenticated demo load, diagnostics export, checkpoint verification, uninstall, key preservation and reinstall.",
+    "Real SMTP/Webhook delivery latency and human screen-reader review remain external acceptance items."
+  ]
+}

@@ -21,8 +21,8 @@ impl Application {
         self.audit(
             "drill.record",
             &format!(
-                "id={};result={};blockers={}",
-                run.id, run.result, run.blocker_count
+                "id={};result={};blockers={};scenario={}",
+                run.id, run.result, run.blocker_count, run.scenario
             ),
         )?;
         Ok(json!(run))

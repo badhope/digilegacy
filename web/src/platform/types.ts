@@ -61,11 +61,14 @@ export interface DrillCheck {
   note: string;
 }
 
+export type DrillScenario = "general" | "phone_unreachable" | "hospital" | "first_day";
+
 export interface DrillRun {
   id: string;
   startedAt: string;
   finishedAt: string;
   result: DrillResult;
+  scenario: DrillScenario;
   platformCount: number;
   checkCount: number;
   blockerCount: number;
@@ -89,6 +92,7 @@ export interface DrillRecordInput {
   suggestions?: string;
   durationSeconds?: number;
   locale?: "zh-CN" | "en-US";
+  scenario?: DrillScenario;
 }
 
 export interface HandoffLink {

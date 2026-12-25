@@ -1,0 +1,41 @@
+{
+  "version": "0.0.44",
+  "base": "http://127.0.0.1:8794",
+  "capturedAt": "2026-12-25T10:05:10.865918+00:00",
+  "picker": {
+    "sceneCount": 4,
+    "defaultActive": "联系不上爸妈"
+  },
+  "mission": {
+    "titleVisible": true,
+    "taskVisible": true,
+    "taskCount": 3
+  },
+  "saved": {
+    "scenarioPill": "爸爸住院急用钱",
+    "resultPill": "部分走通",
+    "historyHasScenario": true,
+    "historyHasBlocker": true,
+    "historyHasSuggestion": true,
+    "totalVisible": true
+  },
+  "afterReload": {
+    "scenarioVisible": true,
+    "blockerVisible": true
+  },
+  "api": {
+    "success": true,
+    "scenario": "hospital",
+    "result": "partial",
+    "blockerCount": 1,
+    "checks": 6,
+    "blockers": "不知道存单放在哪个抽屉"
+  },
+  "mobile": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "sceneCount": 4
+  },
+  "consoleErrors": [],
+  "pass": true
+}

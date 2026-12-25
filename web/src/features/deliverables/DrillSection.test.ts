@@ -15,6 +15,7 @@ function run(overrides: Partial<DrillRun>): DrillRun {
     startedAt: "2026-11-18T10:00:00+08:00",
     finishedAt: "2026-11-18T10:12:00+08:00",
     result: "partial",
+    scenario: "general",
     platformCount: 6,
     checkCount: 6,
     blockerCount: 1,
@@ -70,6 +71,12 @@ describe("DrillSection", () => {
     expect(wrapper.text()).toContain("还没有演练记录");
 
     await wrapper.find(".drill-head button").trigger("click");
+    const scenes = wrapper.findAll(".drill-scene");
+    expect(scenes.length).toBe(4);
+    expect(scenes[0].classes()).toContain("active");
+    await scenes[1].trigger("click");
+    expect(wrapper.text()).toContain("爸爸住院急用钱");
+    expect(wrapper.text()).toContain("哪笔存款或账户能最快用上");
     const questions = wrapper.findAll(".drill-question");
     expect(questions.length).toBe(6);
     const save = wrapper.findAll(".drill-actions button")[0];
@@ -90,6 +97,7 @@ describe("DrillSection", () => {
     expect(payload.checks).toHaveLength(6);
     expect(payload.checks.every((check) => check.ok)).toBe(true);
     expect(payload.locale).toBe("zh-CN");
+    expect(payload.scenario).toBe("hospital");
     expect(wrapper.text()).toContain("独立走通");
     expect(wrapper.text()).toContain("共 1 次");
   });

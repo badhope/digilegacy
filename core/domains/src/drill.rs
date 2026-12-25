@@ -28,6 +28,7 @@ pub const DRILL_CHECKS: &[&str] = &[
 
 pub const DRILL_RESULTS: &[&str] = &["passed", "partial", "blocked"];
 pub const DRILL_LOCALES: &[&str] = &["zh-CN", "en-US"];
+pub const DRILL_SCENARIOS: &[&str] = &["general", "phone_unreachable", "hospital", "first_day"];
 
 const MAX_TEXT: usize = 1000;
 const MAX_NOTE: usize = 300;
@@ -55,6 +56,8 @@ pub struct RecordInput {
     pub duration_seconds: Option<i64>,
     #[serde(default)]
     pub locale: Option<String>,
+    #[serde(default)]
+    pub scenario: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -64,6 +67,7 @@ pub struct DrillRun {
     pub started_at: String,
     pub finished_at: String,
     pub result: String,
+    pub scenario: String,
     pub platform_count: i64,
     pub check_count: i64,
     pub blocker_count: i64,
@@ -185,12 +189,27 @@ pub fn record(store: &Store, input: RecordInput) -> Result<DrillRun, DomainError
     if !DRILL_LOCALES.contains(&locale.as_str()) {
         return Err(DomainError::Invalid(format!("不支持的演练语言: {locale}")));
     }
+    let scenario = input
+        .scenario
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("general")
+        .to_string();
+    if !DRILL_SCENARIOS.contains(&scenario.as_str()) {
+        return Err(DomainError::Invalid(format!(
+            "不支持的演练场景: {scenario}"
+        )));
+    }
 
     let result = result_for(&checks).to_string();
     let blocker_count = checks.iter().filter(|check| !check.ok).count() as i64;
     let check_count = checks.len() as i64;
-    let checks_json = serde_json::to_string(&checks)
-        .map_err(|error| DomainError::Invalid(format!("演练答案序列化失败: {error}")))?;
+    let checks_json = serde_json::to_string(&serde_json::json!({
+        "scenario": scenario,
+        "checks": checks,
+    }))
+    .map_err(|error| DomainError::Invalid(format!("演练答案序列化失败: {error}")))?;
     let finished = Utc::now();
     let started = finished - Duration::seconds(duration_seconds);
     let finished_at = finished.to_rfc3339();
@@ -231,6 +250,7 @@ pub fn record(store: &Store, input: RecordInput) -> Result<DrillRun, DomainError
                 started_at,
                 finished_at: finished_at.clone(),
                 result: result.clone(),
+                scenario: scenario.clone(),
                 platform_count: platforms,
                 check_count,
                 blocker_count,
@@ -246,21 +266,44 @@ pub fn record(store: &Store, input: RecordInput) -> Result<DrillRun, DomainError
         .map_err(DomainError::from)
 }
 
-fn parse_checks(raw: &str) -> Vec<DrillCheck> {
-    serde_json::from_str(raw).unwrap_or_default()
+#[derive(Debug, Default, Deserialize)]
+struct DrillChecksPayload {
+    #[serde(default)]
+    scenario: String,
+    #[serde(default)]
+    checks: Vec<DrillCheck>,
+}
+
+/// `checks_json` originally stored a bare array. Keep reading those rows and
+/// treat them as the `general` scenario; new rows store `{scenario, checks}`.
+fn parse_checks(raw: &str) -> (String, Vec<DrillCheck>) {
+    if let Ok(payload) = serde_json::from_str::<DrillChecksPayload>(raw) {
+        let scenario = if payload.scenario.trim().is_empty() {
+            "general".to_string()
+        } else {
+            payload.scenario
+        };
+        return (scenario, payload.checks);
+    }
+    if let Ok(checks) = serde_json::from_str::<Vec<DrillCheck>>(raw) {
+        return ("general".to_string(), checks);
+    }
+    ("general".to_string(), Vec::new())
 }
 
 fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<DrillRun> {
     let checks_json: String = row.get(7)?;
+    let (scenario, checks) = parse_checks(&checks_json);
     Ok(DrillRun {
         id: row.get(0)?,
         started_at: row.get(1)?,
         finished_at: row.get(2)?,
         result: row.get(3)?,
+        scenario,
         platform_count: row.get(4)?,
         check_count: row.get(5)?,
         blocker_count: row.get(6)?,
-        checks: parse_checks(&checks_json),
+        checks,
         blockers: row.get(8)?,
         suggestions: row.get(9)?,
         duration_seconds: row.get(10)?,
@@ -333,6 +376,7 @@ mod tests {
             suggestions: String::new(),
             duration_seconds: Some(120),
             locale: None,
+            scenario: None,
         }
     }
 
@@ -390,10 +434,12 @@ mod tests {
                 suggestions: "补一份证件清单".to_string(),
                 duration_seconds: Some(300),
                 locale: Some("zh-CN".to_string()),
+                scenario: Some("hospital".to_string()),
             },
         )
         .unwrap();
         assert_eq!(run.result, "partial");
+        assert_eq!(run.scenario, "hospital");
         assert_eq!(run.blocker_count, 1);
         assert_eq!(run.check_count, 6);
         assert_eq!(run.platform_count, 2);
@@ -406,6 +452,7 @@ mod tests {
         assert_eq!(page.total, 1);
         assert_eq!(page.items[0].id, run.id);
         assert_eq!(page.items[0].result, "partial");
+        assert_eq!(page.items[0].scenario, "hospital");
         assert_eq!(page.items[0].checks.len(), 6);
     }
 
@@ -481,8 +528,31 @@ mod tests {
         bad_locale.locale = Some("fr-FR".to_string());
         assert!(record(&store, bad_locale).is_err());
 
+        let mut bad_scenario = input(all_ok());
+        bad_scenario.scenario = Some("unknown_scene".to_string());
+        assert!(record(&store, bad_scenario).is_err());
+
         let list = list(&store).unwrap();
         assert_eq!(list.total, 0, "rejected input must not write rows");
+    }
+
+    #[test]
+    fn legacy_array_checks_read_back_as_general_scenario() {
+        let store = store();
+        let run = record(&store, input(all_ok())).unwrap();
+        let legacy = serde_json::to_string(&run.checks).unwrap();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "UPDATE drill_runs SET checks_json=?1 WHERE id=?2",
+                    params![legacy, run.id],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let page = list(&store).unwrap();
+        assert_eq!(page.items[0].scenario, "general");
+        assert_eq!(page.items[0].checks.len(), 6);
     }
 
     #[test]

@@ -55,6 +55,11 @@
       "type": "string",
       "enum": ["zh-CN", "en-US"],
       "default": "zh-CN"
+    },
+    "scenario": {
+      "type": "string",
+      "enum": ["general", "phone_unreachable", "hospital", "first_day"],
+      "default": "general"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema"

@@ -1163,7 +1163,8 @@ const MOCK_DATA: Record<string, unknown> = {
         "durationSeconds": 720,
         "planComplete": false,
         "locale": "zh-CN",
-        "createdAt": "2026-11-18T10:12:00+08:00"
+        "createdAt": "2026-11-18T10:12:00+08:00",
+        "scenario": "phone_unreachable"
       }
     ],
     "total": 1
@@ -1213,7 +1214,8 @@ const MOCK_DATA: Record<string, unknown> = {
     "durationSeconds": 720,
     "planComplete": true,
     "locale": "zh-CN",
-    "createdAt": "2026-11-20T09:52:00+08:00"
+    "createdAt": "2026-11-20T09:52:00+08:00",
+    "scenario": "hospital"
   },
   "assets.attachments.list": {
     "items": [

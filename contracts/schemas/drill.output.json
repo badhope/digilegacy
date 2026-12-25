@@ -7,6 +7,7 @@
     "startedAt",
     "finishedAt",
     "result",
+    "scenario",
     "platformCount",
     "checkCount",
     "blockerCount",
@@ -23,6 +24,10 @@
     "startedAt": { "type": "string" },
     "finishedAt": { "type": "string" },
     "result": { "type": "string", "enum": ["passed", "partial", "blocked"] },
+    "scenario": {
+      "type": "string",
+      "enum": ["general", "phone_unreachable", "hospital", "first_day"]
+    },
     "platformCount": { "type": "integer", "minimum": 0 },
     "checkCount": { "type": "integer", "minimum": 0 },
     "blockerCount": { "type": "integer", "minimum": 0 },

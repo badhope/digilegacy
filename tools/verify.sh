@@ -18,7 +18,8 @@ python3 -m py_compile \
   tools/bench/capacity.py \
   tools/local_model_server.py \
   tools/visual/quick_start.py \
-  tools/visual/quick_check.py
+  tools/visual/quick_check.py \
+  tools/visual/drill_scenario.py
 
 echo "== rust =="
 cargo fmt --all -- --check

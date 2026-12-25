@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.0.44] - 2026-12-25
+
+### Added
+
+- **Scenario-based family emergency drill.** The existing six-question family drill now opens with four scenarios: **联系不上爸妈 / Can't reach parents** (`phone_unreachable`), **爸爸住院急用钱 / A parent is hospitalized** (`hospital`), **家人离世第一天 / First day after a death** (`first_day`), and **常规演练 / General drill** (`general`). Each scenario shows a three-task mission under the existing stopwatch before the same six independent-walkthrough checks. Copy is bilingual in `content/i18n/{zh-CN,en-US}/ui.json`.
+- **Scenario in history and audit.** `drill.record` accepts optional `scenario` (default `general`) and `DrillRun` returns it; history shows a scenario pill and the `drill.record` audit entry includes `scenario=…`. Selecting a scenario is a rehearsal prompt, not a legal or medical playbook.
+- **Backward-compatible storage.** New drill rows store `{scenario, checks}` in the existing `checks_json` column; old bare-array rows read back as `general`. No database migration: schema stays v22 / 34 tables.
+- **Acceptance script and evidence.** `tools/visual/drill_scenario.py` drives the installed 0.0.44 package in real Chromium: four scenarios, hospital mission, five "能" + one "不能", saved partial result, history pill, reload persistence, API `scenario=hospital`, 390px layout and zero console errors. Evidence `docs/operations/measurements/drill-scenario-0.0.44-2026-12-25.json`; screenshots `docs/assets/screenshots/0.0.44/`.
+
+### Changed
+
+- Version 0.0.44; contracts stay at 67 commands / 23 tools / 87 schemas / 21 error codes; schema v22 / 34 tables. `drill.record.input.json` gains optional `scenario` enum; `drill.output.json` returns it; OpenAPI, mock and TS types regenerated.
+- Bundle budgets raised for scenario cards, mission copy and bilingual strings: entry 130 → 132 KB, JS gzip 163 → 166 KB, CSS 33 → 34 KB, total 196 → 200 KB.
+- `tools/verify.sh` also compiles `tools/visual/drill_scenario.py`; both READMEs gain the 0.0.44 screenshot table and feature bullet.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **242 Rust + 125 Web tests in 23 files**, fmt/clippy/typecheck/build clean; budgets OK (entry 130.88/132 KB, vendor 101.83/130 KB, max route 25.98/28 KB QuickCheckView, JS gzip 164.02/166 KB, CSS 32.99/34 KB, total 197.02/200 KB).
+- Real API + Chromium scenario drill on the installed archive: 4 scenarios, default active `联系不上爸妈`, hospital mission 3 tasks; saved **部分走通** with 1 blocker and pill `爸爸住院急用钱`; reload keeps scenario/blocker; API returns `scenario=hospital`, `result=partial`, `blockerCount=1`, 6 checks; 390px scrollWidth = 390; zero console errors.
+- Live Chromium smoke **20/20 PASS** on the installed package, axe 0 violations, zero page/API errors and no horizontal overflow (`docs/operations/measurements/live-browser-0.0.44-2026-12-25.json`).
+- Archive: `packages/digilegacy-0.0.44-linux-x86_64.tar.gz` (sha256 `992479737eedecec5b1b28e9c2ab58f7e9298cab3186e657a8be3877fecb23b8`; sidecar `.sha256` authoritative); clean-host drill **14/14 PASS** (`docs/operations/measurements/install-0.0.44-2026-12-25.json`).
+
+### Boundary
+
+- Scenario task cards are short rehearsal prompts for a family exercise; they do not replace platform-specific procedures, legal advice or the deeper handoff checkup and offline pack.
+- Scenario values are stored in the opaque `checks_json` column rather than a new column, so they are audit-visible in the API but not queryable with SQL JSON operators in 0.0.44.
+- Scenario drill copy is bilingual, but the rest of the family drill remains Chinese-first like the surrounding deliverables page.
+
 ## [0.0.43] - 2026-12-25
 
 ### Added

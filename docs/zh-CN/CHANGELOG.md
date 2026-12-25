@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.0.44] - 2026-12-25
+
+### 新增
+
+- **场景化家人事故演练。** 现有六问家人演练先选四个场景之一：**联系不上爸妈**（`phone_unreachable`）、**爸爸住院急用钱**（`hospital`）、**家人离世第一天**（`first_day`）和**常规演练**（`general`）；每个场景在既有计时器下给出三项限时演练任务，再回答同样的六项独立走通检查；双语文案写入 `content/i18n/{zh-CN,en-US}/ui.json`。
+- **历史与审计记录场景。** `drill.record` 接受可选 `scenario`（默认 `general`），`DrillRun` 返回该字段；历史列表显示场景标签，`drill.record` 审计行带 `scenario=…`。场景任务卡只是演练提示，不是法律或医疗办理指南。
+- **向后兼容存储。** 新演练把 `{scenario, checks}` 写入现有 `checks_json` 列，旧数组记录自动读回 `general`；不迁移数据库，schema 仍为 v22 / 34 表。
+- **验收脚本与证据。** `tools/visual/drill_scenario.py` 在已安装 0.0.44 发布包上用真实 Chromium 走通：四张场景卡、医院任务、五个「能」+ 一个「不能」、保存为部分走通、历史场景标签、刷新后仍在、API 返回 `scenario=hospital`、390px 无溢出、零控制台错误。证据 `docs/operations/measurements/drill-scenario-0.0.44-2026-12-25.json`；截图 `docs/assets/screenshots/0.0.44/`。
+
+### 变更
+
+- 版本 0.0.44；契约仍为 67 命令 / 23 工具 / 87 schema / 21 错误码；schema v22 / 34 表不变。`drill.record.input.json` 新增可选 `scenario` 枚举，`drill.output.json` 返回该字段；OpenAPI、mock 与 TS 类型已重新生成。
+- 为场景卡、任务文案与双语文案上调体积预算：入口 130→132 KB、JS gzip 163→166 KB、CSS 33→34 KB、总 196→200 KB。
+- `tools/verify.sh` 增加 `tools/visual/drill_scenario.py` 编译检查；两份 README 增加 0.0.44 截图表与能力说明。
+
+### 验证
+
+- `./tools/verify.sh` exit 0：**242 Rust + 125 Web（23 文件）**测试通过，fmt/clippy/typecheck/build 干净；预算 OK（入口 130.88/132 KB、vendor 101.83/130 KB、最大路由 25.98/28 KB QuickCheckView、JS gzip 164.02/166 KB、CSS 32.99/34 KB、总 197.02/200 KB）。
+- 已安装发布包上的真实 API + Chromium 场景演练：4 个场景，默认选中「联系不上爸妈」，医院场景显示 3 项任务；保存为 **部分走通**、1 个卡点、场景标签「爸爸住院急用钱」；刷新后场景与卡点仍在；API 返回 `scenario=hospital`、`result=partial`、`blockerCount=1`、6 项检查；390px scrollWidth = 390；零控制台错误。
+- 已安装发布包上的真实浏览器冒烟 **20/20 PASS**，axe 0 违规、页面/API 错误 0、无横向溢出（`docs/operations/measurements/live-browser-0.0.44-2026-12-25.json`）。
+- 归档 `packages/digilegacy-0.0.44-linux-x86_64.tar.gz`（sha256 `992479737eedecec5b1b28e9c2ab58f7e9298cab3186e657a8be3877fecb23b8`，同目录 `.sha256` 为准）；干净机演练 **14/14 PASS**（`docs/operations/measurements/install-0.0.44-2026-12-25.json`）。
+
+### 边界
+
+- 场景任务卡只是家庭演练用的简短提示，不替代具体平台办理流程、法律意见，也不替代更深入的交接体检与离线包。
+- 0.0.44 把场景存进不透明的 `checks_json` 列而非新增数据库列：API 与审计可见，但 SQL 不能直接用 JSON 操作符按场景查询。
+- 场景演练文案为双语，家人演练周边页面仍与交付页其余部分一样以中文优先。
+
 ## [0.0.43] - 2026-12-25
 
 ### 新增

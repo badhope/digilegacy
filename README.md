@@ -17,10 +17,18 @@ Self-hosted digital legacy planning for the accounts, files and property you lea
 - **Operations.** Encrypted connections, notification channels, background jobs and an audit hash chain. Checkpoints can be created, verified, downloaded and scheduled for restore from the console or HTTP API.
 - **Ready out of the box (0.0.42).** The API serves the Web console from the same origin. `digilegacy-start` prints a local sign-in link carrying the write token in the URL fragment (`#token=…`, kept only in the browser session and removed from the address bar) and opens the browser on desktop sessions. Local use no longer needs nginx; a bare visit without a token shows a plain-language hint instead of a raw auth error.
 - **2-minute family handoff checkup (0.0.43).** `/quick-check` asks eight China-family questions (phone/WeChat/Alipay, deposits and social insurance, photos, credential location, first contact, drill) and deterministically scores readiness out of 100 with the three riskiest gaps and three actions for today. Without logging in it generates a single-file **First-Day Action Pack** in the browser; on an empty workspace it can save the intake and export the full offline family handoff pack in one click.
+- **Scenario-based family emergency drill (0.0.44).** The family drill starts by choosing a real emergency — can't reach parents, a parent hospitalized, or the first day after a death — plus a general run. Each scenario gives a three-task mission under a stopwatch, keeps the six independent walkthrough checks, and stores the scenario with the result so the history and blocker comparison show which emergency was rehearsed. Existing drill rows read back as `general` without a database migration.
 
 Sensitive fields are encrypted before they reach the database, and exports are blocked while the vault is locked.
 
 ## Screenshots
+
+**Scenario-based family emergency drill (0.0.44)**
+
+| Pick a real family emergency | Three-task mission and result history | 390px mobile |
+| :---: | :---: | :---: |
+| ![Four scenario cards with the hospital emergency selected](docs/assets/screenshots/0.0.44/01-drill-scenario-picker.png) | ![Saved partial drill with the hospital scenario label and blocker](docs/assets/screenshots/0.0.44/02-drill-saved.png) | ![Scenario picker and drill on a 390px phone](docs/assets/screenshots/0.0.44/03-drill-mobile.png) |
+| Choose an emergency, then run it | Six checks plus scenario, result and blockers | Single-column scenario cards, no overflow |
 
 **2-minute family handoff checkup (0.0.43)**
 
@@ -113,7 +121,7 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 | ![Asset detail with valuation basis and beneficiary](docs/assets/screenshots/0.0.34/asset-detail.png) | ![Permanent delete confirmation for an archived asset](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | Valuation basis, ownership and beneficiary details | Permanent delete after archive, with confirmation |
 
-Screens taken from the 0.0.43, 0.0.42, 0.0.41, 0.0.40, 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
+Screens taken from the 0.0.44, 0.0.43, 0.0.42, 0.0.41, 0.0.40, 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
 
 ## How it works
 
