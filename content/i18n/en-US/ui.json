@@ -808,5 +808,8 @@
   "overview.demo.startOwn": "Start from scratch: add your first asset",
   "overview.demo.authMissing": "No local write token yet: run digilegacy-start again and open its local link, or paste the token in Settings → Security & data.",
   "overview.demo.openSettings": "Open Settings → Security & data",
-  "overview.demo.authRequired": "This browser has no write token yet, so nothing was changed. Open the local link printed by digilegacy-start, or paste the token in Settings → Security & data."
+  "overview.demo.authRequired": "This browser has no write token yet, so nothing was changed. Open the local link printed by digilegacy-start, or paste the token in Settings → Security & data.",
+  "nav.quickCheck": "2-min checkup",
+  "overview.demo.quickCheck": "2-minute checkup for your parents",
+  "overview.checkup.quickCheckLink": "Take the 2-minute checkup →"
 }

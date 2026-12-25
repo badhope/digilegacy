@@ -808,5 +808,8 @@
   "overview.demo.startOwn": "从空白开始：登记第一项资产",
   "overview.demo.authMissing": "尚未连接本机写令牌：从安装目录重新运行 digilegacy-start，打开带登录的本地入口；或到设置 → 安全与数据粘贴写令牌。",
   "overview.demo.openSettings": "去设置 → 安全与数据",
-  "overview.demo.authRequired": "当前浏览器还没有写令牌，操作未执行。请用 digilegacy-start 打开的本地入口，或到设置 → 安全与数据填写令牌。"
+  "overview.demo.authRequired": "当前浏览器还没有写令牌，操作未执行。请用 digilegacy-start 打开的本地入口，或到设置 → 安全与数据填写令牌。",
+  "nav.quickCheck": "2 分钟体检",
+  "overview.demo.quickCheck": "2 分钟体检：给爸妈做一次数字交接",
+  "overview.checkup.quickCheckLink": "给爸妈做一次 2 分钟体检 →"
 }

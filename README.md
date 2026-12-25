@@ -16,10 +16,18 @@ Self-hosted digital legacy planning for the accounts, files and property you lea
 - **Automation.** An Agent that can read, plan and draft. Any action that changes data waits for human approval.
 - **Operations.** Encrypted connections, notification channels, background jobs and an audit hash chain. Checkpoints can be created, verified, downloaded and scheduled for restore from the console or HTTP API.
 - **Ready out of the box (0.0.42).** The API serves the Web console from the same origin. `digilegacy-start` prints a local sign-in link carrying the write token in the URL fragment (`#token=…`, kept only in the browser session and removed from the address bar) and opens the browser on desktop sessions. Local use no longer needs nginx; a bare visit without a token shows a plain-language hint instead of a raw auth error.
+- **2-minute family handoff checkup (0.0.43).** `/quick-check` asks eight China-family questions (phone/WeChat/Alipay, deposits and social insurance, photos, credential location, first contact, drill) and deterministically scores readiness out of 100 with the three riskiest gaps and three actions for today. Without logging in it generates a single-file **First-Day Action Pack** in the browser; on an empty workspace it can save the intake and export the full offline family handoff pack in one click.
 
 Sensitive fields are encrypted before they reach the database, and exports are blocked while the vault is locked.
 
 ## Screenshots
+
+**2-minute family handoff checkup (0.0.43)**
+
+| Entry on the overview | Report: score, gaps and today's actions | 390px mobile wizard |
+| :---: | :---: | :---: |
+| ![2-minute checkup entry on the welcome card](docs/assets/screenshots/0.0.43/02-welcome-with-quick-check.png) | ![63-point report with three gaps and three actions](docs/assets/screenshots/0.0.43/03-quick-check-report.png) | ![One-question-per-screen wizard at 390px](docs/assets/screenshots/0.0.43/06-quick-check-mobile.png) |
+| Checkup sits beside the sample family | 63 / basic steady; eight answers become an actionable list | Large single-column layout, no horizontal overflow |
 
 **Ready out of the box (0.0.42)**
 
@@ -105,7 +113,7 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 | ![Asset detail with valuation basis and beneficiary](docs/assets/screenshots/0.0.34/asset-detail.png) | ![Permanent delete confirmation for an archived asset](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | Valuation basis, ownership and beneficiary details | Permanent delete after archive, with confirmation |
 
-Screens taken from the 0.0.42, 0.0.41, 0.0.40, 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
+Screens taken from the 0.0.43, 0.0.42, 0.0.41, 0.0.40, 0.0.39, 0.0.38, 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
 
 ## How it works
 

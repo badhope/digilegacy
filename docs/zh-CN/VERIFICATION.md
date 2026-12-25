@@ -48,6 +48,16 @@
 8. Web `npm run build`
 9. `node tools/bench/web-budget.mjs`
 
+## 0.0.43 两分钟家庭数字交接体检与第一天行动交接包（2026-12-25）
+
+- **新路由 `/quick-check`。** 8 题一题一屏向导（持有人、第一执行人、手机号/微信/支付宝、存款/存单/社保、相册/聊天/云盘、凭证位置、家庭分工、演练）；`web/src/features/quick-check/model.ts` 确定性评分（总分 100，三个最危险缺口、三件今天能做的事），`firstDayPack.ts` 在浏览器本地生成零脚本可打印「第一天行动交接包」；`QuickCheckView.vue` 提供匿名下载、空库一键保存并导出完整 `handoff` 离线包、已有工作区不覆盖保护。
+- **首页入口与文案。** 空库欢迎卡主按钮「2 分钟体检：给爸妈做一次数字交接」，体检卡内新增入口链接；新增 `nav.quickCheck`、`overview.demo.quickCheck`、`overview.checkup.quickCheckLink` 双语文案；390px 单列布局无横向溢出。
+- **单元与无障碍测试。** 新增 `web/src/features/quick-check/quickCheck.test.ts`（100 分就绪、0 分需补、部分家庭 63 分、HTML 转义与文件名）与路由 axe 用例（17 条路由）；`routesA11y.test.ts` 通过，路由契约测试覆盖 `/quick-check`。
+- **真实 API + Chromium**（`tools/visual/quick_check.py`）：匿名访问 8 题并下载 6,595 字节第一天包（0 个 `<script>`）；带写令牌的空库报告 63 分 / 基本稳妥，3 缺口、3 今日动作，下载 6,639 字节第一天包与 14,790 字节完整离线包，资产页回读 3 项分类资产；390px scrollWidth = 390；零控制台错误。证据 `docs/operations/measurements/quick-check-0.0.43-2026-12-25.json`；截图 `docs/assets/screenshots/0.0.43/`。
+- **门禁与预算。** `./tools/verify.sh` exit 0：**241 Rust + 125 Web（23 文件）**；契约仍 67 / 23 / 87 / 21；schema v22 / 34 表；入口 127.20/130 KB，vendor 101.83/130 KB，最大路由 25.98/28 KB（QuickCheckView），JS gzip 162.32/163 KB，CSS 32.79/33 KB，总 195.11/196 KB。
+- **真实浏览器冒烟。** 20/20 路由通过（新增 quick-check 桌面/移动端），axe 0 违规、页面/API 错误 0、无横向溢出（`docs/operations/measurements/live-browser-0.0.43-2026-12-25.json`）。
+- **归档与干净机。** `packages/digilegacy-0.0.43-linux-x86_64.tar.gz`（sha256 `a73526cf827a12ef01e7ca9a6b8349b8369dc9782550e730ec95449a3e3c7a78`，同目录 `.sha256` 为准）；干净机演练 **14/14 PASS**（`docs/operations/measurements/install-0.0.43-2026-12-25.json`）。体检流程在已安装发布包上也通过。
+
 ## 0.0.42 本机即开即用：同端口托管 Web 与自动连接（2026-12-25）
 
 - **同源托管。** `digilegacy-server` 的 fallback 直接服务 `<prefix>/web`（或 `DIGILEGACY_WEB_DIR` / 源码 `web/dist`），`/` 与 `/overview` 返回 `index.html`，`/assets/*` 返回哈希资源与长期缓存头，缺失资源 404、路径穿越 404、`/api/*` 保持 JSON 404；非 GET/HEAD 返回 405。服务端单测 `same_origin_web_console_serves_spa_and_assets_safely` 通过。

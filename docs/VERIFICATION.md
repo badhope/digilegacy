@@ -123,6 +123,16 @@ review worklist, not a verification result.
 
 The detailed Chinese verification record keeps the historical evidence for each delivery. The English page describes the gates and the expected behavior, not a running tally.
 
+## 0.0.43 2-minute family handoff checkup and First-Day Action Pack (2026-12-25)
+
+- **New `/quick-check` route.** Eight one-per-screen questions (holder, primary executor, phone/WeChat/Alipay, deposits/social insurance, photos/chat/cloud, credential location, family division, drill); `web/src/features/quick-check/model.ts` scores deterministically out of 100 with the three riskiest gaps and three actions for today; `firstDayPack.ts` builds a zero-script printable First-Day Action Pack in the browser; `QuickCheckView.vue` supports anonymous download, empty-workspace one-click save plus full `handoff` offline export, and a no-overwrite guard for existing workspaces.
+- **Overview entry and copy.** Primary welcome-card CTA "2 分钟体检：给爸妈做一次数字交接", plus a checkup link for existing workspaces; new bilingual keys `nav.quickCheck`, `overview.demo.quickCheck`, `overview.checkup.quickCheckLink`; 390px single-column layout has no horizontal overflow.
+- **Unit and accessibility tests.** New `quickCheck.test.ts` (100 ready, 0 needs work, 63 partial, HTML escaping and filename); route axe gate now covers 17 routes; router contract test covers `/quick-check`.
+- **Real API + Chromium** (`tools/visual/quick_check.py`): anonymous visitor completes 8 questions and downloads a 6,595-byte first-day pack (0 script tags); authenticated empty workspace reports 63 / 基本稳妥 with 3 gaps and 3 actions, downloads a 6,639-byte first-day pack and a 14,790-byte full offline pack, reads back three category assets on `/assets`; 390px scrollWidth = 390; zero console errors. Evidence: `docs/operations/measurements/quick-check-0.0.43-2026-12-25.json`; screenshots `docs/assets/screenshots/0.0.43/`.
+- **Gate and budgets.** `./tools/verify.sh` exit 0: **241 Rust + 125 Web tests in 23 files**; contracts stay 67 / 23 / 87 / 21; schema v22 / 34 tables; entry 127.20/130 KB, vendor 101.83/130 KB, max route 25.98/28 KB (QuickCheckView), JS gzip 162.32/163 KB, CSS 32.79/33 KB, total 195.11/196 KB.
+- **Live browser smoke.** 20/20 routes PASS (adds quick-check desktop and 390px mobile), axe 0 violations, zero page/API errors and no horizontal overflow (`docs/operations/measurements/live-browser-0.0.43-2026-12-25.json`).
+- **Archive and clean host.** `packages/digilegacy-0.0.43-linux-x86_64.tar.gz` (sha256 `a73526cf827a12ef01e7ca9a6b8349b8369dc9782550e730ec95449a3e3c7a78`; sidecar `.sha256` authoritative); clean-host drill **14/14 PASS** (`docs/operations/measurements/install-0.0.43-2026-12-25.json`). Quick-check browser run also passes against the installed package.
+
 ## 0.0.42 ready out of the box: same-origin Web and local auto-connect (2026-12-25)
 
 - **Same-origin hosting.** The `digilegacy-server` fallback serves `<prefix>/web` (or `DIGILEGACY_WEB_DIR` / source `web/dist`): `/` and `/overview` return `index.html`, `/assets/*` returns hashed assets with immutable cache headers, missing assets and path traversal return 404, `/api/*` keeps its JSON 404 contract, and non-GET/HEAD returns 405. Server test `same_origin_web_console_serves_spa_and_assets_safely` passes.

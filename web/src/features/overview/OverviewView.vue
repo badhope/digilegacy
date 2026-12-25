@@ -588,7 +588,10 @@ onMounted(() => {
           <p v-if="demoError" class="inline-error" role="alert">{{ demoError }}</p>
         </div>
         <div class="demo-actions">
-          <AppButton variant="primary" :disabled="demoBusy !== ''" @click="loadSample">
+          <AppButton variant="primary" @click="router.push('/quick-check')">
+            {{ t("overview.demo.quickCheck") }}
+          </AppButton>
+          <AppButton variant="secondary" :disabled="demoBusy !== ''" @click="loadSample">
             {{ demoBusy === "load" ? t("overview.demo.loading") : t("overview.demo.load") }}
           </AppButton>
           <button type="button" class="visual-link" @click="router.push('/assets')">
@@ -733,6 +736,12 @@ onMounted(() => {
               {{ fixNotice }}
             </p>
             <p v-if="fixError" class="inline-error" role="alert">{{ fixError }}</p>
+
+            <div class="quick-check-row">
+              <button type="button" class="visual-link" @click="router.push('/quick-check')">
+                {{ t("overview.checkup.quickCheckLink") }}
+              </button>
+            </div>
 
             <footer v-if="activeRunId" class="checkup-foot">
               <button type="button" class="visual-link" @click="router.push(`/automation/runs/${activeRunId}`)">
@@ -1501,6 +1510,10 @@ onMounted(() => {
   color: var(--accent-strong);
   font-size: 13px;
   font-weight: 600;
+}
+
+.quick-check-row {
+  margin-top: 10px;
 }
 
 .checkup-foot {

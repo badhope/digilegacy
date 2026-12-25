@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.0.43] - 2026-12-25
+
+### Added
+
+- **2-minute family handoff checkup (`/quick-check`).** Eight China-family questions (holder, first contact, phone/WeChat/Alipay, deposits/social insurance, photos/chat/cloud, credential location, family division, drill) feed deterministic scoring out of 100. The report shows grade, three riskiest gaps, three actions for today, an asset map and a one-line summary. It needs no account or token and never asks for passwords. Entry points: primary CTA on the empty-overview welcome card and a checkup link for existing workspaces.
+- **First-Day Action Pack (browser-only).** A zero-script, self-contained printable HTML (about 6.6 KB) is built in the browser from the eight answers: five first-day steps, top gaps, today's actions, contact/credential guidance, asset map and explicit "not a will / no passwords" boundary. Anonymous visitors can download it without logging in or connecting a write token.
+- **One-click save into the plan and full offline pack.** On an empty workspace with a write token, the wizard saves the holder name, primary executor, and up to three category assets (phone/WeChat/Alipay, finance/social insurance, photos/chat/cloud), then exports the existing `handoff` offline pack and downloads it. Existing workspaces are never overwritten: the wizard reports a clear notice and offers the first-day download instead. Inputs are trimmed; user text is HTML-escaped in the client-side pack; mobile 390px layout has no horizontal overflow.
+- **Tests and visual evidence.** Rust 241 unchanged; Web 120 → 125 tests in 23 files (quick-check model/HTML tests plus a new route axe case). New `tools/visual/quick_check.py` drives the real API + Chromium through anonymous download, authenticated report, local pack, saved full pack, asset verification and mobile; evidence `docs/operations/measurements/quick-check-0.0.43-2026-12-25.json`; screenshots `docs/assets/screenshots/0.0.43/`.
+
+### Changed
+
+- Version 0.0.43; contracts stay at 67 commands / 23 tools / 87 schemas / 21 error codes; schema v22 / 34 tables unchanged.
+- Bundle budgets raised for the new lazy route and entry CTA: entry 128 → 130 KB, route 26 → 28 KB, JS gzip 152 → 163 KB, CSS gzip 32 → 33 KB, total 183 → 196 KB. `tools/visual/live_smoke.py` adds quick-check desktop/mobile routes.
+- Both READMEs gain the 0.0.43 screenshots and feature bullet; verification docs record the new flow and evidence.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **241 Rust + 125 Web tests in 23 files**, fmt/clippy/typecheck/build clean; budgets OK (entry 127.20/130 KB, vendor 101.83/130 KB, max route 25.98/28 KB QuickCheckView, JS gzip 162.32/163 KB, CSS 32.79/33 KB, total 195.11/196 KB).
+- Real API + Chromium quick-check (`tools/visual/quick_check.py`): anonymous visitor completes 8 questions and downloads a **6,595-byte** first-day pack with 0 script tags; authenticated empty workspace reports **63 / 基本稳妥**, 3 gaps, 3 today actions, downloads **6,639-byte** first-day pack and **14,790-byte** full offline pack, saves three category assets, 390px scrollWidth = 390, zero console errors.
+- Live Chromium smoke **20/20 PASS** (adds quick-check desktop and 390px mobile), axe 0 violations, zero page/API errors and no horizontal overflow (`docs/operations/measurements/live-browser-0.0.43-2026-12-25.json`).
+- Archive: `packages/digilegacy-0.0.43-linux-x86_64.tar.gz` (sha256 `a73526cf827a12ef01e7ca9a6b8349b8369dc9782550e730ec95449a3e3c7a78`; sidecar `.sha256` authoritative); clean-host drill **14/14 PASS** (`docs/operations/measurements/install-0.0.43-2026-12-25.json`). Quick-check browser run also passes against the installed package.
+
+### Boundary
+
+- The quick check is a short self-assessment, not a legal, financial or clinical assessment; the full checkup and offline pack remain the deeper paths.
+- Saving is intentionally allowed only on an empty workspace (no assets or heirs); existing workspaces are not merged or overwritten.
+- The checkup wizard and first-day pack copy are Chinese-first in 0.0.43; route title labels are bilingual.
+- The saved category assets are placeholders from eight answers, not a complete inventory; credential locations remain intentionally empty so the main checkup still flags them for follow-up.
+
 ## [0.0.42] - 2026-12-25
 
 ### Added
