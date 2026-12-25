@@ -41,6 +41,12 @@ const elapsed = computed(() => {
   return `${minutes}:${rest}`;
 });
 
+const passedCount = computed(() => runs.value.filter((run) => run.result === "passed").length);
+const passRate = computed(() => {
+  if (!runs.value.length) return 0;
+  return Math.round((passedCount.value / runs.value.length) * 100);
+});
+
 const comparison = computed(() => {
   if (runs.value.length < 2) return "";
   const [latest, previous] = runs.value;
@@ -168,6 +174,26 @@ onUnmounted(() => {
 
     <p class="drill-note">{{ t("drills.note") }}</p>
 
+    <div v-if="runs.length && !loading" class="drill-stats">
+      <div class="drill-stat">
+        <span>{{ t("drills.stat.total") }}</span>
+        <strong>{{ total }}</strong>
+      </div>
+      <div class="drill-stat">
+        <span>{{ t("drills.stat.passed") }}</span>
+        <strong>{{ passedCount }}</strong>
+      </div>
+      <div class="drill-stat drill-stat-bar">
+        <div class="drill-stat-bar-head">
+          <span>{{ t("drills.stat.rate") }}</span>
+          <strong>{{ passRate }}%</strong>
+        </div>
+        <div class="drill-stat-track" aria-hidden="true">
+          <span :style="{ width: `${Math.max(4, passRate)}%` }" />
+        </div>
+      </div>
+    </div>
+
     <div v-if="open" class="drill-panel">
       <div class="drill-panel-top">
         <span class="mono">{{ t("drills.progress", { done: answered, total: questions.length }) }}</span>
@@ -255,10 +281,10 @@ onUnmounted(() => {
 
 <style scoped>
 .drill-section {
-  margin-top: 26px;
-  padding: 22px;
+  margin-top: 22px;
+  padding: clamp(22px, 2.6vw, 30px);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   scroll-margin-top: 20px;
@@ -268,33 +294,87 @@ onUnmounted(() => {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 18px;
 }
 
 .drill-head h2 {
-  margin: 4px 0 0;
-  font-size: 24px;
+  margin: 8px 0 0;
+  font-size: clamp(24px, 2.6vw, 30px);
+  line-height: 1.2;
 }
 
 .drill-sub {
-  margin: 6px 0 0;
+  max-width: 720px;
+  margin: 12px 0 0;
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: 15px;
   line-height: 1.7;
 }
 
 .drill-note {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   color: var(--muted);
-  font-size: 10px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.drill-stats {
+  display: grid;
+  grid-template-columns: 0.8fr 0.8fr 1.6fr;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.drill-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.drill-stat span {
+  color: var(--muted-strong);
+  font-size: 13px;
+}
+
+.drill-stat strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.drill-stat-bar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.drill-stat-track {
+  height: 10px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-strong);
+}
+
+.drill-stat-track span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--clay));
 }
 
 .drill-panel {
-  margin-top: 16px;
-  padding: 16px;
+  margin-top: 18px;
+  padding: 18px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--surface-soft);
 }
 
@@ -305,13 +385,12 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 12px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .drill-questions {
   display: flex;
   flex-direction: column;
-  gap: 2px;
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
@@ -321,40 +400,40 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 10px 0;
+  gap: 16px;
+  padding: 13px 0;
   border-top: 1px solid var(--line);
 }
 
 .drill-question-copy {
   display: flex;
-  gap: 10px;
-  color: var(--ink-soft);
-  font-size: 12px;
-  line-height: 1.6;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
 }
 
 .drill-index {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .drill-choices {
   display: inline-flex;
   flex-shrink: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: var(--surface);
 }
 
 .drill-choice {
-  min-height: 30px;
-  padding: 0 13px;
+  min-height: 34px;
+  padding: 0 16px;
   border: 0;
   background: transparent;
-  color: var(--muted);
-  font-size: 11px;
+  color: var(--muted-strong);
+  font-size: 13px;
   cursor: pointer;
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
 }
@@ -372,21 +451,21 @@ onUnmounted(() => {
 .drill-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin-top: 12px;
+  gap: 6px;
+  margin-top: 14px;
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .drill-field textarea {
   width: 100%;
-  padding: 9px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
   resize: vertical;
 }
@@ -394,13 +473,13 @@ onUnmounted(() => {
 .drill-actions {
   display: flex;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .drill-error {
-  margin: 10px 0 0;
-  color: var(--danger, #b33a3a);
-  font-size: 11px;
+  margin: 12px 0 0;
+  color: var(--danger);
+  font-size: 13px;
 }
 
 .drill-retry {
@@ -413,41 +492,42 @@ onUnmounted(() => {
 }
 
 .drill-empty {
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .drill-history {
-  margin-top: 18px;
-  padding-top: 16px;
+  margin-top: 20px;
+  padding-top: 20px;
   border-top: 1px solid var(--line);
 }
 
 .drill-history-head h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: 20px;
 }
 
 .drill-compare {
   margin: 8px 0 0;
   color: var(--accent-strong);
-  font-size: 11px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .drill-run-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 10px 0 0;
+  gap: 12px;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .drill-run {
-  padding: 12px 14px;
+  padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--surface-soft);
 }
 
@@ -455,43 +535,47 @@ onUnmounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 12px;
 }
 
 .drill-run-time {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .drill-run-meta {
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .drill-run-flag {
-  padding: 2px 8px;
-  border: 1px dashed var(--line);
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px dashed var(--line-strong);
   border-radius: 999px;
-  color: var(--muted);
-  font-size: 10px;
+  color: var(--muted-strong);
+  font-size: 12px;
 }
 
 .drill-run-fix {
-  margin-left: 6px;
   color: var(--accent-strong);
+  font-weight: 600;
   text-decoration: underline;
 }
 
 .drill-run-text {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   color: var(--ink-soft);
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.65;
 }
 
 .drill-run-text strong {
-  margin-right: 6px;
-  color: var(--muted);
+  margin-right: 8px;
+  color: var(--muted-strong);
   font-weight: 600;
 }
 
@@ -500,6 +584,14 @@ onUnmounted(() => {
   .drill-question {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .drill-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .drill-stat-bar {
+    grid-column: 1 / -1;
   }
 
   .drill-choices {

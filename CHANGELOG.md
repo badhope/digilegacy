@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.0.37] - 2026-12-25
+
+### Changed
+
+- **Overview answers “where am I?” at a glance.** The page now opens with an SVG progress ring (maturity score 0–100%), a plain-language next sentence, and a four-stage track (profile, heirs, assets, trigger) whose tiles show done / to-do state and warn in amber when an heir has no email. Three visual cards replace walls of text: asset composition as horizontal bars by type, handoff readiness as a four-segment meter with a two-column checklist, and drill pass rate as a meter with the latest run time. “Next steps” keeps pointing only at real blockers, and recent activity translates raw audit wording (`drill.record · …`, `handoff.access`, `deliver.export`) into readable sentences; consecutive identical updates collapse into one row with a `×N` count.
+- **Deliverables page is calmer.** The four deliverables are now a two-column grid with a large icon, index, 23 px title, one plain-language line and status pill; generation controls are unchanged. Internal codes (`DOM-07`, `DOM-08`, “API-first … deliver.export”) are gone from eyebrows and notes. The handoff section shows a readiness headline with a four-segment meter and four numbered tiles (each with a “go fix” link), a green live banner once released, the latest link as a card with a large visit counter and the existing second-confirm revoke. The drill section gains a stats strip (runs, independent passes, pass rate) and larger type.
+- **Family handoff page reads like a guide, not a dump.** The read-only page now has a hero with four stats (active assets, heir contacts, four deliverables, trigger time), an eight-anchor table of contents, numbered sections, horizontal asset-composition bars, four deliverable anchor cards, responsive rules down to 390 px, and print rules that hide navigation and start each deliverable on a new page. Security posture is unchanged: no script, same CSP and headers, no secrets. The shared deliverable renderers now print localized asset categories and the executor label (Chinese `文件与资料` / `不动产` / `执行人` instead of `file` / `real_estate` / `executor`; English equivalents for `en-US`).
+- **Contracts and data.** `app.overview` now returns `profileReady` and `assetKinds` (`[{ kind, count }]`, active assets grouped by category, largest first). Schema stays at v21 / 33 tables; mocks and generated artifacts are refreshed.
+
+### Fixed
+
+- Overview and handoff stage buttons no longer override their visible text with an `aria-label`, fixing a `label-content-name-mismatch` axe violation.
+- Family page mobile stat layout no longer leaves a lone tile next to a full-width row; the third and fourth stats span the row cleanly.
+- Deliverable HTML no longer leaks raw database enum values (`file`, `real_estate`, `subscription`, `executor`) into the Chinese family page.
+- Release packaging no longer embeds any `install-*.json` drill evidence from an earlier archive, so a rebuilt archive can never cite a different SHA; the clean-host drill is recorded after the archive is produced.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **233 Rust + 107 Web** tests; **53 commands / 23 tools / 72 schemas / 21 error codes**; schema **v21 / 33 tables**.
+- Web build: entry 104.77/105 KB, route max 22.48/24 KB (SettingsView; OverviewView 12.32), JS gzip 133.35/134 KB, CSS 24.85/25 KB, total 158.19/159 KB. The budget was raised deliberately from 99/128/23.5/152 KB for this visual pass (≈6 KB JS gzip for the ring, charts, meters, icons and extra copy).
+- Isolated real API + Chromium: 34/34 checks — overview at 75% with amber heir warning, 6 asset bars (7 assets, accounts merged), 2/4 handoff meter; deliverables cards and no internal codes; 390 px no horizontal overflow; trigger to stage 4; final notice carries a `/family/<43-char token>` URL; released handoff card with visit count; family page 200 with 4 stats, 6 kind bars, 8-anchor TOC, 4 deliverable cards, no script tags, axe clean; visits counted; mobile hero and asset bars. Evidence: `docs/operations/measurements/redesign-e2e-0.0.37-2026-12-25.json`; screenshots in `docs/assets/screenshots/0.0.37/`.
+- Real Chromium smoke: 18/18 routes, zero axe violations, zero page/API errors, no horizontal overflow. Evidence: `docs/operations/measurements/live-browser-0.0.37-2026-12-25.json`.
+- Visual regression baseline refreshed (9 shots) and reviewed for overview light/dark/mobile and deliverables; all within the pixel budget.
+- Archive: `packages/digilegacy-0.0.37-linux-x86_64.tar.gz`; the sidecar `.sha256` is authoritative and the archive carries `SHA256SUMS`. Clean-host drill 12/12 PASS; evidence `docs/operations/measurements/install-0.0.37-2026-12-25.json`.
+
+### Boundary
+
+- This is a presentation and readability pass over overview, deliverables and the family page, not the whole console; assets, planning, policies, automation and settings keep their existing layout.
+- The overview summarizes recorded data; it is not a legal or financial assessment, and the amber heir warning only means “no email recorded”.
+- The bundle grew by design. No new fonts or chart libraries were added: the ring, bars and meters are plain SVG/CSS.
+- 0.0.37 has been checked by automated browser and accessibility runs, not yet by a usability test with real families.
+
 ## [0.0.36] - 2026-12-25
 
 ### Added

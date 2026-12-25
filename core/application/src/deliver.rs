@@ -60,6 +60,7 @@ struct Labels {
     unmatched_note: &'static str,
     generated: &'static str,
     provenance: &'static str,
+    executor: &'static str,
 }
 
 fn labels(locale: &str) -> Labels {
@@ -79,6 +80,7 @@ fn labels(locale: &str) -> Labels {
             generated: "Generated",
             provenance:
                 "Policy status is shown as recorded. Unverified entries are not official advice.",
+            executor: "Executor",
         }
     } else {
         Labels {
@@ -95,6 +97,7 @@ fn labels(locale: &str) -> Labels {
             unmatched_note: "暂未生成办理流程；请先在政策库补充平台政策，或完成候选审核。",
             generated: "生成时间",
             provenance: "政策状态按实际记录展示；未核实条目不代表官方口径。",
+            executor: "执行人",
         }
     }
 }
@@ -234,7 +237,11 @@ fn build_body(
                     "<li>{} · {}{}</li>",
                     escape_html(name),
                     escape_html(relation),
-                    if *executor { " · executor" } else { "" }
+                    if *executor {
+                        format!(" · {}", labels.executor)
+                    } else {
+                        String::new()
+                    }
                 ));
             }
             body.push_str(&format!("</ul><h2>{}</h2>", labels.assets));
@@ -242,7 +249,7 @@ fn build_body(
                 body.push_str(&format!(
                     "<div class=\"card\"><h3>{}</h3><p class=\"muted\">{} · {} · {}</p><p>{}</p>",
                     escape_html(&asset.name),
-                    escape_html(&asset.kind),
+                    escape_html(&asset_kind_label(&asset.kind, locale)),
                     escape_html(&asset.platform),
                     escape_html(&asset.value),
                     escape_html(&asset.note),
@@ -271,7 +278,7 @@ fn build_body(
                             .map(|p| p.name.as_str())
                             .unwrap_or(&asset.platform)
                     ),
-                    escape_html(&asset.kind),
+                    escape_html(&asset_kind_label(&asset.kind, locale)),
                 ));
                 if let Some(policy) = &asset.policy {
                     body.push_str(&format!(
@@ -350,7 +357,7 @@ fn build_body(
                     body.push_str(&format!(
                         "<div class=\"card\"><h3>{}</h3><p class=\"muted\">{} · {}</p><p>{}</p><p>{}</p></div>",
                         escape_html(&asset.name),
-                        escape_html(&asset.kind),
+                        escape_html(&asset_kind_label(&asset.kind, locale)),
                         escape_html(&asset.platform),
                         labels.no_policy,
                         labels.unmatched_note,
@@ -390,7 +397,7 @@ fn build_body(
     Ok((title, body))
 }
 
-const HANDOFF_CSS: &str = r#"*{box-sizing:border-box}body{margin:0;background:#f4f2ec;color:#1f2a22;font-family:system-ui,-apple-system,'Noto Sans SC','PingFang SC',sans-serif;line-height:1.75}.page{max-width:900px;margin:0 auto;padding:28px 18px 64px}.eyebrow{margin:0 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#5c6b5f}h1{font-family:Georgia,'Noto Serif SC',serif;font-size:28px;line-height:1.3;margin:0 0 8px}h2{font-family:Georgia,'Noto Serif SC',serif;font-size:21px;margin:34px 0 10px;padding-bottom:6px;border-bottom:1px solid #d8d4c8}h3{font-size:17px;margin:18px 0 6px}.muted{color:#667069}.notice{margin:22px 0 8px;padding:16px 18px;border:1px solid #c9b98f;border-left:4px solid #8a6d2f;border-radius:8px;background:#fbf7ea}.notice h2{margin:0 0 8px;border:0;padding:0;font-size:18px}.notice ul{margin:0;padding-left:20px}.notice li{margin:6px 0}.meta{margin:0;color:#667069;font-size:14px}.card{border:1px solid #d8d4c8;border-radius:8px;padding:14px 16px;margin:10px 0;background:#fff}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all}table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #d8d4c8;border-radius:8px;overflow:hidden;font-size:14px}th,td{padding:9px 10px;text-align:left;vertical-align:top;border-bottom:1px solid #e6e2d8}th{background:#ece9df;font-weight:600}tr:last-child td{border-bottom:0}.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.table-wrap table{min-width:680px}th{white-space:nowrap}.deliverable{border-top:1px dashed #cfcabc;margin-top:26px;padding-top:8px}.deliverable>h2{border-bottom:0;margin:18px 0 8px;font-size:22px}.deliverable h2{border-bottom:0}.deliverable section{margin-top:18px}footer{margin-top:44px;padding-top:14px;border-top:1px solid #d8d4c8;color:#667069;font-size:13px}@media (max-width:600px){.page{padding:20px 14px 48px}h1{font-size:24px}.notice{padding:14px}th,td{padding:8px 8px;font-size:13px}}@media print{body{background:#fff}.page{padding:0;max-width:none}.notice{background:#fff}.card,table{break-inside:avoid}.deliverable{break-before:page}}"#;
+const HANDOFF_CSS: &str = r##"*{box-sizing:border-box}body{margin:0;background:#f3f0e7;color:#1f2a22;font-family:system-ui,-apple-system,'Noto Sans SC','PingFang SC',sans-serif;line-height:1.78;-webkit-font-smoothing:antialiased}.page{max-width:920px;margin:0 auto;padding:30px 18px 72px}.eyebrow{margin:0 0 8px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#5c6b5f}.card{border:1px solid #ddd7c8;border-radius:14px;background:#fffdf8;box-shadow:0 1px 2px rgba(32,37,31,.04),0 10px 28px rgba(32,37,31,.05)}.hero{padding:26px 26px 24px;background:radial-gradient(circle at 0% 0%,#e7eee1 0,transparent 55%),#fffdf8}.hero h1{font-family:Georgia,'Noto Serif SC','Songti SC',serif;font-size:34px;line-height:1.25;margin:0;letter-spacing:-.01em}.lede{margin:10px 0 0;color:#495246;font-size:15px;max-width:660px}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(170px,1.45fr);gap:10px;margin:22px 0 0}.stat{display:flex;flex-direction:column;gap:2px;padding:14px 14px 12px;border:1px solid #ddd7c8;border-radius:12px;background:#f6f3ea}.stat span{color:#5c6b5f;font-size:12px}.stat strong{font-family:Georgia,'Noto Serif SC','Songti SC',serif;font-size:30px;font-weight:500;line-height:1.15;color:#1f2a22}.stat small{font-size:12px;color:#5c6b5f;font-weight:400;margin-left:3px}.stat.time strong{font-size:17px;line-height:1.4;font-family:inherit;font-weight:600;margin-top:5px}.toc{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}.toc a{display:inline-block;padding:7px 13px;border:1px solid #d5cfbf;border-radius:999px;background:#fffdf8;color:#33453a;font-size:13px;text-decoration:none}.toc a:hover{border-color:#506b50;color:#3e563f}.notice{margin:18px 0 0;padding:18px 20px;border:1px solid #d8c796;border-left:4px solid #8a6d2f;border-radius:12px;background:#fbf7ea}.notice h2{margin:0 0 10px;border:0;padding:0;font-size:17px;font-family:inherit;letter-spacing:0}.notice ul{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px;margin:0;padding-left:18px}.notice li{margin:0;font-size:13.5px;line-height:1.72}.block{margin-top:34px;scroll-margin-top:16px}.block-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}.block-head .num{display:grid;flex-shrink:0;width:34px;height:34px;border-radius:50%;background:#506b50;color:#f9fbf6;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:600;place-items:center}.block-head h2{margin:0;padding:0;border:0;font-family:Georgia,'Noto Serif SC','Songti SC',serif;font-size:23px;line-height:1.3}h2{font-family:Georgia,'Noto Serif SC','Songti SC',serif;font-size:21px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid #d8d4c8}h3{font-size:17px;margin:20px 0 6px}.muted{color:#5f695f;font-size:13.5px}.lead{margin:0 0 16px;color:#495246;font-size:14.5px}.meta{margin:0;color:#5f695f;font-size:14px}.kind-bars{display:flex;flex-direction:column;gap:9px;padding:18px 20px}.kind-row{display:grid;grid-template-columns:minmax(86px,7em) minmax(0,1fr) 28px;align-items:center;gap:12px}.kind-name{font-size:13.5px;color:#33453a}.kind-track{height:11px;border-radius:999px;background:#e9e4d8;overflow:hidden}.kind-fill{display:block;height:100%;border-radius:999px;background:#506b50}.kind-row:nth-child(4n+2) .kind-fill{background:#8f4e2f}.kind-row:nth-child(4n+3) .kind-fill{background:#825a1b}.kind-row:nth-child(4n+4) .kind-fill{background:#476675}.kind-count{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;text-align:right;color:#33453a}.deliverable-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}.deliv-card{display:flex;align-items:baseline;gap:10px;padding:14px 16px;border:1px solid #ddd7c8;border-radius:12px;background:#fffdf8;text-decoration:none;color:#1f2a22}.deliv-card:hover{border-color:#506b50}.deliv-card span{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#5c6b5f}.deliv-card strong{font-family:Georgia,'Noto Serif SC','Songti SC',serif;font-size:16px;font-weight:500}.deliv-card em{display:block;margin-top:3px;color:#5f695f;font-size:12.5px;font-style:normal}.deliv-card div{display:flex;flex-direction:column}.deliverable .card{padding:14px 16px;margin:10px 0}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all}table{width:100%;border-collapse:collapse;background:#fffdf8;border:1px solid #ddd7c8;border-radius:12px;overflow:hidden;font-size:14px}th,td{padding:11px 12px;text-align:left;vertical-align:top;border-bottom:1px solid #ebe6da}th{background:#efebe0;font-weight:600;font-size:13px;color:#33453a}tr:last-child td{border-bottom:0}.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}.table-wrap table{min-width:680px}th{white-space:nowrap}.deliverable{margin-top:30px;padding:22px 24px;border:1px solid #ddd7c8;border-radius:14px;background:#fffdf8;scroll-margin-top:16px}.deliverable>h2{margin:0 0 6px;padding:0 0 10px;border-bottom:2px solid #e2ddcf;font-size:24px;line-height:1.3}.deliverable h2{border-bottom:0}.deliverable section{margin-top:20px}.deliverable .card{background:#f8f5ee;border-color:#e3ddcf;box-shadow:none}footer{margin-top:44px;padding-top:16px;border-top:1px solid #d8d4c8;color:#5f695f;font-size:13px}@media (max-width:700px){.page{padding:18px 12px 48px}.hero{padding:20px 18px}.hero h1{font-size:26px}.stats{grid-template-columns:1fr 1fr}.stat:nth-child(3),.stat.time{grid-column:1/-1}.stat strong{font-size:26px}.stat.time strong{font-size:16px}.notice{padding:15px 16px}.notice ul{grid-template-columns:1fr}.deliverable-grid{grid-template-columns:1fr}.block-head h2{font-size:20px}.deliverable{padding:18px 16px}.deliverable>h2{font-size:21px}th,td{padding:9px 9px;font-size:13px}.kind-bars{padding:15px 16px}}@media print{body{background:#fff}.page{padding:0;max-width:none}.hero{box-shadow:none}.toc,.deliverable-grid{display:none}.notice{background:#fff}.card,.deliverable,table{break-inside:avoid}.deliverable{break-before:page;border:0;padding:0}.deliverable:first-of-type{break-before:auto}}"##;
 
 struct HandoffContact {
     name: String,
@@ -433,6 +440,73 @@ fn handoff_time(value: &str) -> String {
         Ok(parsed) => parsed.format("%Y-%m-%d %H:%M %:z").to_string(),
         Err(_) => value.to_string(),
     }
+}
+
+fn asset_kind_zh(kind: &str) -> &'static str {
+    match kind {
+        "account" => "数字账号",
+        "file" => "文件与资料",
+        "device" => "设备",
+        "domain" => "域名与网站",
+        "subscription" => "订阅服务",
+        "physical" => "实物与收藏",
+        "financial" => "金融资产",
+        "real_estate" => "不动产",
+        "vehicle" => "车辆/船舶",
+        "intellectual_property" => "知识产权",
+        "business" => "企业经营",
+        "virtual_item" => "虚拟物品",
+        "membership" => "会员/积分",
+        "identity" => "身份/权益",
+        _ => "其他",
+    }
+}
+
+fn asset_kind_label(kind: &str, locale: &str) -> String {
+    if locale != "en-US" {
+        return asset_kind_zh(kind).to_string();
+    }
+    match kind {
+        "account" => "Accounts",
+        "file" => "Files & documents",
+        "device" => "Devices",
+        "domain" => "Domains & websites",
+        "subscription" => "Subscriptions",
+        "physical" => "Physical items",
+        "financial" => "Financial assets",
+        "real_estate" => "Real estate",
+        "vehicle" => "Vehicles",
+        "intellectual_property" => "Intellectual property",
+        "business" => "Business interests",
+        "virtual_item" => "Virtual items",
+        "membership" => "Memberships & points",
+        "identity" => "Identity & benefits",
+        _ => "Other",
+    }
+    .to_string()
+}
+
+fn handoff_asset_bars(assets: &[AssetLine]) -> String {
+    let mut counts: std::collections::BTreeMap<&'static str, usize> =
+        std::collections::BTreeMap::new();
+    for asset in assets {
+        *counts.entry(asset_kind_zh(&asset.kind)).or_insert(0) += 1;
+    }
+    if counts.is_empty() {
+        return "<p class=\"muted\">持有人尚未登记有效资产。</p>".to_string();
+    }
+    let mut rows: Vec<(&str, usize)> = counts.into_iter().collect();
+    rows.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    let max = rows.iter().map(|row| row.1).max().unwrap_or(1).max(1);
+    let mut html = String::from("<div class=\"card kind-bars\">");
+    for (label, count) in rows {
+        let width = ((count as f64 / max as f64) * 100.0).round().max(6.0) as i64;
+        html.push_str(&format!(
+            "<div class=\"kind-row\"><span class=\"kind-name\">{label}</span><span class=\"kind-track\" aria-hidden=\"true\"><span class=\"kind-fill\" style=\"width:{width}%\"></span></span><strong class=\"kind-count\">{count}</strong></div>"
+        ));
+    }
+    html.push_str("</div>");
+    html
 }
 
 pub fn handoff_page(store: &Store, released_at: &str) -> Result<String, PlatformError> {
@@ -480,11 +554,15 @@ pub fn handoff_page(store: &Store, released_at: &str) -> Result<String, Platform
     }
 
     let mut sections_html = String::new();
-    for (kind, label) in [
-        ("report", "数字遗产报告"),
-        ("checklist", "办理清单"),
-        ("legal", "法律模板参考"),
-        ("toolkit", "沟通与材料工具包"),
+    for (kind, label, summary) in [
+        ("report", "数字遗产报告", "持有人、继承人、资产清单与待办"),
+        ("checklist", "办理清单", "按平台拆开的步骤与所需材料"),
+        ("legal", "法律模板参考", "可打印、按需修改的声明与授权草稿"),
+        (
+            "toolkit",
+            "沟通与材料工具包",
+            "沟通话术、联系顺序与材料整理页",
+        ),
     ] {
         let (_, body) = build_body(kind, "zh-CN", &data)?;
         let inner = match body.split_once("</h1>") {
@@ -498,14 +576,22 @@ pub fn handoff_page(store: &Store, released_at: &str) -> Result<String, Platform
             None => body,
         };
         sections_html.push_str(&format!(
-            "<section class=\"deliverable\" id=\"{kind}\"><h2>{label}</h2>{inner}</section>"
+            "<section class=\"deliverable\" id=\"{kind}\"><h2>{label}</h2><p class=\"muted\">{summary}</p>{inner}</section>"
         ));
     }
 
+    let kind_bars = handoff_asset_bars(&data.assets);
     let generated = escape_html(&handoff_time(&Utc::now().to_rfc3339()));
     let released = escape_html(&handoff_time(released_at));
     let html = format!(
-        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"referrer\" content=\"no-referrer\"><title>家人领取页 · {holder}</title><style>{HANDOFF_CSS}</style></head><body><main class=\"page\"><header><p class=\"eyebrow\">DigiLegacy · 家人领取页</p><h1>{holder} 的数字遗产交付</h1><p class=\"meta\">持有人：{holder} · 登记有效资产：{asset_count} 项 · 继承人联系人：{heir_count} 位 · 触发交付时间：{released}</p></header><div class=\"notice\"><h2>开始之前请先读</h2><ul><li>本页只记录资产在哪里、怎么办理、需要什么材料与政策提示，<b>不包含任何密码、私钥或恢复码</b>。需要登录或身份验证时，请走各平台官方的本人验证、继承或客服流程。</li><li>政策条目按系统记录状态展示，多数尚未经官方核实，也不构成法律意见；涉及金额较大、权属争议或诉讼时，请咨询执业律师。</li><li>本页内容来自持有人生前的登记，可能不完整或已过时，请与平台最新规则相互核对。</li><li>此链接只读，持有人签到或手动撤销后会立即失效；请仅转发给信任的家人。</li></ul></div><h2>继承人联系人（{heir_count} 位）</h2>{contacts_html}<h2>交付物</h2>{sections_html}<footer>本页由 DigiLegacy 在触发交付后生成 · 页面生成时间：{generated} · 链接持有人撤销或签到时即失效</footer></main></body></html>"
+        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"referrer\" content=\"no-referrer\"><title>家人领取页 · {holder}</title><style>{HANDOFF_CSS}</style></head><body><main class=\"page\">\
+<header class=\"card hero\"><p class=\"eyebrow\">DigiLegacy · 家人领取页</p><h1>{holder} 的数字遗产交付</h1><p class=\"lede\">这是一份留给家人的只读交付包：先看提醒，再按联系人、资产概况和四份交付物一步步办理。</p><div class=\"stats\"><div class=\"stat\"><span>登记有效资产</span><strong>{asset_count}<small>项</small></strong></div><div class=\"stat\"><span>继承人联系人</span><strong>{heir_count}<small>位</small></strong></div><div class=\"stat\"><span>交付物</span><strong>4<small>份</small></strong></div><div class=\"stat time\"><span>触发交付时间</span><strong>{released}</strong></div></div></header>\
+<nav aria-label=\"本页内容\"><ul class=\"toc\"><li><a href=\"#before\">开始之前</a></li><li><a href=\"#asset-mix\">资产构成</a></li><li><a href=\"#heirs\">继承人联系人</a></li><li><a href=\"#deliverables\">交付物</a></li><li><a href=\"#report\">家庭报告</a></li><li><a href=\"#checklist\">执行清单</a></li><li><a href=\"#legal\">法律模板</a></li><li><a href=\"#toolkit\">工具包</a></li></ul></nav>\
+<div class=\"notice\" id=\"before\"><h2>开始之前请先读</h2><ul><li>本页只记录资产在哪里、怎么办理、需要什么材料与政策提示，<b>不包含任何密码、私钥或恢复码</b>。需要登录或身份验证时，请走各平台官方的本人验证、继承或客服流程。</li><li>政策条目按系统记录状态展示，多数尚未经官方核实，也不构成法律意见；涉及金额较大、权属争议或诉讼时，请咨询执业律师。</li><li>本页内容来自持有人生前的登记，可能不完整或已过时，请与平台最新规则相互核对。</li><li>此链接只读，持有人签到或手动撤销后会立即失效；请仅转发给信任的家人。</li></ul></div>\
+<section class=\"block\" id=\"asset-mix\"><div class=\"block-head\"><span class=\"num\">01</span><h2>资产构成（{asset_count} 项）</h2></div><p class=\"lead\">按类型看，持有人登记了这些资产；详细清单与办理方式在报告和清单里。</p>{kind_bars}</section>\
+<section class=\"block\" id=\"heirs\"><div class=\"block-head\"><span class=\"num\">02</span><h2>继承人联系人（{heir_count} 位）</h2></div>{contacts_html}</section>\
+<section class=\"block\" id=\"deliverables\"><div class=\"block-head\"><span class=\"num\">03</span><h2>交付物</h2></div><p class=\"lead\">下面四份文件来自同一份记录，可以打印，也可以另存；每一份都能单独打开。</p><div class=\"deliverable-grid\"><a class=\"deliv-card\" href=\"#report\"><span>01</span><div><strong>数字遗产报告</strong><em>持有人、继承人、资产清单与待办</em></div></a><a class=\"deliv-card\" href=\"#checklist\"><span>02</span><div><strong>办理清单</strong><em>按平台拆开的步骤与所需材料</em></div></a><a class=\"deliv-card\" href=\"#legal\"><span>03</span><div><strong>法律模板参考</strong><em>可打印、按需修改的声明与授权草稿</em></div></a><a class=\"deliv-card\" href=\"#toolkit\"><span>04</span><div><strong>沟通与材料工具包</strong><em>沟通话术、联系顺序与材料整理页</em></div></a></div>{sections_html}</section>\
+<footer>本页由 DigiLegacy 在触发交付后生成 · 页面生成时间：{generated} · 链接持有人撤销或签到时即失效</footer></main></body></html>"
     );
     Ok(html)
 }

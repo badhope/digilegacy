@@ -19,15 +19,21 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 
 ## Screenshots
 
-**Family handoff (0.0.36)**
+**Overview, deliverables and the family page (0.0.37)**
 
-| Handoff section after trigger | The page a family member opens |
+| Overview: progress ring and four-stage journey | The same page at 390px |
 | :---: | :---: |
-| ![Handoff links with access counts and revoke action](docs/assets/screenshots/0.0.36/handoff-released.png) | ![Family handoff page on desktop](docs/assets/screenshots/0.0.36/family-desktop.png) |
-| Link state, access count and two-step revoke | Holder, boundary notice, heir contacts and all four deliverables, no account needed |
-| **Readiness checklist before trigger** | **Family page on a phone** |
-| ![Handoff readiness checklist before final delivery](docs/assets/screenshots/0.0.36/handoff-pending.png) | ![Family handoff page at 390px](docs/assets/screenshots/0.0.36/family-mobile.png) |
-| Four prerequisites, each linked to where it is fixed | Print-friendly and readable at 390px |
+| ![Overview with progress ring, four stages, asset bars and handoff readiness](docs/assets/screenshots/0.0.37/overview.png) | ![Overview at 390px](docs/assets/screenshots/0.0.37/overview-mobile.png) |
+| Maturity ring, amber heir warning, asset composition, handoff checklist and drill rate | Single column, no horizontal scroll, same visual cards |
+| **Deliverables page** | **Handoff section before trigger** |
+| ![Deliverables cards with plain-language descriptions](docs/assets/screenshots/0.0.37/deliverables.png) | ![Handoff readiness meter and numbered tiles](docs/assets/screenshots/0.0.37/handoff-pending.png) |
+| Four deliverables as calm two-column cards; internal codes removed | “2 / 4 ready” with a segmented meter and a go-fix link per tile |
+| **Family handoff page** | **Family page at 390px** |
+| ![Family handoff page with hero stats, TOC and asset composition bars](docs/assets/screenshots/0.0.37/family-desktop.png) | ![Family handoff hero on a phone](docs/assets/screenshots/0.0.37/family-mobile.png) |
+| Hero stats, eight-anchor contents, numbered sections and asset-composition bars | Summary cards stack cleanly; zero script, same CSP |
+| **Overview after release** | **Handoff section after trigger** |
+| ![Overview at 100% with all four stages done](docs/assets/screenshots/0.0.37/overview-released.png) | ![Released handoff link with visit count and revoke](docs/assets/screenshots/0.0.37/handoff-released.png) |
+| 100%, all stages done, live handoff badge | Green live banner, large visit counter and two-step revoke |
 
 **Family drill (0.0.35)**
 
@@ -50,7 +56,7 @@ Sensitive fields are encrypted before they reach the database, and exports are b
 | ![Asset detail with valuation basis and beneficiary](docs/assets/screenshots/0.0.34/asset-detail.png) | ![Permanent delete confirmation for an archived asset](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | Valuation basis, ownership and beneficiary details | Permanent delete after archive, with confirmation |
 
-Screens taken from the 0.0.36, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
+Screens taken from the 0.0.37, 0.0.35 and 0.0.34 browser acceptance runs against isolated demo databases.
 
 ## How it works
 

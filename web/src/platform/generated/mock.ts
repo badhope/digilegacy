@@ -95,7 +95,7 @@ const MOCK_DATA: Record<string, unknown> = {
   },
   "app.overview": {
     "workspace": "林家数字遗产",
-    "completion": 62,
+    "completion": 75,
     "assetsTotal": 18,
     "heirsTotal": 3,
     "approvalsPending": 2,
@@ -148,7 +148,38 @@ const MOCK_DATA: Record<string, unknown> = {
     "drillsPassed": 0,
     "lastDrillAt": "2026-11-18T10:12:00+08:00",
     "triggerEnabled": true,
-    "heirsMissingEmail": 1
+    "heirsMissingEmail": 1,
+    "profileReady": false,
+    "assetKinds": [
+      {
+        "kind": "account",
+        "count": 6
+      },
+      {
+        "kind": "file",
+        "count": 4
+      },
+      {
+        "kind": "financial",
+        "count": 3
+      },
+      {
+        "kind": "subscription",
+        "count": 2
+      },
+      {
+        "kind": "device",
+        "count": 1
+      },
+      {
+        "kind": "real_estate",
+        "count": 1
+      },
+      {
+        "kind": "other",
+        "count": 1
+      }
+    ]
   },
   "audit.list": {
     "items": [

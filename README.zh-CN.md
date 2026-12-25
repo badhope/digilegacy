@@ -19,15 +19,21 @@
 
 ## 界面预览
 
-**家人领取页（0.0.36）**
+**总览、交付页与家人领取页（0.0.37）**
 
-| 触发后的领取链接区 | 家人打开看到的页面 |
+| 总览：进度环与四阶段旅程 | 390px 宽度下的同一页 |
 | :---: | :---: |
-| ![触发后的领取链接、访问次数与撤销](docs/assets/screenshots/0.0.36/handoff-released.png) | ![桌面端家人领取页](docs/assets/screenshots/0.0.36/family-desktop.png) |
-| 链接状态、访问次数与二次确认撤销 | 持有人、边界提醒、继承人联系人与四份交付物，无需账号 |
-| **触发前的就绪清单** | **手机上的领取页** |
-| ![进入最终阶段前的领取页就绪清单](docs/assets/screenshots/0.0.36/handoff-pending.png) | ![390px 宽度下的家人领取页](docs/assets/screenshots/0.0.36/family-mobile.png) |
-| 四项前置条件，各自带修复入口 | 可打印，390px 下正常阅读 |
+| ![总览：进度环、四阶段、资产构成与领取准备](docs/assets/screenshots/0.0.37/overview.png) | ![390px 宽度下的总览](docs/assets/screenshots/0.0.37/overview-mobile.png) |
+| 成熟度进度环、继承人缺邮箱警告、资产构成、领取准备与演练走通率 | 单列排布，无横向滚动，可视化卡片保留 |
+| **交付页** | **触发前的家人领取区** |
+| ![交付物两列卡片与白话说明](docs/assets/screenshots/0.0.37/deliverables.png) | ![领取准备四段进度条与编号事项](docs/assets/screenshots/0.0.37/handoff-pending.png) |
+| 四份交付物改为舒展的两列卡片，去掉内部术语 | “2 / 4 项已就绪”，每项带“去规划/去设置”入口 |
+| **桌面端家人领取页** | **390px 宽度下的家人领取页** |
+| ![家人领取页：摘要、目录与资产构成条形图](docs/assets/screenshots/0.0.37/family-desktop.png) | ![手机上的家人领取页摘要卡](docs/assets/screenshots/0.0.37/family-mobile.png) |
+| 顶部四项摘要、8 锚点目录、编号正文与资产构成条 | 摘要卡整齐堆叠；仍然零脚本、同样的 CSP |
+| **触发后的总览** | **触发后的家人领取区** |
+| ![总览 100% 与四阶段全部完成](docs/assets/screenshots/0.0.37/overview-released.png) | ![已开放的领取链接、访问次数与撤销](docs/assets/screenshots/0.0.37/handoff-released.png) |
+| 100%、四步全部完成、领取页已开放徽标 | 绿色横幅、大号访问次数与二次确认撤销 |
 
 **家人演练（0.0.35）**
 
@@ -50,7 +56,7 @@
 | ![资产详情中的估值口径与受益人](docs/assets/screenshots/0.0.34/asset-detail.png) | ![归档资产永久删除确认](docs/assets/screenshots/0.0.34/delete-confirm.png) |
 | 估值口径、权属与受益人 | 归档后物理删除，二次确认 |
 
-截图来自 0.0.36、0.0.35 与 0.0.34 隔离演示库的真实浏览器验收。
+截图来自 0.0.37、0.0.35 与 0.0.34 隔离演示库的真实浏览器验收。
 
 ## 工作方式
 

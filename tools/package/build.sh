@@ -48,7 +48,7 @@ find "$STAGE/tools" -type d -name __pycache__ -prune -exec rm -rf {} +
 cp -R "$ROOT/docs/operations" "$STAGE/docs/operations"
 # The install drill evidence describes the archive produced from this tree;
 # embedding a pre-build copy would make the archive cite a different SHA.
-rm -f "$STAGE/docs/operations/measurements/install-2026-11-20.json"
+rm -f "$STAGE/docs/operations/measurements"/install-*.json
 install -d -m 0755 "$STAGE/docs/zh-CN"
 cp -R "$ROOT/docs/zh-CN/operations" "$STAGE/docs/zh-CN/operations"
 install -m 0644 "$ROOT/packaging/README.md" "$STAGE/README.md"

@@ -94,7 +94,8 @@ describe("HandoffSection", () => {
 
     expect(wrapper.text()).toContain("已进入最终阶段");
     expect(wrapper.text()).toContain("有效");
-    expect(wrapper.text()).toContain("访问 2 次");
+    expect(wrapper.text()).toContain("访问次数");
+    expect(wrapper.text()).toContain("2");
     expect(wrapper.text()).toContain("最近访问");
     expect(wrapper.text()).toContain("撤销领取链接");
 

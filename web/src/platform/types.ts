@@ -23,6 +23,11 @@ export interface OverviewActivity {
   kind: string;
 }
 
+export interface OverviewAssetKind {
+  kind: string;
+  count: number;
+}
+
 export interface Overview {
   workspace: string;
   completion: number;
@@ -35,6 +40,8 @@ export interface Overview {
   lastDrillAt: string;
   triggerEnabled: boolean;
   heirsMissingEmail: number;
+  profileReady: boolean;
+  assetKinds: OverviewAssetKind[];
   modules: OverviewModule[];
   activity: OverviewActivity[];
 }

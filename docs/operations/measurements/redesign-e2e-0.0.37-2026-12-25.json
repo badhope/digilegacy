@@ -1,0 +1,179 @@
+{
+  "version": "0.0.37",
+  "date": "2026-12-25",
+  "scenario": "真实 API(8787) + Vite(5173) + Chromium：设置 7 项资产/2 位继承人(先缺邮箱)→概览与交付页未触发态→补齐邮箱并开启 DMS→触发最终阶段→读取最终通知里的领取链接→家人领取页桌面/移动端→访问计数→撤销后失效",
+  "passed": 34,
+  "total": 34,
+  "checks": [
+    {
+      "name": "overview assetKinds 6 kinds / 7 assets",
+      "ok": true,
+      "detail": "[{'count': 2, 'kind': 'account'}, {'count': 1, 'kind': 'domain'}, {'count': 1, 'kind': 'file'}, {'count': 1, 'kind': 'financial'}, {'count': 1, 'kind': 'real_estate'}, {'count': 1, 'kind': 'subscripti"
+    },
+    {
+      "name": "overview profileReady true",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "overview completion 75 trigger off",
+      "ok": true,
+      "detail": "75"
+    },
+    {
+      "name": "overview shows 75%",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "overview shows remaining step text",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "overview asset bar chart rows",
+      "ok": true,
+      "detail": "6"
+    },
+    {
+      "name": "overview handoff card shows 2 / 4",
+      "ok": true,
+      "detail": "跳到主要内容\nDL\nDigiLegacy\n数字遗产平台\nWORKSPACE\n概览\n资产\n规划\n交付\n自动化\nv0.0.37\n数字遗产平台\nDIGILEGACY\n"
+    },
+    {
+      "name": "overview no internal DOM code",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "overview axe clean",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "overview no page errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "deliverables no DOM-08/API-first jargon",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "deliverables 4 cards with descriptions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "handoff pending 2/4",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "deliverables axe clean",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "deliverables mobile no horizontal overflow",
+      "ok": true,
+      "detail": "390"
+    },
+    {
+      "name": "overview mobile no horizontal overflow",
+      "ok": true,
+      "detail": "390"
+    },
+    {
+      "name": "trigger reaches stage 4",
+      "ok": true,
+      "detail": "{'days': 30, 'lastCheckIn': '', 'mode': 'dms', 'nextCheckAt': '', 'pausedUntil': '', 'stage': 4, 'status': 'triggered', 'triggeredAt': '2026-09-01T00:00:00+08:00'}"
+    },
+    {
+      "name": "handoff released with 1 link",
+      "ok": true,
+      "detail": "{'channelConfigured': False, 'heirsWithEmail': 2, 'links': [{'createdAt': '2026-12-25T01:01:02.085135102+00:00', 'id': 1, 'lastUsedAt': '', 'revokedAt': '', 'triggerEventId': 5, 'useCount': 0}], 'publ"
+    },
+    {
+      "name": "final notice contains family url",
+      "ok": true,
+      "detail": "林知远 的数字遗产触发链已进入最终交付阶段（2026-12-25T01:01:02.085135102+00:00）。\n\n当前登记的有效资产：7 项。请打开家人领取页查看资产清单、办理步骤与交付物。本页只读，不包含密码、私钥或恢复码，请仅转"
+    },
+    {
+      "name": "released UI shows live handoff",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "released UI link count block",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "deliverables released axe clean",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "overview after release shows 100% and 4 steps done",
+      "ok": true,
+      "detail": "跳到主要内容\nDL\nDigiLegacy\n数字遗产平台\nWORKSPACE\n概览\n资产\n规划\n交付\n自动化\nv0.0.37\n数字遗产平台\nDIGILEGACY\n/\n概览\n搜索或命令\n⌘K\nEN\n总览\n"
+    },
+    {
+      "name": "overview handoff card 3/4 (no channel)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "overview released axe clean",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "family page 200 via vite proxy",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "family page has stat cards and 4 deliverables",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "family page has asset composition bars (6 merged kinds, total 7)",
+      "ok": true,
+      "detail": "6"
+    },
+    {
+      "name": "family page no script tags",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "family page no page errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "family page axe clean",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "family mobile top no horizontal overflow",
+      "ok": true,
+      "detail": "390"
+    },
+    {
+      "name": "family table horizontally scrollable wrapper",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "visits counted (desktop + axe + mobile = 3)",
+      "ok": true,
+      "detail": "3"
+    }
+  ]
+}

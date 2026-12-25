@@ -15,11 +15,11 @@ import type { IconName } from "@/shared/icons/paths";
 const { t, locale } = useI18n();
 const route = useRoute();
 
-const kinds: Array<{ kind: "report" | "checklist" | "legal" | "toolkit"; key: string; icon: IconName }> = [
-  { kind: "report", key: "deliverables.kind.report", icon: "deliverables" },
-  { kind: "checklist", key: "deliverables.kind.checklist", icon: "check" },
-  { kind: "legal", key: "deliverables.kind.legal", icon: "shield" },
-  { kind: "toolkit", key: "deliverables.kind.toolkit", icon: "assets" },
+const kinds: Array<{ kind: "report" | "checklist" | "legal" | "toolkit"; key: string; descKey: string; icon: IconName }> = [
+  { kind: "report", key: "deliverables.kind.report", descKey: "deliverables.kind.report.desc", icon: "deliverables" },
+  { kind: "checklist", key: "deliverables.kind.checklist", descKey: "deliverables.kind.checklist.desc", icon: "check" },
+  { kind: "legal", key: "deliverables.kind.legal", descKey: "deliverables.kind.legal.desc", icon: "shield" },
+  { kind: "toolkit", key: "deliverables.kind.toolkit", descKey: "deliverables.kind.toolkit.desc", icon: "assets" },
 ];
 
 const busy = ref<string | null>(null);
@@ -162,24 +162,31 @@ onMounted(() => {
   }, 0);
 });
 </script>
-
 <template>
   <div class="deliverables-page">
-    <PageHeader eyebrow="DELIVERABLES / EXPORT" :title="t('deliverables.title')" :description="t('deliverables.description')" />
+    <PageHeader
+      :eyebrow="t('deliverables.eyebrow')"
+      :title="t('deliverables.title')"
+      :description="t('deliverables.description')"
+    />
 
-    <p class="deliverable-boundary">{{ t("deliverables.boundary") }}</p>
-    <p class="deliverable-note">{{ t("deliverables.note") }}</p>
+    <div class="deliverable-lead">
+      <span class="deliverable-lead-icon" aria-hidden="true"><AppIcon name="info" :size="18" /></span>
+      <p>{{ t("deliverables.boundary") }}</p>
+    </div>
 
     <div class="deliverable-grid">
-      <article v-for="kind in kinds" :key="kind.kind" class="deliverable-card">
+      <article v-for="(kind, index) in kinds" :key="kind.kind" class="deliverable-card">
         <div class="deliverable-top">
-          <span class="deliverable-icon"><AppIcon :name="kind.icon" :size="19" /></span>
+          <span class="deliverable-icon"><AppIcon :name="kind.icon" :size="22" /></span>
+          <span class="deliverable-index" aria-hidden="true">0{{ index + 1 }}</span>
           <StatusPill
             :tone="results[kind.kind]?.status === 'succeeded' ? 'ready' : 'planned'"
             :label="results[kind.kind]?.status === 'succeeded' ? t('deliverables.generated') : results[kind.kind] ? t('deliverables.generating') : t('deliverables.ready')"
           />
         </div>
         <h2>{{ t(kind.key) }}</h2>
+        <p class="deliverable-desc">{{ t(kind.descKey) }}</p>
 
         <div v-if="results[kind.kind]?.status === 'succeeded'" class="deliverable-result">
           <span class="mono">{{ results[kind.kind]?.fileName }}</span>
@@ -190,7 +197,7 @@ onMounted(() => {
             target="_blank"
             rel="noopener"
           >
-            <AppIcon name="external" :size="14" />
+            <AppIcon name="external" :size="15" />
             {{ t("deliverables.download") }}
           </a>
         </div>
@@ -212,7 +219,7 @@ onMounted(() => {
             :disabled="Boolean(busy)"
             @click="generate(kind.kind)"
           >
-            <AppIcon name="plus" :size="14" />
+            <AppIcon name="plus" :size="15" />
             {{ busy === kind.kind ? t("deliverables.generating") : t("deliverables.generate") }}
           </AppButton>
         </div>
@@ -231,32 +238,47 @@ onMounted(() => {
   margin: 0 auto;
 }
 
-.deliverable-boundary {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.6;
+.deliverable-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
 }
 
-.deliverable-note {
-  margin: 2px 0 16px;
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.6;
+.deliverable-lead-icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  place-items: center;
+}
+
+.deliverable-lead p {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.65;
 }
 
 .deliverable-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .deliverable-card {
   display: flex;
   flex-direction: column;
-  padding: 20px;
+  padding: clamp(20px, 2.2vw, 26px);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   transition:
@@ -271,53 +293,65 @@ onMounted(() => {
 
 .deliverable-top {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
 }
 
 .deliverable-icon {
   display: grid;
-  width: 42px;
-  height: 42px;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
   border: 1px solid var(--line);
   border-radius: 50%;
+  background: var(--accent-soft);
   color: var(--accent-strong);
   place-items: center;
-  background: var(--accent-soft);
+}
+
+.deliverable-index {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+.deliverable-top .status-pill {
+  margin-left: auto;
 }
 
 .deliverable-card h2 {
   margin-top: 18px;
-  font-size: 20px;
+  font-size: 23px;
+  line-height: 1.25;
 }
 
-.deliverable-card p {
-  margin: 7px 0 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.6;
+.deliverable-desc {
+  margin: 8px 0 0;
+  color: var(--muted-strong);
+  font-size: 14px;
+  line-height: 1.65;
 }
 
 .deliverable-result {
   display: grid;
-  gap: 6px;
-  margin-top: 12px;
-  padding: 9px 10px;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-soft);
   color: var(--ink-soft);
-  font-size: 9px;
+  font-size: 12px;
   word-break: break-all;
 }
 
 .deliverable-download {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   color: var(--accent-strong);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
 }
@@ -327,32 +361,29 @@ onMounted(() => {
 }
 
 .deliverable-error {
-  color: var(--danger, #b33a3a) !important;
+  color: var(--danger) !important;
+  font-size: 13px;
 }
 
-.deliverable-cancel { margin-top: 8px; }
+.deliverable-cancel {
+  margin-top: 10px;
+}
+
 .deliverable-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   margin-top: auto;
-  padding-top: 16px;
+  padding-top: 18px;
 }
 
 .deliverable-meta {
   color: var(--muted);
-  font-size: 9px;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  letter-spacing: 0.04em;
 }
 
-@media (max-width: 1100px) {
-  .deliverable-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 780px) {
+@media (max-width: 900px) {
   .deliverable-grid {
     grid-template-columns: 1fr;
   }

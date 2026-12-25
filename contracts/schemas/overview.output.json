@@ -15,7 +15,9 @@
     "drillsPassed",
     "lastDrillAt",
     "triggerEnabled",
-    "heirsMissingEmail"
+    "heirsMissingEmail",
+    "profileReady",
+    "assetKinds"
   ],
   "properties": {
     "workspace": {
@@ -108,6 +110,29 @@
     "heirsMissingEmail": {
       "type": "integer",
       "minimum": 0
+    },
+    "profileReady": {
+      "type": "boolean"
+    },
+    "assetKinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "count"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema"

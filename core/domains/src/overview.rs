@@ -12,6 +12,13 @@ use crate::assets::DomainError;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AssetKindCount {
+    pub kind: String,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ModuleStatus {
     pub id: String,
     pub label: String,
@@ -40,6 +47,8 @@ pub struct Overview {
     pub last_drill_at: String,
     pub trigger_enabled: bool,
     pub heirs_missing_email: i64,
+    pub profile_ready: bool,
+    pub asset_kinds: Vec<AssetKindCount>,
     pub modules: Vec<ModuleStatus>,
     pub activity: Vec<ActivityItem>,
 }
@@ -97,6 +106,19 @@ pub fn get(store: &Store) -> Result<Overview, DomainError> {
                 conn,
                 "SELECT count(*) FROM heirs WHERE trim(coalesce(email,'')) = ''",
             )?;
+            let asset_kinds = {
+                let mut stmt = conn.prepare(
+                    "SELECT category, count(*) FROM digital_assets WHERE status='active'
+                     GROUP BY category ORDER BY count(*) DESC, category ASC",
+                )?;
+                let rows = stmt.query_map([], |r| {
+                    Ok(AssetKindCount {
+                        kind: r.get(0)?,
+                        count: r.get(1)?,
+                    })
+                })?;
+                rows.collect::<rusqlite::Result<Vec<_>>>()?
+            };
 
             Ok(Overview {
                 workspace: "默认工作区".to_string(),
@@ -110,6 +132,8 @@ pub fn get(store: &Store) -> Result<Overview, DomainError> {
                 last_drill_at,
                 trigger_enabled,
                 heirs_missing_email,
+                profile_ready: profile_exists,
+                asset_kinds,
                 modules: vec![
                     ModuleStatus {
                         id: "assets".to_string(),
@@ -197,6 +221,10 @@ mod tests {
         assert_eq!(overview.completion, 50);
         assert!(!overview.trigger_enabled);
         assert_eq!(overview.heirs_missing_email, 1);
+        assert!(!overview.profile_ready);
+        assert_eq!(overview.asset_kinds.len(), 1);
+        assert_eq!(overview.asset_kinds[0].kind, "account");
+        assert_eq!(overview.asset_kinds[0].count, 1);
         assert_eq!(overview.activity.len(), 1);
     }
 }

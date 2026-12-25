@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
+import AppIcon from "@/shared/icons/AppIcon.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
 import { platformClient } from "@/platform/client";
@@ -54,6 +55,8 @@ const checklist = computed(() => {
     },
   ];
 });
+
+const readyCount = computed(() => checklist.value.filter((item) => item.ok).length);
 
 function formatTime(value: string): string {
   if (!value) return "";
@@ -119,10 +122,11 @@ onMounted(() => {
 <template>
   <section id="handoff" class="handoff-section" aria-labelledby="handoff-title">
     <div class="handoff-head">
-      <div>
+      <div class="handoff-title-block">
         <span class="eyebrow">{{ t("handoff.eyebrow") }}</span>
         <h2 id="handoff-title">{{ t("handoff.title") }}</h2>
         <p class="handoff-sub">{{ t("handoff.subtitle") }}</p>
+        <p class="handoff-note">{{ t("handoff.note") }}</p>
       </div>
       <StatusPill
         v-if="status"
@@ -130,8 +134,6 @@ onMounted(() => {
         :label="status.released ? t('handoff.status.released') : t('handoff.status.pending')"
       />
     </div>
-
-    <p class="handoff-note">{{ t("handoff.note") }}</p>
 
     <p v-if="loadError" class="handoff-error" role="alert">
       {{ loadError }}
@@ -141,14 +143,49 @@ onMounted(() => {
 
     <template v-else-if="status">
       <div v-if="!status.released" class="handoff-ready">
-        <h3>{{ t("handoff.ready.title") }}</h3>
+        <div class="handoff-progress-head">
+          <h3>
+            {{
+              readyCount === checklist.length
+                ? t("handoff.ready.titleDone")
+                : t("handoff.ready.title")
+            }}
+          </h3>
+          <span class="handoff-progress-count">
+            {{ t("handoff.readyCount", { ready: readyCount, total: checklist.length }) }}
+          </span>
+        </div>
+        <div
+          class="handoff-meter"
+          role="progressbar"
+          :aria-valuenow="readyCount"
+          aria-valuemin="0"
+          :aria-valuemax="checklist.length"
+          :aria-label="t('handoff.ready.title')"
+        >
+          <span v-for="item in checklist" :key="item.key" :class="{ 'is-on': item.ok }" />
+        </div>
         <ul class="handoff-ready-list">
-          <li v-for="item in checklist" :key="item.key" class="handoff-ready-row">
+          <li
+            v-for="(item, index) in checklist"
+            :key="item.key"
+            class="handoff-ready-row"
+            :class="{ 'is-ok': item.ok }"
+          >
+            <span class="handoff-ready-mark" aria-hidden="true">
+              <AppIcon v-if="item.ok" name="check" :size="16" />
+              <template v-else>{{ index + 1 }}</template>
+            </span>
+            <div class="handoff-ready-copy">
+              <span class="handoff-ready-label">{{ item.label }}</span>
+              <span v-if="!item.ok && !item.path" class="handoff-ready-hint">
+                {{ t("handoff.ready.baseUrlHint") }}
+              </span>
+            </div>
             <StatusPill
               :tone="item.ok ? 'ready' : 'planned'"
               :label="item.ok ? t('handoff.ready.ok') : t('handoff.ready.todo')"
             />
-            <span class="handoff-ready-label">{{ item.label }}</span>
             <button
               v-if="!item.ok && item.path"
               type="button"
@@ -156,19 +193,27 @@ onMounted(() => {
               @click="router.push(item.path)"
             >
               {{ item.fix }}
+              <AppIcon name="arrow-right" :size="14" />
             </button>
-            <span v-else-if="!item.ok" class="handoff-ready-hint">{{ t("handoff.ready.baseUrlHint") }}</span>
           </li>
         </ul>
       </div>
 
       <div v-else class="handoff-links">
+        <div class="handoff-live">
+          <span class="handoff-live-mark" aria-hidden="true"><AppIcon name="check" :size="18" /></span>
+          <div>
+            <strong>{{ t("handoff.live.title") }}</strong>
+            <p>{{ t("handoff.live.subtitle") }}</p>
+          </div>
+        </div>
+
         <p v-if="status.heirsWithEmail === 0" class="handoff-warn" role="alert">{{ t("handoff.warn.email") }}</p>
         <p v-if="!status.channelConfigured" class="handoff-warn" role="alert">{{ t("handoff.warn.channel") }}</p>
 
         <div class="handoff-links-head">
           <h3>{{ t("handoff.links.title") }}</h3>
-          <span class="mono">{{ t("handoff.links.count", { total: status.links.length }) }}</span>
+          <span class="handoff-link-total">{{ t("handoff.links.count", { total: status.links.length }) }}</span>
         </div>
 
         <p v-if="!status.links.length" class="handoff-empty">{{ t("handoff.released.empty") }}</p>
@@ -179,19 +224,26 @@ onMounted(() => {
             class="handoff-link"
             :class="{ 'is-revoked': Boolean(link.revokedAt) }"
           >
-            <div class="handoff-link-head">
-              <StatusPill
-                :tone="link.revokedAt ? 'danger' : 'ready'"
-                :label="link.revokedAt ? t('handoff.link.revoked') : t('handoff.link.active')"
-              />
-              <span class="handoff-link-meta">{{ t("handoff.link.created", { when: formatTime(link.createdAt) }) }}</span>
-              <span class="handoff-link-meta">{{ t("handoff.link.uses", { count: link.useCount }) }}</span>
-              <span class="handoff-link-meta">
-                {{ link.lastUsedAt ? t("handoff.link.lastUsed", { when: formatTime(link.lastUsedAt) }) : t("handoff.link.neverUsed") }}
-              </span>
-              <span v-if="link.revokedAt" class="handoff-link-meta">
-                {{ t("handoff.link.revokedAt", { when: formatTime(link.revokedAt) }) }}
-              </span>
+            <div class="handoff-link-main">
+              <div class="handoff-link-head">
+                <StatusPill
+                  :tone="link.revokedAt ? 'danger' : 'ready'"
+                  :label="link.revokedAt ? t('handoff.link.revoked') : t('handoff.link.active')"
+                />
+                <span class="handoff-link-meta">{{ t("handoff.link.created", { when: formatTime(link.createdAt) }) }}</span>
+              </div>
+              <div class="handoff-link-times">
+                <span class="handoff-link-meta">
+                  {{ link.lastUsedAt ? t("handoff.link.lastUsed", { when: formatTime(link.lastUsedAt) }) : t("handoff.link.neverUsed") }}
+                </span>
+                <span v-if="link.revokedAt" class="handoff-link-meta">
+                  {{ t("handoff.link.revokedAt", { when: formatTime(link.revokedAt) }) }}
+                </span>
+              </div>
+            </div>
+            <div class="handoff-link-count">
+              <strong>{{ link.useCount }}</strong>
+              <span>{{ t("handoff.links.usesLabel") }}</span>
             </div>
           </li>
         </ol>
@@ -223,10 +275,10 @@ onMounted(() => {
 
 <style scoped>
 .handoff-section {
-  margin-top: 26px;
-  padding: 22px;
+  margin-top: 22px;
+  padding: clamp(22px, 2.6vw, 30px);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   scroll-margin-top: 20px;
@@ -236,55 +288,83 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 18px;
+}
+
+.handoff-title-block {
+  max-width: 760px;
 }
 
 .handoff-head h2 {
-  margin: 4px 0 0;
-  font-size: 24px;
+  margin: 8px 0 0;
+  font-size: clamp(24px, 2.6vw, 30px);
+  line-height: 1.2;
 }
 
 .handoff-sub {
-  margin: 6px 0 0;
+  margin: 12px 0 0;
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: 15px;
   line-height: 1.7;
 }
 
 .handoff-note {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   color: var(--muted);
-  font-size: 10px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.65;
 }
 
 .handoff-ready,
 .handoff-links {
-  margin-top: 18px;
-  padding-top: 16px;
+  margin-top: 24px;
+  padding-top: 22px;
   border-top: 1px solid var(--line);
 }
 
-.handoff-ready h3,
-.handoff-links-head h3 {
-  margin: 0;
-  font-size: 17px;
+.handoff-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.handoff-links-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 10px;
+.handoff-progress-head h3,
+.handoff-links-head h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.handoff-progress-count {
+  color: var(--accent-strong);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.handoff-meter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.handoff-meter span {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  transition: background var(--normal) var(--ease);
+}
+
+.handoff-meter span.is-on {
+  background: var(--accent);
 }
 
 .handoff-ready-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -293,61 +373,150 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 16px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--surface-soft);
 }
 
-.handoff-ready-label {
+.handoff-ready-row.is-ok {
+  background: var(--surface);
+}
+
+.handoff-ready-mark {
+  display: grid;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted-strong);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  place-items: center;
+}
+
+.handoff-ready-row.is-ok .handoff-ready-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.handoff-ready-copy {
+  display: flex;
   flex: 1;
-  min-width: 180px;
-  color: var(--ink-soft);
-  font-size: 12px;
-  line-height: 1.6;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 160px;
+}
+
+.handoff-ready-label {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .handoff-ready-hint {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
 .handoff-fix,
 .handoff-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--accent-strong);
   font: inherit;
-  font-size: 11px;
+  font-size: 13px;
+  font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
 }
 
+.handoff-live {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+}
+
+.handoff-live-mark {
+  display: grid;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  place-items: center;
+}
+
+.handoff-live strong {
+  display: block;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.handoff-live p {
+  margin: 3px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
 .handoff-warn {
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  border: 1px dashed var(--line);
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--line-strong);
   border-radius: var(--radius-sm);
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
+}
+
+.handoff-links-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.handoff-link-total {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .handoff-link-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 12px 0 0;
+  gap: 12px;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .handoff-link {
-  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--surface-soft);
 }
 
@@ -356,39 +525,72 @@ onMounted(() => {
   background: var(--surface);
 }
 
-.handoff-link-head {
+.handoff-link-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.handoff-link-head,
+.handoff-link-times {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 12px;
 }
 
 .handoff-link-meta {
+  color: var(--muted-strong);
+  font-size: 13px;
+}
+
+.handoff-link-count {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 82px;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+}
+
+.handoff-link-count strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.handoff-link-count span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .handoff-secret {
-  margin: 12px 0 0;
+  margin: 14px 0 0;
   color: var(--muted);
-  font-size: 10px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.65;
 }
 
 .handoff-done {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   color: var(--accent-strong);
-  font-size: 11px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .handoff-revoke {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .handoff-confirm {
   margin: 0;
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
@@ -400,20 +602,45 @@ onMounted(() => {
 }
 
 .handoff-error {
-  margin: 10px 0 0;
-  color: var(--danger, #b33a3a);
-  font-size: 11px;
+  margin: 12px 0 0;
+  color: var(--danger);
+  font-size: 13px;
 }
 
 .handoff-empty {
   margin: 14px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 
-@media (max-width: 780px) {
+@media (max-width: 820px) {
   .handoff-head {
     flex-direction: column;
+  }
+
+  .handoff-ready-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .handoff-link {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .handoff-link-count {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    padding-top: 10px;
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .handoff-link-count strong {
+    font-size: 28px;
   }
 }
 </style>
