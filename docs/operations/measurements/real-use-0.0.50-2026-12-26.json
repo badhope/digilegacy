@@ -1,0 +1,159 @@
+{
+  "version": "0.0.50",
+  "capturedAt": "2026-12-26T11:04:43.591139+00:00",
+  "vaultFirstRun": {
+    "command": "security.init",
+    "http": "POST /api/v1/security/init",
+    "permission": "write (Bearer write token required; not exposed to MCP/Agent; one-time only)",
+    "httpChecks": {
+      "statusBefore": {
+        "configured": false,
+        "locked": false
+      },
+      "withoutToken": {
+        "code": "AUTH_REQUIRED",
+        "status": 401
+      },
+      "shortPassword": {
+        "code": "INVALID_ARGS",
+        "message": "主密码至少需要 8 个字符"
+      },
+      "validInit": {
+        "success": true,
+        "configured": true,
+        "locked": false,
+        "recoveryCodeFormat": "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+      },
+      "secondInit": {
+        "code": "CONFLICT",
+        "message": "保险库已初始化"
+      }
+    },
+    "chromium390Flow": [
+      "fresh console shows 首次设置保险库",
+      "mismatched passwords rejected before API call",
+      "submit creates vault and shows one-time recovery code",
+      "finish disabled until offline-save checkbox confirmed",
+      "finish enters console",
+      "POST /api/v1/security/lock + reload shows lock screen",
+      "wrong password shows 主密码不正确",
+      "master password unlocks console"
+    ],
+    "pageErrors": 0,
+    "screenshots": [
+      "docs/assets/screenshots/0.0.50/01-vault-setup-320.png",
+      "docs/assets/screenshots/0.0.50/02-vault-setup-390.png",
+      "docs/assets/screenshots/0.0.50/03-vault-setup-1280.png",
+      "docs/assets/screenshots/0.0.50/04-recovery-code-390.png"
+    ],
+    "overflowAt320_390_1280": 0,
+    "tests": "web/src/app/LockScreen.test.ts: fresh-install setup + recovery code + skip/mismatch"
+  },
+  "familyHandoff": {
+    "firstOpenWindowDays": 90,
+    "activeWindowDays": 30,
+    "behavior": "new link valid 90 days from issue; after first successful visit expires 30 days after last_used_at; each visit refreshes last_used_at; check-in or revoke closes immediately; schema unchanged (v22/34 tables)",
+    "liveHttp": {
+      "freshLink": 200,
+      "afterSimulatedInactivity": 404,
+      "expiredMessageContains": "过期"
+    },
+    "unitTests": "core/domains/src/handoff.rs: expiry windows + expired rejected + recent access keeps open",
+    "deliveryUi": {
+      "localOnlyWarning": "当前是本机模式：这台电脑关机或离线时，家人打不开领取页",
+      "offlinePackAction": "下载离线交接包",
+      "offlinePackDownload": {
+        "filename": "digilegacy-handoff-20261226-110115.html",
+        "bytes": 18414,
+        "html": true
+      },
+      "linkExpiryShown": "expiresAt=2027-03-26T11:01:11+00:00 (from demo link created 2026-12-26)",
+      "screenshot": "docs/assets/screenshots/0.0.50/05-local-fallback-offline-390.png"
+    }
+  },
+  "pwa": {
+    "manifest": "web/public/manifest.webmanifest",
+    "icons": [
+      "web/public/icon-192.png",
+      "web/public/icon-512.png",
+      "web/public/icon.svg"
+    ],
+    "head": "manifest + theme-color + apple-touch-icon + apple-mobile-web-app-* + mobile-web-app-capable",
+    "note": "No service worker; iOS/Android home-screen web app connects to a running server. Offline family fallback remains the zero-script handoff HTML pack."
+  },
+  "boundaries": [
+    "No real Android device/emulator test in this environment.",
+    "Windows exe is not commercially code-signed; runtime tested under Wine 8, native Windows 10/11 double-click/SmartScreen still needs a manual pass.",
+    "No native macOS or iOS app; iOS uses Safari home-screen web app connected to a running server.",
+    "Family link remains a read-only bearer link with expiry/revoke but no second factor or family accounts.",
+    "Local-only packages still cannot serve the family page when the computer/phone is off; always-on deployment is required for automatic release (see RUNBOOK 常驻守护模式).",
+    "No real-family pilot has been conducted yet."
+  ],
+  "verification": {
+    "verifyExit": 0,
+    "rustTests": 245,
+    "webTests": 150,
+    "webTestFiles": 27,
+    "budgets": {
+      "entry": "140.62/142 KB",
+      "vendor": "101.83/130 KB",
+      "maxRoute": "41.33/44 KB (FirstDayView)",
+      "jsGzip": "197.48/202 KB",
+      "cssGzip": "38.57/40 KB",
+      "totalGzip": "236.05/237 KB"
+    },
+    "contracts": "68 commands / 23 tools / 89 schemas / 21 error codes",
+    "schema": "v22 / 34 tables"
+  },
+  "windowsWine": {
+    "wineVersion": "8.0.2",
+    "health": {
+      "version": "0.0.50",
+      "contracts": 68,
+      "schemaVersion": 22,
+      "tables": 34
+    },
+    "securityInit": {
+      "withoutToken": "AUTH_REQUIRED",
+      "withToken": "configured=true; recoveryCode length 29"
+    },
+    "chromiumSmoke": "24/24 PASS (windows050-wine-live-2026-12-26.json)",
+    "cliHealthWithVaultPassword": "ok · schema 22 · 34 tables",
+    "mcpInitialize": "digilegacy-mcp 0.0.50",
+    "note": "Wine lacks bcryptprimitives.dll; temporary local shim outside the zip used for Wine tests only."
+  },
+  "artifacts": {
+    "android_apk": {
+      "file": "packages/digilegacy-0.0.50-android-arm64.apk",
+      "bytes": 7510947,
+      "sha256": "24a0b5a7e6a544085b44b4f5eca30fa2ca77d89311f5405eb78709f515b8adc5",
+      "package": "com.badhope.digilegacy",
+      "versionCode": 50,
+      "versionName": "0.0.50",
+      "minSdk": 24,
+      "targetSdk": 34,
+      "abis": [
+        "arm64-v8a"
+      ],
+      "permissions": [
+        "android.permission.INTERNET"
+      ],
+      "signatureSchemes": [
+        "v2",
+        "v3"
+      ],
+      "deviceRun": "not_performed (no Android device/emulator/KVM)"
+    },
+    "windows_zip": {
+      "file": "packages/digilegacy-0.0.50-windows-x86_64.zip",
+      "bytes": 23789280,
+      "sha256": "21f76bd4437e973e0136f25bd888b6dfc63c97321ad98bf75bef1809fe0acf86",
+      "wineExecution": "health 0.0.50 / 68 contracts / schema 22 / 34 tables; security.init AUTH_REQUIRED without token then success with token; Chromium 24/24 PASS; CLI health with vault password ok; MCP initialize 0.0.50"
+    },
+    "linux_archive": {
+      "file": "packages/digilegacy-0.0.50-linux-x86_64.tar.gz",
+      "bytes": 19759645,
+      "sha256": "37ebcd935a6e24c9ad23fac8f659088f00225324d4ee5dab5ed1e2c3af9f7b52"
+    }
+  }
+}

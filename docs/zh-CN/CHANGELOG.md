@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.0.50] - 2026-12-26
+
+### 新增
+
+- **控制台首次设置保险库（Windows / Android / Web）。** 新契约命令 `security.init`（`POST /api/v1/security/init`，`write` 权限、必须携带本机写令牌，只在保险库未初始化时可成功，不向 MCP/Agent 开放）。新装首次打开显示全屏「首次设置保险库」：输入两次主密码（至少 8 位）→ 显示只出现一次的恢复码（可复制/下载文本）→ 勾选“已离线保存”→ 完成进入控制台；可跳过，之后在「设置 → 安全与数据」补设。本地 CLI `digilegacy security init` 仍保留。Android 离线模式不再需要电脑或 CLI；重启后显示既有锁屏（主密码或恢复码解锁）。
+- **家人领取链接有期限。** 新链接首次签发 90 天内有效；首次成功打开后，30 天无访问自动失效，每次访问刷新 `last_used_at` 并顺延；签到或手动撤销立即关闭全部链接。schema 不变（仍 v22 / 34 表）。`deliverables.handoff` 为每条链接返回 `expiresAt`，交付页显示“有效期至 …”。
+- **本机模式警示与一键离线兜底。** 未配置 `DIGILEGACY_PUBLIC_URL` 时，交付页「家人领取页」直接提示“这台电脑关机或离线时，家人打不开领取页”，并提供「下载离线交接包」按钮，生成并下载单文件 HTML 交接包（18 KB、零脚本、可打印）。就绪清单四项保留。
+- **主屏幕 Web App 元数据。** 新增 `manifest.webmanifest`、192/512 PNG 图标、`icon.svg`、`apple-touch-icon` 与 Apple/Android 主屏幕 meta，iPhone Safari 与 Android 浏览器可“添加到主屏幕”（Web App 需连接运行中的服务；离线兜底仍是零脚本交接包 HTML）。
+- **常驻部署指南。** `RUNBOOK` 中英文新增「常驻守护模式」：用 systemd/进程守护 + 持久数据目录、仅监听回环并由 TLS 反代、设置 `DIGILEGACY_PUBLIC_URL`、配置并测试 SMTP/飞书/企业微信/Webhook、启用 DMS 与签到、用蜂窝网络实测领取链接、保留纸质/加密 U 盘离线包。
+
+### 变更
+
+- 版本 0.0.50；契约 68 命令 / 23 工具 / 89 schema / 21 错误码；schema v22 / 34 表不变。
+- 为真实首次设置功能调整预算：入口 134→142 KB，JS gzip 193→202 KB，CSS gzip 38→40 KB，总 gzip 231→237 KB（记录于 `tools/bench/budgets.json`）。当前构建：入口 140.62/142、JS 197.48/202、CSS 38.57/40、总 236.05/237。
+- `platforms/android/AndroidManifest.xml` 与 `tools/package/build_android.sh` 升到 versionCode 50 / versionName 0.0.50。
+- 安全文档移除“首次设置只走 CLI”的旧限制，写明写令牌鉴权的首次设置与领取链接过期/撤销模型；DESKTOP-ANDROID 指南补首次设置保险库步骤。
+
+### 验证
+
+- `./tools/verify.sh` 退出码 0：**245 Rust + 150 Web 测试**，fmt/clippy/typecheck/build 通过；预算 OK（见上）。
+- 真实 Chromium（390px）首次设置端到端：新库显示「首次设置保险库」→ 两次密码不一致不发请求 → 提交创建保险库 → 恢复码格式 `XXXX-XXXX-XXXX-XXXX-XXXX-XXXX` → 未勾选离线保存时完成按钮禁用 → 完成后进入控制台 → API 锁定并刷新显示锁屏 → 错密码提示「主密码不正确」→ 主密码解锁；0 页面错误；320/390/1280 首次设置横向溢出为 0（证据 `docs/operations/measurements/real-use-0.0.50-2026-12-26.json`，截图 `docs/assets/screenshots/0.0.50/`）。
+- HTTP 鉴权/一次性实测：无令牌 → 401 `AUTH_REQUIRED`；短密码 → `INVALID_ARGS`；合法 → `configured: true`、`locked: false`、返回恢复码；二次初始化 → `CONFLICT`。
+- 领取链接过期实测：样例触发的新链接 HTTP 200 且含持有人内容；把链接时间改为久远值后同一链接返回 404 且包含“过期”。单测覆盖 90 天首次窗口、30 天活跃窗口、近期访问保持有效。
+- 交付 UI 端到端（Chromium，390px）：本机模式警示可见，离线包按钮生成并下载 `digilegacy-handoff-*.html`（18,414 字节、合法 HTML），返回链接 `expiresAt`；截图 `05-local-fallback-offline-390.png`。
+- 重建 0.0.50 包：Linux tar.gz、Windows 便携 zip（真实 `x86_64-pc-windows-gnu` exe）、Android APK（versionCode 50、内嵌真实 arm64 服务端、v2/v3 签名、含 `platform-guides.json` 与 manifest/图标）。哈希见各 `.sha256`；Windows 0.0.50 exe 在 Wine 8 重跑：health 返回 0.0.50 / 68 契约 / schema 22 / 34 表；无令牌 `POST /api/v1/security/init` 返回 `AUTH_REQUIRED`，带令牌成功创建保险库并返回恢复码；Chromium 24/24 PASS（`windows050-wine-live-2026-12-26.json`）；带保险库口令的 CLI health 输出 `ok · schema 22 · 34 tables`；MCP initialize 返回 `digilegacy-mcp 0.0.50`。
+
+### 边界
+
+- 家人领取页仍是只读 bearer 链接：过期 + 撤销降低暴露，但没有家属账号或第二因子（访问码/2FA）。
+- 本机/便携包在电脑/手机关机时仍无法提供领取页；自动释放需按 RUNBOOK 常驻部署。应用已明确警示并提供离线包，但不会替用户托管服务器。
+- Android APK 0.0.50 已构建/签名/静态校验，当前环境无真机/模拟器（无 `/dev/kvm`）未实测。iOS 为 Safari 主屏幕 Web App，不是原生 iOS 应用；macOS 原生包仍未提供。
+- Windows exe 未商业代码签名；0.0.50 已在 Wine 8 运行，原生 Windows 10/11 双击与 SmartScreen 仍需手动验收。真实家庭试点仍未开展。
+
 ## [0.0.49] - 2026-12-26
 
 ### 新增

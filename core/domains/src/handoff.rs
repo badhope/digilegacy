@@ -6,7 +6,7 @@
 //! closed (409) until the trigger chain reaches stage 4, and a check-in or an
 //! explicit revoke closes it permanently.
 
-use chrono::Utc;
+use chrono::{DateTime, Duration, Utc};
 use rand::RngCore;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
@@ -19,6 +19,10 @@ use crate::assets::DomainError;
 pub const HANDOFF_PREFIX: &str = "/family/";
 pub const TOKEN_BYTES: usize = 32;
 pub const TOKEN_LEN: usize = 43;
+/// A freshly issued link stays valid for 90 days if nobody opens it.
+pub const FIRST_OPEN_WINDOW_DAYS: i64 = 90;
+/// Once the family has opened the page, it expires after 30 days without another visit.
+pub const ACTIVE_WINDOW_DAYS: i64 = 30;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +31,7 @@ pub struct HandoffLink {
     pub trigger_event_id: i64,
     pub created_at: String,
     pub last_used_at: String,
+    pub expires_at: String,
     pub use_count: i64,
     pub revoked_at: String,
 }
@@ -109,6 +114,24 @@ pub fn issue_for_event(
     Ok(Some(token))
 }
 
+fn parse_time(value: &str) -> Option<DateTime<Utc>> {
+    DateTime::parse_from_rfc3339(value)
+        .ok()
+        .map(|at| at.with_timezone(&Utc))
+}
+
+/// Links are not bearer-forever: a new link has a 90-day first-open window,
+/// and after the first visit it expires 30 days after the most recent visit.
+/// `record_access` refreshes `last_used_at` on every successful open, which
+/// slides the active window forward without a schema change.
+pub fn expires_at(created_at: &str, last_used_at: &str) -> Option<DateTime<Utc>> {
+    let created = parse_time(created_at)?;
+    match parse_time(last_used_at).filter(|used| *used >= created) {
+        Some(used) => Some(used + Duration::days(ACTIVE_WINDOW_DAYS)),
+        None => Some(created + Duration::days(FIRST_OPEN_WINDOW_DAYS)),
+    }
+}
+
 fn link_rows(conn: &Connection) -> rusqlite::Result<Vec<HandoffLink>> {
     let mut stmt = conn.prepare(
         "SELECT id, trigger_event_id, created_at, coalesce(last_used_at,''),
@@ -116,11 +139,16 @@ fn link_rows(conn: &Connection) -> rusqlite::Result<Vec<HandoffLink>> {
          FROM handoff_links ORDER BY id DESC LIMIT 10",
     )?;
     let rows = stmt.query_map([], |row| {
+        let created_at: String = row.get(2)?;
+        let last_used_at: String = row.get(3)?;
         Ok(HandoffLink {
             id: row.get(0)?,
             trigger_event_id: row.get(1)?,
-            created_at: row.get(2)?,
-            last_used_at: row.get(3)?,
+            expires_at: expires_at(&created_at, &last_used_at)
+                .map(|at| at.to_rfc3339())
+                .unwrap_or_default(),
+            created_at,
+            last_used_at,
             use_count: row.get(4)?,
             revoked_at: row.get(5)?,
         })
@@ -199,6 +227,25 @@ pub fn resolve(store: &Store, token: &str) -> Result<Resolved, DomainError> {
         return Err(DomainError::Conflict(
             "触发链尚未进入最终交付阶段，领取页暂未开放".to_string(),
         ));
+    }
+    let last_used_at: String = store
+        .read(|conn| {
+            Ok(conn
+                .query_row(
+                    "SELECT coalesce(last_used_at,'') FROM handoff_links WHERE id=?1",
+                    [id],
+                    |row| row.get(0),
+                )
+                .optional()?
+                .unwrap_or_default())
+        })
+        .map_err(DomainError::from)?;
+    if let Some(expires) = expires_at(&created_at, &last_used_at) {
+        if Utc::now() > expires {
+            return Err(DomainError::NotFound(format!(
+                "领取链接已过期（超过 {ACTIVE_WINDOW_DAYS} 天未打开）。请联系持有人重新确认或由其他家人转达最新链接。"
+            )));
+        }
     }
     Ok(Resolved {
         id,
@@ -392,6 +439,51 @@ mod tests {
         assert_eq!(after.links.len(), 1);
         assert_eq!(after.links[0].use_count, 2);
         assert_eq!(after.links[0].last_used_at, "2026-12-25T12:05:00+08:00");
+    }
+
+    #[test]
+    fn link_expiry_uses_90_day_first_window_and_30_day_active_window() {
+        let created = "2026-12-25T10:00:00+08:00";
+        let fresh = expires_at(created, "").unwrap();
+        assert_eq!(fresh, parse_time(created).unwrap() + Duration::days(90));
+        let used = "2026-12-26T10:00:00+08:00";
+        let active = expires_at(created, used).unwrap();
+        assert_eq!(active, parse_time(used).unwrap() + Duration::days(30));
+        assert_eq!(expires_at("not-a-date", ""), None);
+    }
+
+    #[test]
+    fn expired_links_are_rejected_and_recent_access_keeps_them_open() {
+        let store = store();
+        set_stage(&store, 1, 4);
+        let token = "e".repeat(TOKEN_LEN);
+        let now = Utc::now();
+        let old_created = (now - Duration::days(120)).to_rfc3339();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "INSERT INTO handoff_links (token_hash, trigger_event_id, created_at) VALUES (?1, 5, ?2)",
+                    params![hash_token(&token), old_created],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let expired = resolve(&store, &token).unwrap_err();
+        assert!(matches!(expired, DomainError::NotFound(message) if message.contains("过期")));
+
+        let recent = (now - Duration::days(2)).to_rfc3339();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "UPDATE handoff_links SET last_used_at=?1 WHERE token_hash=?2",
+                    params![recent, hash_token(&token)],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        assert!(resolve(&store, &token).is_ok());
+        let after = status(&store).unwrap();
+        assert!(!after.links[0].expires_at.is_empty());
     }
 
     #[test]

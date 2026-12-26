@@ -48,13 +48,12 @@ DigiLegacy 是 API-first 的数字遗产平台，不是只在本地运行的桌�
 
 ## 保险库引导与锁定
 
-首次设置只走本地 CLI，避免把“设置主密码”暴露成远程接口：
+首次设置有两条等价路径：
 
-```bash
-printf '%s\n' "$DIGILEGACY_MASTER_PASSWORD" | digilegacy security init
-```
+- **Web / Android / Windows 控制台**：首次打开本地控制台会进入“首次设置保险库”，输入两次主密码（至少 8 个字符）并保存一次性恢复码。它调用 `POST /api/v1/security/init`（契约命令 `security.init`，权限 `write`），必须携带本机写令牌；该命令只在保险库尚未初始化时可成功，之后返回 `CONFLICT`，且不对 MCP / Agent 开放。已持有写令牌的人本来就能修改全部业务数据，因此不扩大信任边界；公网部署仍必须使用 HTTPS 反向代理与访问控制。可跳过，稍后在“设置 → 安全与数据”里设置。
+- **本地 CLI**：`printf '%s\n' "$DIGILEGACY_MASTER_PASSWORD" | digilegacy security init`。
 
-口令从标准输入读取，至少 8 个字符。命令会创建 DEK/KEK、恢复封条并写入 `security_config`；恢复码只输出这一次，应离线保存。初始化同时把已有连接凭据与政策候选密文迁移到保险库派生的域密钥，迁移失败会整体回滚。
+口令从标准输入/表单读取，至少 8 个字符。初始化会创建 DEK/KEK、恢复封条并写入 `security_config`；恢复码只输出这一次，应离线保存。初始化同时把已有连接凭据与政策候选密文迁移到保险库派生的域密钥，迁移失败会整体回滚。
 
 服务进程重启后保险库默认锁定。锁定时应用层只允许 `security.status`、`security.unlock`、`security.recover`、`security.lock`，其余命令返回 `423 VAULT_LOCKED`；Web 锁屏只有在本地 API 校验口令或恢复码成功后才挂载主壳。
 
@@ -67,6 +66,7 @@ CLI 每条命令都是独立进程，单独的 `security unlock` 不会把密钥
 - 恢复码只在初始化时输出一次，应离线保存；Web 入口不改变它的一次性材料属性。
 - 失败限速是进程内状态，服务重启会清空；解锁接口随 API 默认绑定回环地址。若把 API 暴露到局域网或公网，必须在反向代理再增加独立的限流与访问控制。
 - `security_config` 存在后，字段加密使用会话 DEK 派生的域密钥；SQLCipher 的文件密钥仍然保留，用于整库加密。两者职责不同，不能互相替代。
+- 家人领取链接不是永久 bearer：首次签发 90 天内有效；首次打开后 30 天内无访问自动失效，每次成功访问会刷新 `last_used_at` 并顺延；持有人签到或手动撤销会立即撤销全部链接。领取页始终只读，不包含密码、私钥或恢复码。
 
 ## 迁移说明
 

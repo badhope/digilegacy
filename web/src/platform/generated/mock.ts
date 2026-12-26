@@ -985,6 +985,14 @@ const MOCK_DATA: Record<string, unknown> = {
     "keySource": "unknown",
     "lastBackupAt": ""
   },
+  "security.init": {
+    "configured": true,
+    "locked": false,
+    "recoveryConfigured": true,
+    "keySource": "passphrase",
+    "lastBackupAt": "",
+    "recoveryCode": "DEMO-RECOVERY-CODE"
+  },
   "connections.list": {
     "items": [],
     "total": 0

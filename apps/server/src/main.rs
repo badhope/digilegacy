@@ -274,6 +274,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/jobs/{id}/cancel", post(job_cancel))
         .route("/api/v1/events", get(events))
         .route("/api/v1/security", get(security_get))
+        .route("/api/v1/security/init", post(security_init))
         .route("/api/v1/security/unlock", post(security_unlock))
         .route("/api/v1/security/recover", post(security_recover))
         .route("/api/v1/security/lock", post(security_lock))
@@ -997,6 +998,14 @@ async fn checkpoint_download(
 
 async fn security_get(State(state): State<AppState>) -> impl IntoResponse {
     dispatch(&state, "security.status", json!({}), None)
+}
+
+async fn security_init(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<Value>,
+) -> impl IntoResponse {
+    dispatch(&state, "security.init", input, Some(&headers))
 }
 
 async fn security_unlock(

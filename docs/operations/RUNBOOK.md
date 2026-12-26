@@ -79,6 +79,20 @@ plus a local sign-in link (`#token=…`, kept only in the browser session and
 removed from the address bar). Local use needs no nginx; public deployments
 should still terminate TLS and proxy both `/api/` and `/family/`.
 
+## Always-on guardian mode (making the family page actually reachable)
+
+Local/portable packages are for organizing, checkups, drills and exporting the offline handoff pack. **If the computer is off, asleep or offline, the family page is unreachable and missed check-ins are not evaluated.** For an automatic trigger + family claim flow, run the same `digilegacy-server` on an always-on device or cloud host:
+
+1. Run it under systemd or another supervisor with a persistent data directory and scheduled checkpoint backups.
+2. Bind only `127.0.0.1:8787`, terminate TLS at nginx/Caddy and proxy `/api/`, `/family/` and the static Web; add rate limiting at the proxy. Set `DIGILEGACY_PUBLIC_URL=https://your-domain` (no trailing slash).
+3. Open the console with the `#token=…` link and complete “Set up the vault” (or run `digilegacy security init`), then store the recovery code offline.
+4. Configure SMTP or Feishu/WeCom/Webhook under Settings → Connections and send a test; send a test final notification. The family link plaintext appears only in that notification, never again in the console.
+5. Enable DMS, set the check-in interval and stage waits; every check-in revokes old links and re-arms. The background worker advances stages and delivers the final notification when check-ins lapse.
+6. Test one claim link from a phone on cellular data (not home Wi-Fi), confirm read-only rendering, then revoke it or check in. Do not use real secrets in a test.
+7. Keep an offline fallback pack (Deliverables → Family handoff page → Download offline pack) printed or on an encrypted USB drive. It is the only fallback when the service, domain or hosting is unavailable.
+
+Link lifetime: valid for 90 days from issue; after the first visit it expires after 30 days without another visit, refreshed on each visit; check-in or manual revoke closes it immediately.
+
 ## Daily checks
 
 ```bash

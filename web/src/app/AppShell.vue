@@ -91,6 +91,10 @@ async function hydrateSecurity() {
   const status = await fetchSecurityStatus();
   if (status) {
     ui.securityConfigured = status.configured;
+    const skipped =
+      typeof window !== "undefined" &&
+      window.sessionStorage.getItem("digilegacy.setupSkipped") === "1";
+    ui.setupRequired = !status.configured && !skipped;
     ui.locked = status.configured && status.locked;
   }
   ui.securityReady = true;
@@ -111,9 +115,9 @@ watch(
   },
 );
 watch(
-  () => ui.locked,
-  (locked) => {
-    if (locked) void loadLockScreen();
+  () => ui.locked || ui.setupRequired,
+  (needsOverlay) => {
+    if (needsOverlay) void loadLockScreen();
   },
   { immediate: true },
 );

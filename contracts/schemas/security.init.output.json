@@ -1,0 +1,40 @@
+{
+  "title": "SecurityInitOutput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "configured",
+    "locked",
+    "recoveryConfigured",
+    "keySource",
+    "lastBackupAt",
+    "recoveryCode"
+  ],
+  "properties": {
+    "configured": {
+      "type": "boolean"
+    },
+    "locked": {
+      "type": "boolean"
+    },
+    "recoveryConfigured": {
+      "type": "boolean"
+    },
+    "keySource": {
+      "type": "string",
+      "enum": [
+        "os",
+        "passphrase",
+        "unknown"
+      ]
+    },
+    "lastBackupAt": {
+      "type": "string"
+    },
+    "recoveryCode": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

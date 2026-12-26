@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DigiLegacy Platform API",
-    "version": "0.0.49",
+    "version": "0.0.50",
     "description": "Generated from contracts/commands.json. Platform API for web, CLI, MCP and agents."
   },
   "servers": [
@@ -1996,6 +1996,70 @@
                     }
                   }
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/security/init": {
+      "post": {
+        "operationId": "security.init",
+        "summary": "首次设置保险库：用主密码创建 DEK/KEK 并只返回一次恢复码（仅在未初始化时可用）",
+        "tags": [
+          "security"
+        ],
+        "x-command": "security.init",
+        "x-permission": "write",
+        "x-requires-unlock": false,
+        "x-audit": true,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/security.init.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/schemas/security.init.input"
               }
             }
           }
@@ -7879,6 +7943,62 @@
           },
           "planId": {
             "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "security.init.input": {
+        "title": "SecurityInitInput",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "security.init.output": {
+        "title": "SecurityInitOutput",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "configured",
+          "locked",
+          "recoveryConfigured",
+          "keySource",
+          "lastBackupAt",
+          "recoveryCode"
+        ],
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "recoveryConfigured": {
+            "type": "boolean"
+          },
+          "keySource": {
+            "type": "string",
+            "enum": [
+              "os",
+              "passphrase",
+              "unknown"
+            ]
+          },
+          "lastBackupAt": {
+            "type": "string"
+          },
+          "recoveryCode": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"

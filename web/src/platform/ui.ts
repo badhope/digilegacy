@@ -5,6 +5,7 @@ export const ui = reactive({
   paletteOpen: false,
   securityReady: false,
   securityConfigured: false,
+  setupRequired: false,
   locked: false,
 });
 
@@ -26,6 +27,7 @@ export function closePalette() {
 
 export function markLocked() {
   ui.locked = true;
+  ui.setupRequired = false;
   ui.agentOpen = false;
   ui.paletteOpen = false;
 }

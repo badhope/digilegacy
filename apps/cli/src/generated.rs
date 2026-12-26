@@ -33,6 +33,7 @@ pub const COMMAND_LINES: &[&str] = &[
     "approvals list",
     "approvals decide",
     "security status",
+    "security init",
     "security unlock",
     "security lock",
     "connections list",

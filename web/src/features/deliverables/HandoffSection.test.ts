@@ -79,6 +79,7 @@ describe("HandoffSection", () => {
               triggerEventId: 3,
               createdAt: "2026-12-25T10:00:00+08:00",
               lastUsedAt: "2026-12-25T10:30:00+08:00",
+              expiresAt: "2027-01-24T10:30:00+08:00",
               useCount: 2,
               revokedAt: "",
             },
@@ -136,5 +137,33 @@ describe("HandoffSection", () => {
     await flushPromises();
     expect(wrapper.text()).toContain("读取失败");
     expect(wrapper.find(".handoff-retry").exists()).toBe(true);
+  });
+
+  it("shows the local-only warning and lets the owner download the offline fallback pack", async () => {
+    vi.spyOn(platformClient, "handoffStatus").mockResolvedValue(envelope(status()));
+    const exportDeliverable = vi.spyOn(platformClient, "exportDeliverable").mockResolvedValue(
+      envelope({
+        jobId: "job_handoff_1",
+        status: "succeeded",
+        progress: 1,
+        fileName: "digilegacy-handoff.html",
+        downloadUrl: "/api/v1/exports/job_handoff_1",
+        generatedAt: "2026-12-26T10:00:00+08:00",
+      }),
+    );
+    vi.spyOn(platformClient, "exportUrl").mockReturnValue("/api/v1/exports/job_handoff_1");
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const wrapper = mountSection();
+    await flushPromises();
+
+    expect(wrapper.find(".handoff-local-warn").exists()).toBe(true);
+    expect(wrapper.text()).toContain("当前是本机模式");
+    expect(wrapper.text()).toContain("不依赖这台电脑");
+
+    await wrapper.find(".handoff-offline button").trigger("click");
+    await flushPromises();
+    expect(exportDeliverable).toHaveBeenCalledWith("handoff", "zh-CN");
+    expect(wrapper.text()).toContain("离线交接包已生成");
+    expect(wrapper.find(".handoff-offline-link").attributes("href")).toBe("/api/v1/exports/job_handoff_1");
   });
 });

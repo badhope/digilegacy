@@ -100,6 +100,7 @@ export interface HandoffLink {
   triggerEventId: number;
   createdAt: string;
   lastUsedAt: string;
+  expiresAt: string;
   useCount: number;
   revokedAt: string;
 }

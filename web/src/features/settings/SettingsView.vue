@@ -5,6 +5,8 @@ import PageHeader from "@/shared/ui/PageHeader.vue";
 import SectionCard from "@/shared/ui/SectionCard.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import { platformClient } from "@/platform/client";
+import VaultSetup from "@/app/VaultSetup.vue";
+import { ui } from "@/platform/ui";
 import { useI18n } from "@/platform/i18n";
 import { useResource } from "@/platform/useResource";
 import { formatDateTime } from "@/shared/format";
@@ -15,6 +17,15 @@ const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const { data: security, loading: securityLoading, error: securityError, reload: reloadSecurity } = useResource(loadSecurity);
+const setupOpen = ref(false);
+const setupDone = ref(false);
+function onVaultSetupDone() {
+  setupOpen.value = false;
+  setupDone.value = true;
+  ui.securityConfigured = true;
+  ui.setupRequired = false;
+  void reloadSecurity();
+}
 const auditKind = ref("");
 const audit = useResource(() => loadAudit({ limit: 20, ...(auditKind.value ? { kind: auditKind.value } : {}) }));
 const {
@@ -627,6 +638,19 @@ function go(section: Section) {
                 <StatusPill :tone="security.locked ? 'planned' : 'ready'" :label="security.locked ? t('settings.security.locked.yes') : t('settings.security.locked.no')" />
               </div>
               <p v-if="!security.configured" class="setting-hint">{{ t("settings.security.setupHint") }}</p>
+              <div v-if="!security.configured" class="settings-block">
+                <div class="settings-block-head">
+                  <div>
+                    <strong>{{ t("settings.security.setupBlock") }}</strong>
+                    <p class="setting-hint">{{ t("settings.security.setupBlockHint") }}</p>
+                  </div>
+                  <button v-if="!setupOpen" type="button" class="link-button" @click="setupOpen = true">
+                    {{ t("settings.security.setupAction") }}
+                  </button>
+                </div>
+                <VaultSetup v-if="setupOpen" @done="onVaultSetupDone" />
+                <p v-if="setupDone" class="empty-note" role="status">{{ t("settings.security.setupDone") }}</p>
+              </div>
               <div class="setting-row">
                 <span>{{ t("settings.security.recovery") }}</span>
                 <strong>{{ security.recoveryConfigured ? t("common.ready") : t("settings.security.notConfigured") }}</strong>

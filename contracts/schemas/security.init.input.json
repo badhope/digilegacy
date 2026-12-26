@@ -1,0 +1,16 @@
+{
+  "title": "SecurityInitInput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "password"
+  ],
+  "properties": {
+    "password": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

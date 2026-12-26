@@ -268,6 +268,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         audit: false,
     },
     CommandSpec {
+        name: "security.init",
+        domain: "security",
+        permission: "write",
+        http: "POST /api/v1/security/init",
+        requires_unlock: false,
+        audit: true,
+    },
+    CommandSpec {
         name: "security.unlock",
         domain: "security",
         permission: "draft",

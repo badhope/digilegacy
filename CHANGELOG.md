@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.0.50] - 2026-12-26
+
+### Added
+
+- **First-run vault setup in the console (Windows / Android / Web).** New contract command `security.init` (`POST /api/v1/security/init`, permission `write`, requires the local write token, only succeeds while no vault exists, never exposed to MCP/Agent). Fresh installs show a full-screen "Set up your vault" flow: master password twice (8+ characters) → one-time recovery code that can be copied or downloaded as text → explicit offline-save checkbox → finish. Skippable; can be completed later under Settings → Security & data. The local CLI `digilegacy security init` remains available. Android local mode no longer needs a computer or CLI to create a master password; restarts show the existing lock screen (master password or recovery code).
+- **Time-limited family handoff links.** New links are valid for 90 days from issue. After the first successful visit, a link expires after 30 days without another visit; each visit refreshes `last_used_at` and slides the window. Check-in or manual revoke closes every link immediately. No schema change (still v22 / 34 tables). `deliverables.handoff` now returns `expiresAt` per link; the delivery page shows "valid until …".
+- **Local-only warning and one-click offline fallback.** When `DIGILEGACY_PUBLIC_URL` is empty, the Family handoff section on Deliverables now states plainly that a powered-off/offline computer cannot serve the family page and offers a "Download offline pack" button that generates and downloads the single-file HTML handoff pack (18 KB, zero scripts, printable). The handoff checklist still lists the four readiness items.
+- **Home-screen web app metadata.** Added `manifest.webmanifest`, 192/512 PNG icons, `icon.svg`, `apple-touch-icon`, and Apple/Android web-app meta tags so iPhone Safari and Android browsers can add DigiLegacy to the home screen (web app connects to a running server; the offline family fallback remains the zero-script handoff HTML pack).
+- **Always-on deployment guide.** `RUNBOOK` (Chinese and English) now has an "Always-on guardian mode" section: run under systemd/a supervisor with persistent data, bind loopback behind TLS reverse proxy, set `DIGILEGACY_PUBLIC_URL`, configure and test SMTP/Feishu/WeCom/Webhook, enable DMS/check-ins, test the claim link from cellular data, and keep a printed/USB offline pack.
+
+### Changed
+
+- Version 0.0.50; contracts 68 commands / 23 tools / 89 schemas / 21 error codes; schema v22 / 34 tables unchanged.
+- Budgets adjusted for the real first-run feature: entry 134→142 KB, JS gzip 193→202 KB, CSS gzip 38→40 KB, total gzip 231→237 KB (recorded in `tools/bench/budgets.json`). Current build sits at 140.62/142, 197.48/202, 38.57/40, 236.05/237.
+- `platforms/android/AndroidManifest.xml` and `tools/package/build_android.sh` bump to versionCode 50 / versionName 0.0.50.
+- Security docs drop the "CLI-only bootstrap" restriction and document the authenticated write-token setup + link expiry/revoke model; DESKTOP-ANDROID guide adds the first-run vault steps.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **245 Rust + 150 Web tests**, fmt/clippy/typecheck/build clean; budgets OK (numbers above).
+- Real Chromium (390 px) first-run e2e: fresh server shows "首次设置保险库" → mismatch rejected before API call → matching password creates vault → one-time recovery code (format `XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`) → finish disabled until offline-save checkbox → finish enters console → lock via API + reload shows lock screen → wrong password "主密码不正确" → master password unlocks; 0 page errors; 0 horizontal overflow at 320/390/1280 (`docs/operations/measurements/real-use-0.0.50-2026-12-26.json`, screenshots `docs/assets/screenshots/0.0.50/`).
+- HTTP auth/one-time checks: no token → 401 `AUTH_REQUIRED`; short password → `INVALID_ARGS`; valid → `configured: true`, `locked: false`, recovery code; second init → `CONFLICT`.
+- Handoff expiry live HTTP: fresh demo trigger link returns 200 with holder content; after setting link times to old values the same link returns 404 with "过期" text. Unit tests cover 90-day first window, 30-day active window, recent access keeps open.
+- Delivery UI e2e (Chromium, 390 px): local-only warning visible, offline pack button generates and downloads `digilegacy-handoff-*.html` (18,414 bytes, valid HTML), link `expiresAt` returned; screenshot `05-local-fallback-offline-390.png`.
+- Rebuilt 0.0.50 packages: Linux tar.gz, Windows portable zip (real `x86_64-pc-windows-gnu` exes), Android APK (versionCode 50, embedded real arm64 server, v2/v3 signed, `platform-guides.json` + manifest/icons included). Hashes in each `.sha256` sidecar; Windows 0.0.50 exe re-run under Wine 8: health returns 0.0.50 / 68 contracts / schema 22 / 34 tables; `POST /api/v1/security/init` without token → `AUTH_REQUIRED`, with token creates the vault and returns a recovery code; Chromium 24/24 PASS (`windows050-wine-live-2026-12-26.json`); CLI health with vault password `ok · schema 22 · 34 tables`; MCP initialize `digilegacy-mcp 0.0.50`.
+
+### Boundary
+
+- Family links remain read-only bearer links: expiry + revoke reduce exposure, but there is no family account or second factor (e.g. access code/2FA) yet.
+- Local/portable packages still cannot serve the family page when the computer/phone is off; automatic release requires always-on deployment per RUNBOOK. The app warns about this and offers the offline pack, but it does not host a server for the user.
+- Android APK 0.0.50 is built/signed/statically checked; no physical device/emulator test was possible here (no `/dev/kvm`). iOS is a Safari home-screen web app, not a native iOS app; macOS native package remains unavailable.
+- Windows executables are not commercially code-signed; 0.0.50 ran under Wine 8, native Windows 10/11 double-click/SmartScreen still needs a manual pass. No real-family pilot has been conducted yet.
+
 ## [0.0.49] - 2026-12-26
 
 ### Added

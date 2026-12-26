@@ -18,8 +18,53 @@ const confirming = ref(false);
 const revoking = ref(false);
 const revokeError = ref("");
 const revokedNote = ref("");
+const offlineBusy = ref(false);
+const offlineError = ref("");
+const offlineUrl = ref("");
 
 const activeLinks = computed(() => (status.value?.links ?? []).filter((link) => !link.revokedAt));
+const localOnly = computed(() => Boolean(status.value) && !status.value?.publicBaseUrl.trim());
+
+async function downloadOfflinePack() {
+  if (offlineBusy.value) return;
+  offlineBusy.value = true;
+  offlineError.value = "";
+  offlineUrl.value = "";
+  try {
+    const envelope = await platformClient.exportDeliverable("handoff", locale.value);
+    if (!envelope.success || !envelope.data) {
+      offlineError.value = envelope.message || envelope.code;
+      return;
+    }
+    let job = envelope.data;
+    for (let attempt = 0; attempt < 20 && job.status !== "succeeded" && job.status !== "failed"; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 400));
+      const detail = await platformClient.getJob(job.jobId);
+      if (detail.success && detail.data) {
+        const result = (detail.data.result ?? {}) as Partial<typeof job>;
+        job = {
+          ...job,
+          status: detail.data.status === "succeeded" ? "succeeded" : detail.data.status === "failed" ? "failed" : job.status,
+          progress: detail.data.progress ?? job.progress,
+          downloadUrl: result.downloadUrl ?? job.downloadUrl,
+        };
+      }
+    }
+    if (job.status !== "succeeded" || !job.downloadUrl) {
+      offlineError.value = t("handoff.offline.failed");
+      return;
+    }
+    offlineUrl.value = platformClient.exportUrl(job.downloadUrl);
+    const anchor = document.createElement("a");
+    anchor.href = offlineUrl.value;
+    anchor.download = job.fileName || "digilegacy-handoff.html";
+    anchor.click();
+  } catch (cause) {
+    offlineError.value = cause instanceof Error ? cause.message : t("handoff.offline.failed");
+  } finally {
+    offlineBusy.value = false;
+  }
+}
 
 const checklist = computed(() => {
   const current = status.value;
@@ -142,6 +187,23 @@ onMounted(() => {
     <p v-else-if="loading" class="handoff-empty">{{ t("handoff.loading") }}</p>
 
     <template v-else-if="status">
+      <div v-if="localOnly" class="handoff-local-warn" role="alert">
+        <strong>{{ t("handoff.localOnly.title") }}</strong>
+        <p>{{ t("handoff.localOnly.body") }}</p>
+      </div>
+
+      <div class="handoff-offline">
+        <div>
+          <strong>{{ t("handoff.offline.title") }}</strong>
+          <p>{{ t("handoff.offline.body") }}</p>
+        </div>
+        <AppButton size="sm" :disabled="offlineBusy" @click="downloadOfflinePack">
+          {{ offlineBusy ? t("handoff.offline.busy") : t("handoff.offline.action") }}
+        </AppButton>
+        <p v-if="offlineError" class="handoff-error" role="alert">{{ offlineError }}</p>
+        <a v-if="offlineUrl" class="handoff-offline-link" :href="offlineUrl">{{ t("handoff.offline.ready") }}</a>
+      </div>
+
       <div v-if="!status.released" class="handoff-ready">
         <div class="handoff-progress-head">
           <h3>
@@ -240,6 +302,9 @@ onMounted(() => {
                 </span>
                 <span v-if="link.revokedAt" class="handoff-link-meta">
                   {{ t("handoff.link.revokedAt", { when: formatTime(link.revokedAt) }) }}
+                </span>
+                <span v-else-if="link.expiresAt" class="handoff-link-meta">
+                  {{ t("handoff.link.expires", { when: formatTime(link.expiresAt) }) }}
                 </span>
               </div>
             </div>
@@ -660,5 +725,68 @@ onMounted(() => {
   .handoff-link-count strong {
     font-size: 28px;
   }
+}
+
+.handoff-local-warn {
+  margin: 0 0 14px;
+  padding: 13px 15px;
+  border: 1px solid color-mix(in srgb, var(--warning) 48%, var(--line));
+  border-radius: var(--radius-md, 10px);
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+}
+
+.handoff-local-warn strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.handoff-local-warn p {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.handoff-offline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0 0 14px;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface-soft);
+}
+
+.handoff-offline > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.handoff-offline strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 13px;
+}
+
+.handoff-offline p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.handoff-offline .handoff-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.handoff-offline-link {
+  flex-basis: 100%;
+  color: var(--accent-strong);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 </style>

@@ -46,6 +46,16 @@ DigiLegacy is an API-first digital legacy platform, not a local-only desktop app
 - Generated clients and contracts are reviewed together so a permission change cannot be missed in one entry point.
 - Dependency and release checks run in CI; a known critical issue blocks release.
 
+### Vault bootstrap and lock
+
+First-time setup works from the local Web console (including the Windows and Android local packages) or from the local CLI. The Web setup screen asks for the master password twice, calls `POST /api/v1/security/init` (`security.init`, permission `write`) with the local write token, and shows the one-time recovery code once. The command only succeeds while no vault exists, then returns `CONFLICT`; it is never exposed to MCP or the Agent. Anyone holding the write token can already modify all business data, so this does not widen the trust boundary; public deployments still need HTTPS, a reverse proxy and access controls. Users can skip and finish setup later under Settings → Security & data. The CLI path remains `digilegacy security init` with the password on stdin.
+
+The service starts locked after every restart and only allows `security.status`, `security.unlock`, `security.recover` and `security.lock` until unlocked. Recovery codes are shown once and should be stored offline.
+
+### Family handoff links
+
+Family handoff links are read-only bearer links, not permanent credentials: a newly issued link is valid for 90 days; after the first successful visit it expires after 30 days without another visit (each successful access refreshes `last_used_at`). Check-in or manual revoke closes every link immediately. The page never contains passwords, private keys or recovery codes.
+
 ## Migration note
 
 Security-critical behavior lives in `core/security` and `core/store`. Do not reintroduce the removed desktop application or link its old code into a new entry point.

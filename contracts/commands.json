@@ -793,6 +793,31 @@
       ]
     },
     {
+      "name": "security.init",
+      "domain": "security",
+      "summary": "首次设置保险库：用主密码创建 DEK/KEK 并只返回一次恢复码（仅在未初始化时可用）",
+      "permission": "write",
+      "requiresUnlock": false,
+      "idempotent": false,
+      "input": "schemas/security.init.input.json",
+      "output": "schemas/security.init.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "security init",
+        "http": "POST /api/v1/security/init",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "CONFLICT",
+        "AUTH_REQUIRED",
+        "INTERNAL"
+      ]
+    },
+    {
       "name": "security.unlock",
       "domain": "security",
       "summary": "用主密码解锁当前服务进程的保险库会话",

@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.49）
+# Windows 与 Android 安装包（0.0.50）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -13,7 +13,8 @@
    - 首次生成 32 字节随机写令牌与 `etc\config.json`；
    - 默认绑定 `127.0.0.1:8787`，若端口被占用则顺延到 8810；
    - 启动 `bin\digilegacy-server.exe`，轮询 `/api/v1/health`，就绪后打开 `http://127.0.0.1:<port>/#token=<token>`。
-3. `Stop-DigiLegacy.cmd` 按 PID 文件停止服务，数据保留。
+3. 首次打开控制台会进入「首次设置保险库」：输入两次主密码（至少 8 位），保存只显示一次的恢复码；不需要运行 CLI。之后每次重启服务都需输入主密码解锁（忘记时用恢复码）。也可以跳过，稍后在「设置 → 安全与数据」设置。
+4. `Stop-DigiLegacy.cmd` 按 PID 文件停止服务，数据保留。
 4. 需要异地家人领取时，自行配置 HTTPS 反代并在 `etc\config.json` 填 `publicUrl`；默认只监听回环地址。
 
 安全边界：
@@ -34,9 +35,10 @@ cargo build --release --target x86_64-pc-windows-gnu -p digilegacy-server -p dig
 ### 本机模式（默认推荐，离线可用）
 1. 首次打开点「一键开始（本机离线使用）」。
 2. App 把内置的 `libdigilegacy_server.so` 作为本地服务启动在 `127.0.0.1:<随机空闲端口>`，数据库与密钥放在应用私有目录，首次约 2–5 秒、之后约 1–2 秒。
-3. 之后即可使用完整控制台：2 分钟体检、资产、家人演练、第一天路径、14 条官方路径、离线家庭交接包等。
-4. 下载的离线家庭交接包、第一天行动单、2 分钟体检应急行动卡、备份 JSON 与附件会保存到 **下载/DigiLegacy/**（Android 10+）；Android 7–9 保存在应用外部下载目录。
-5. 本机模式的自动触发/签到只在本应用运行时有效；需要长期在线或发家人领取链接，请用 Windows/Linux 服务器模式，或导出离线家庭交接包当面/加密交付。
+3. 首次进入控制台会显示「首次设置保险库」：设置主密码（至少 8 位）并保存一次性恢复码，不需要电脑或 CLI；重启 App 后输入主密码解锁，忘记时用恢复码。
+4. 之后即可使用完整控制台：2 分钟体检、资产、家人演练、第一天路径、14 条官方路径、离线家庭交接包等。
+5. 下载的离线家庭交接包、第一天行动单、2 分钟体检应急行动卡、备份 JSON 与附件会保存到 **下载/DigiLegacy/**（Android 10+）；Android 7–9 保存在应用外部下载目录。
+6. 本机模式的自动触发/签到只在本应用运行时有效；需要长期在线或发家人领取链接，请用 Windows/Linux 服务器模式，或导出离线家庭交接包当面/加密交付。
 
 ### 服务器模式
 - 填入 Windows/Linux 上的 DigiLegacy 地址（如 `http://192.168.1.10:8787` 或 HTTPS 域名），可选填本机写令牌。
@@ -55,6 +57,13 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 (cd web && npm run build)
 ./tools/package/build_android.sh
 ```
+
+## 验证记录（0.0.50，2026-12-26）
+
+- 产物：`packages/digilegacy-0.0.50-windows-x86_64.zip`、`packages/digilegacy-0.0.50-android-arm64.apk`、`packages/digilegacy-0.0.50-linux-x86_64.tar.gz`；SHA-256 以各自 `.sha256` 为准。
+- Android：versionCode 50 / versionName 0.0.50，minSdk 24 / targetSdk 34，仅 `arm64-v8a` 与 `INTERNET` 权限，v2/v3 签名通过；APK 内含真实 arm64 `libdigilegacy_server.so`（0.0.50，带 `security.init` 新路由）、`classes.dex`、Web 控制台（含首次设置保险库界面、manifest 与图标、platform-guides.json）。**未做真机/模拟器安装实测（环境无设备、无 `/dev/kvm`）**。
+- Windows：0.0.50 PE32+ x86_64 `digilegacy-server.exe` / `cli.exe` / `mcp.exe` 重新交叉编译并打进便携 zip；解压后的 0.0.50 `server.exe` 在 Wine 8 中运行，`/api/v1/health` 返回 `version 0.0.50` / schema 22 / 34 表 / **68 契约**；首次设置：无令牌 `POST /api/v1/security/init` → `AUTH_REQUIRED`，带令牌成功返回恢复码且 `configured=true`；真实 Chromium 冒烟 **24/24 PASS**（`docs/operations/measurements/windows050-wine-live-2026-12-26.json`）；`digilegacy-cli.exe health`（带 `DIGILEGACY_VAULT_PASSWORD`）输出 `ok · schema 22 · 34 tables`；`digilegacy-mcp.exe` 对 `initialize` 返回 `digilegacy-mcp 0.0.50`。Wine 测试使用测试目录里的临时 `bcryptprimitives.dll` 兼容 shim，不随包分发。
+- 仍明确未做：原生 Windows 10/11 双击、默认浏览器打开与 SmartScreen；商业代码签名；Android 真机安装。详见 `CHANGELOG.md` 0.0.50 与 `docs/operations/measurements/real-use-0.0.50-2026-12-26.json`。
 
 ## 验证记录（0.0.49，2026-12-26）
 

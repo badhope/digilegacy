@@ -334,6 +334,7 @@ impl Application {
             "demo.trigger" => demo::trigger(self).map(|data| json!(data)),
             "diagnostics.export" => self.diagnostics_export(),
             "security.status" => self.security_status(),
+            "security.init" => self.security_init_command(args),
             "security.unlock" => self.security_unlock(args),
             "security.recover" => self.security_recover(args),
             "security.lock" => self.security_lock(),
@@ -1180,11 +1181,23 @@ impl Application {
         self.audit("security.init", "vault")?;
         Ok(json!({
             "configured": true,
+            "locked": false,
             "recoveryCode": vault.recovery_code,
             "recoveryConfigured": true,
             "keySource": "passphrase",
             "lastBackupAt": "",
         }))
+    }
+
+    /// HTTP/Web counterpart of the local `security init` bootstrap. Only
+    /// reachable through the authenticated write surface while no vault exists;
+    /// once initialized, subsequent calls fail with CONFLICT.
+    pub fn security_init_command(&self, args: Value) -> Result<Value, PlatformError> {
+        let password = args
+            .get("password")
+            .and_then(Value::as_str)
+            .ok_or_else(|| PlatformError::new("INVALID_ARGS", "缺少主密码"))?;
+        self.security_init(password)
     }
 
     pub fn security_unlock(&self, args: Value) -> Result<Value, PlatformError> {
@@ -1195,7 +1208,7 @@ impl Application {
         let config = self.vault_config()?.ok_or_else(|| {
             PlatformError::new(
                 "CONFLICT",
-                "保险库尚未初始化；请先在本地 CLI 执行 security init",
+                "保险库尚未初始化；请先在控制台或本地 CLI 初始化保险库",
             )
         })?;
         let mut guard = self.unlock_guard()?;
@@ -1225,7 +1238,7 @@ impl Application {
         let config = self.vault_config()?.ok_or_else(|| {
             PlatformError::new(
                 "CONFLICT",
-                "保险库尚未初始化；请先在本地 CLI 执行 security init",
+                "保险库尚未初始化；请先在控制台或本地 CLI 初始化保险库",
             )
         })?;
         let seal: String = self
@@ -1565,6 +1578,31 @@ mod tests {
         let status = app.security_recover(json!({ "code": code })).unwrap();
         assert_eq!(status["configured"], true);
         assert_eq!(status["locked"], false);
+        digilegacy_security::session::lock();
+    }
+
+    #[test]
+    fn security_init_command_is_one_time_and_returns_recovery_code() {
+        let app = Application::new(Arc::new(Store::open_in_memory(None).unwrap()));
+        let short = app
+            .dispatch("security.init", json!({ "password": "short" }))
+            .unwrap_err();
+        assert_eq!(short.code, "INVALID_ARGS");
+        let init = app
+            .dispatch(
+                "security.init",
+                json!({ "password": "correct horse battery" }),
+            )
+            .unwrap();
+        assert_eq!(init["configured"], true);
+        assert_eq!(init["locked"], false);
+        assert!(init["recoveryCode"].as_str().unwrap_or_default().len() >= 16);
+        let again = app
+            .dispatch("security.init", json!({ "password": "another password" }))
+            .unwrap_err();
+        assert_eq!(again.code, "CONFLICT");
+        let status = app.dispatch("security.status", json!({})).unwrap();
+        assert_eq!(status["configured"], true);
         digilegacy_security::session::lock();
     }
 
