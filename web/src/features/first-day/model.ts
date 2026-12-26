@@ -5,6 +5,11 @@ export type FirstDayScenario = "phone_unreachable" | "hospital" | "first_day";
 export const FIRST_DAY_SCENARIOS: FirstDayScenario[] = ["phone_unreachable", "hospital", "first_day"];
 export const FIRST_DAY_TOP_ASSETS = 5;
 
+/** Only the first-day-after-death scenario may show inheritance / deceased-holder policies. */
+export function isInheritanceScenario(scenario: FirstDayScenario): boolean {
+  return scenario === "first_day";
+}
+
 const PRIORITY_KINDS: Record<FirstDayScenario, AssetKind[]> = {
   phone_unreachable: [
     "account",
@@ -194,7 +199,9 @@ export function buildFirstDayPlan(input: FirstDayInput): FirstDayPlan {
       asset,
       originalIndex: index,
       priority: scenarioPriorityRank(input.scenario, asset.kind),
-      ...matchPolicy(asset, input.policies),
+      ...(isInheritanceScenario(input.scenario)
+        ? matchPolicy(asset, input.policies)
+        : { policy: null, match: "none" as const }),
       credentialKnown: asset.credentialLocation.trim().length > 0,
     }))
     .sort((a, b) => a.priority - b.priority || a.originalIndex - b.originalIndex)

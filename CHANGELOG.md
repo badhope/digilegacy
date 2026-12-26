@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.0.47] - 2026-12-26
+
+### Added
+
+- **Living emergency vs. after-death procedure split.** `/procedures` grows from 8 to **14 official paths** and each card now carries `lifecycle` (`alive` / `after_death`) plus `nextReviewAt` (2027-03-26). Six living-emergency paths were added: bank deposits/deposit slips while the holder is hospitalized (`bank-deposit-alive`), hospital medical-insurance settlement and family account (`medical-insurance-alive`), Chaozhou housing-fund critical-illness extraction (`housing-fund-illness`), mobile line suspension/replacement/keep-number while alive (`mobile-carrier-alive`), WeChat/Alipay account safety and loss report while alive (`wechat-alipay-alive`), and bank-card/payment-account loss report (`bank-card-alive`). The eight after-death paths are now restricted to the `first_day` scenario only.
+- **`/first-day` no longer mixes inheritance into living scenarios.** For “Can’t reach parents” and “A parent is hospitalized”, asset cards show a living-emergency note instead of matching deceased-holder policies; the fourth summary stat shows the number of official paths (3 / 3 / 8); procedure cards show a lifecycle chip and the next-review date. The zero-script action sheet states “current living-emergency scenario: do not use inheritance or account-closing steps” and omits all inheritance material; only the first-day-after-death sheet includes Bank of China inheritance policies and death-certificate/funeral paths.
+- **Knowledge freshness tooling.** `tools/procedures/link_check.py` checks all official source URLs in the procedure catalog (14 cards, 23 link entries, 18 unique URLs) and writes a timestamped JSON report. The 2026-12-26 run recorded 17/18 URLs reachable; the NHC page returned HTTP 412 to the script (site anti-bot), so it remains flagged for manual browser check. Every card displays a next review date of 2027-03-26.
+- **Family-mode information architecture.** The sidebar is grouped into 家庭交接 (overview, assets, planning, deliverables), 应急工具 (first-day, procedures) and a subdued 高级（运维） group (automation). The quick-check export is renamed **2 分钟体检应急行动卡** (short risk snapshot) so it no longer collides with the first-day action sheet and the offline family handoff pack; `/quick-check` describes the three exports in one sentence. The policy library shows an explicit banner that most of its 152 entries are unverified leads and points to `/procedures`.
+- **Security and recovery boundary copy.** The family handoff panel now has a dedicated bearer-link warning (“whoever has the link can open it; forwarding gives it away; revoke when no longer needed; use the offline pack for stronger protection”). Settings explains that one write token can modify all data and that URLs with `#token` must not be screenshotted/shared, and clarifies that downloaded JSON backups are for off-site archiving only and cannot be imported in one click (use checkpoints). i18n keys added in both Chinese and English.
+- **Pilot kit and static demo builder.** `04-真实家庭试点工具包.md` is updated to 0.0.47 tasks: living vs. after-death comprehension, three-export naming, bearer-link risk comprehension and offline sheet use. Added `tools/package/build_demo_site.sh` to build a backend-free mock static demo bundle (`packages/digilegacy-demo-site.zip`) for hosting on any static site; hosting itself is not performed.
+- **Tests.** `procedures.test.ts` now validates 14 complete cards, lifecycle/scenario exclusivity, 6 verified + 8 source-cited, next-review dates and category counts; `firstDay.test.ts` adds “inheritance policies only on first day” plus a phone-unreachable sheet with no inheritance steps; acceptance scripts `first_day.py` and `procedures.py` assert the semantic split in both directions.
+
+### Changed
+
+- Version 0.0.47; contracts stay at 67 commands / 23 tools / 87 schemas / 21 error codes; schema v22 / 34 tables. No backend or database change.
+- Bundle budgets unchanged: entry 133.75/134 KB, vendor 101.83/130 KB, max route 41.50/44 KB (FirstDayView), JS gzip 189.41/190 KB, CSS gzip 36.37/38 KB, total 225.79/228 KB.
+- `tools/verify.sh` also compiles `tools/procedures/link_check.py`.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **242 Rust + 140 Web tests**, fmt/clippy/typecheck/build clean; budgets OK (numbers above).
+- Installed 0.0.47 archive, real Chromium (`tools/visual/procedures.py`): 14 cards, 6 filters, 6 alive / 8 after-death, 23 official source link entries (18 unique HTTPS URLs), 6 verified + 8 source-cited, funeral filter 1 card with 0768-6701347 and official-only wording, finance filter 5 cards, next-review date visible, 390px no overflow, zero console errors; evidence `docs/operations/measurements/procedures-0.0.47-2026-12-26.json`.
+- Installed 0.0.47 archive, real Chromium (`tools/visual/first_day.py`): phone scenario summary 2 / 6 / 0 / 3 with three living paths; hospital scenario shows living note, no inheritance source links, no “死亡证明/继承公证书/已故” in assets or procedure cards, three living paths; first-day scenario shows death certificate/funeral/social insurance top three and Bank of China inheritance policy; downloaded hospital sheet is **12,997 bytes**, 0 scripts, contains living notice and no “中国银行/死亡证明/继承公证书/已故存款人/身后继承”; downloaded after-death sheet is **23,875 bytes**, 0 scripts, contains inheritance policy and top three after-death paths; mobile 390px no overflow, zero console errors; evidence `docs/operations/measurements/first-day-0.0.47-2026-12-26.json`.
+- Live Chromium smoke **24/24 PASS** on installed package, axe 0, zero page/API errors, no horizontal overflow (`docs/operations/measurements/live-browser-0.0.47-2026-12-26.json`); archive `packages/digilegacy-0.0.47-linux-x86_64.tar.gz` (sha256 as listed in the sidecar `.sha256`, authoritative); clean-host drill **14/14 PASS** (`docs/operations/measurements/install-0.0.47-2026-12-26.json`).
+- Link check evidence: `docs/operations/measurements/procedure-links-0.0.47-2026-12-26.json` — 18 unique URLs, 17 reachable, 1 HTTP 412 (NHC anti-bot; manual check required).
+
+### Boundary
+
+- Procedure cards remain official-entry indexes and order/material reminders, not legal advice or a national handbook; local windows may ask for different documents, especially for the 8 `source_cited` living/after-death cards.
+- The family handoff page is still a bearer link without a second factor or per-family account; revoke immediately if forwarded. One write token still covers all writes; JSON backups still cannot be restored in one click (checkpoints do).
+- Real-family pilots (3–5 households), Windows/macOS native packages, a hosted public demo URL, real SMTP/trigger multi-day runs, and manual screen-reader/elderly print testing remain external and are not claimed by 0.0.47.
+
 ## [0.0.46] - 2026-12-25
 
 ### Added

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { RouterLink, useRoute } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import EmptyState from "@/shared/ui/EmptyState.vue";
@@ -215,6 +215,14 @@ function splitList(value: string): string[] {
 <template>
   <div class="policies-page">
     <PageHeader :eyebrow="tp('policies.eyebrow')" :title="tp('policies.title')" :description="tp('policies.description')" />
+
+    <section class="policy-honesty" aria-label="政策库边界">
+      <div>
+        <strong>先看这里：</strong>本页平台政策只作检索线索，多数尚未逐条核实；要照着办的官方路径，请看带官方来源、核对日期与下次复核日期的
+        <RouterLink to="/procedures">官方办理路径 →</RouterLink>
+        。生前应急与身后继承已分开，不要把继承材料用在人还在世的时候。
+      </div>
+    </section>
 
     <AssetTabs />
 
@@ -522,6 +530,27 @@ function splitList(value: string): string[] {
 </template>
 
 <style scoped>
+.policy-honesty {
+  margin-top: 16px;
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.policy-honesty strong {
+  color: var(--ink);
+}
+
+.policy-honesty a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .policies-page {
   max-width: var(--content-max);
   margin: 0 auto;

@@ -61,7 +61,7 @@ export function buildFirstDayPackHtml(
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>第一天行动交接包 · ${escapeHtml(holder)}</title>
+<title>2 分钟体检应急行动卡 · ${escapeHtml(holder)}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f2ea;color:#1f2a22;font-family:system-ui,-apple-system,"Noto Sans SC",sans-serif;line-height:1.7}
 .page{max-width:860px;margin:0 auto;padding:28px 20px 48px}
@@ -86,7 +86,7 @@ th{width:26%;color:#2f4a38}td:first-of-type{width:22%}.pill{display:inline-block
 <body>
 <main class="page">
 <header class="hero">
-  <p class="eyebrow">DigiLegacy · 第一天行动交接包</p>
+  <p class="eyebrow">DigiLegacy · 2 分钟体检应急行动卡（简版）</p>
   <h1>${escapeHtml(holder)} 家的数字交接</h1>
   <p class="lede">如果今天突然联系不上爸妈，先别慌。这份清单只记录“有哪些、去哪找、先找谁”，<strong>不包含任何密码、验证码或私钥</strong>。</p>
   <div class="score"><strong>${report.score}<small> / 100</small></strong><span>${escapeHtml(report.gradeLabel)} · ${escapeHtml(report.summary)}</span></div>

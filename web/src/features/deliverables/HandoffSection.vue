@@ -208,6 +208,8 @@ onMounted(() => {
           </div>
         </div>
 
+        <p class="handoff-risk" role="note"><strong>隐私边界：</strong>{{ t("handoff.risk") }}</p>
+
         <p v-if="status.heirsWithEmail === 0" class="handoff-warn" role="alert">{{ t("handoff.warn.email") }}</p>
         <p v-if="!status.channelConfigured" class="handoff-warn" role="alert">{{ t("handoff.warn.channel") }}</p>
 
@@ -313,6 +315,22 @@ onMounted(() => {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.65;
+}
+
+.handoff-risk {
+  margin: 14px 0 0;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--surface-strong);
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.handoff-risk strong {
+  color: var(--ink);
 }
 
 .handoff-ready,

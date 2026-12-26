@@ -1,0 +1,196 @@
+{
+  "tool": "tools/procedures/link_check.py",
+  "checkedAt": "2026-12-26T12:50:34+08:00",
+  "procedureCount": 14,
+  "sourceLinkCount": 18,
+  "reachableCount": 17,
+  "unreachableCount": 1,
+  "note": "Network reachability only; it does not prove page content is unchanged. Re-verify content before nextReviewAt.",
+  "results": [
+    {
+      "url": "https://www.nhc.gov.cn/guihuaxxs/c100133/202602/9daacc59b8494be99a04e1b1fcc69247.shtml",
+      "status": 412,
+      "reachable": false,
+      "finalUrl": "",
+      "error": "HTTP 412",
+      "cards": [
+        "death-certificate"
+      ]
+    },
+    {
+      "url": "https://www.chaozhou.gov.cn/czmzj/gkmlpt/content/3/3896/post_3896305.html?jump=true",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://www.chaozhou.gov.cn/czmzj/gkmlpt/content/3/3896/post_3896305.html?jump=true",
+      "error": "",
+      "cards": [
+        "funeral-official"
+      ]
+    },
+    {
+      "url": "https://www.chaozhou.gov.cn/czmzj/gkmlpt/content/3/3961/mpost_3961699.html",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://www.chaozhou.gov.cn/czmzj/gkmlpt/content/3/3961/mpost_3961699.html",
+      "error": "",
+      "cards": [
+        "funeral-official"
+      ]
+    },
+    {
+      "url": "https://www.mohrss.gov.cn/xxgk2020/gzk/gz/202112/t20211228_431614.html",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://www.mohrss.gov.cn/xxgk2020/gzk/gz/202112/t20211228_431614.html",
+      "error": "",
+      "cards": [
+        "social-security"
+      ]
+    },
+    {
+      "url": "https://si.12333.gov.cn/",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://si.12333.gov.cn/",
+      "error": "",
+      "cards": [
+        "social-security"
+      ]
+    },
+    {
+      "url": "https://fuwu.nhsa.gov.cn/",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://fuwu.nhsa.gov.cn/",
+      "error": "",
+      "cards": [
+        "social-security",
+        "medical-insurance-alive"
+      ]
+    },
+    {
+      "url": "https://www.chaozhou.gov.cn/zwgk/szsydw/szfgjj/bmwj/content/mpost_3661617.html",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://www.chaozhou.gov.cn/zwgk/szsydw/szfgjj/bmwj/content/mpost_3661617.html",
+      "error": "",
+      "cards": [
+        "housing-fund",
+        "housing-fund-illness"
+      ]
+    },
+    {
+      "url": "https://www.nfra.gov.cn/cn/view/pages/governmentDetail.html?docId=1159755&generaltype=1",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://www.nfra.gov.cn/nfra/#/cn/governmentDetail/1159755/5",
+      "error": "",
+      "cards": [
+        "bank-deposit"
+      ]
+    },
+    {
+      "url": "https://www.gov.cn/zhengce/202404/content_6947870.htm",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://www.gov.cn/zhengce/202404/content_6947870.htm",
+      "error": "",
+      "cards": [
+        "bank-deposit"
+      ]
+    },
+    {
+      "url": "https://www.gov.cn/yaowen/liebiao/202312/content_6921640.htm",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://www.gov.cn/yaowen/liebiao/202312/content_6921640.htm",
+      "error": "",
+      "cards": [
+        "mobile-carrier",
+        "mobile-carrier-alive"
+      ]
+    },
+    {
+      "url": "https://zjca.miit.gov.cn/ztzl/ffzldxwlzp/art/2026/art_95546dc074684a46a263ec827938f924.html",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://zjca.miit.gov.cn/ztzl/ffzldxwlzp/art/2026/art_95546dc074684a46a263ec827938f924.html",
+      "error": "",
+      "cards": [
+        "mobile-carrier",
+        "mobile-carrier-alive"
+      ]
+    },
+    {
+      "url": "https://www.news.cn/tech/20260403/fc68d3d2419c430fbbaeb101eab723a2/c.html",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://www.news.cn/tech/20260403/fc68d3d2419c430fbbaeb101eab723a2/c.html",
+      "error": "",
+      "cards": [
+        "wechat-alipay"
+      ]
+    },
+    {
+      "url": "https://help.alipay.com/",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://help.alipay.com/hall/index.htm",
+      "error": "",
+      "cards": [
+        "wechat-alipay"
+      ]
+    },
+    {
+      "url": "https://www.moj.gov.cn/pub/sfbgw/zwxxgk/fdzdgknr/fdzdgknrtzwj/202307/t20230706_482091.html",
+      "status": 302,
+      "reachable": true,
+      "finalUrl": "",
+      "error": "HTTP 302",
+      "cards": [
+        "notary-inheritance"
+      ]
+    },
+    {
+      "url": "https://www.nhsa.gov.cn/art/2026/5/26/art_14_20723.html",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://www.nhsa.gov.cn/art/2026/5/26/art_14_20723.html",
+      "error": "",
+      "cards": [
+        "medical-insurance-alive"
+      ]
+    },
+    {
+      "url": "https://www.nfra.gov.cn/cn/view/pages/governmentDetail.html?docId=1186281&itemId=861&generaltype=1",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://www.nfra.gov.cn/nfra/#/cn/governmentDetail/1186281/5",
+      "error": "",
+      "cards": [
+        "bank-deposit-alive",
+        "bank-card-alive"
+      ]
+    },
+    {
+      "url": "https://weixin.qq.com/cgi-bin/readtemplate?t=weixin_business_pay",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://weixin.qq.com/cgi-bin/readtemplate?t=weixin_business_pay",
+      "error": "",
+      "cards": [
+        "wechat-alipay-alive"
+      ]
+    },
+    {
+      "url": "https://help.alipay.com/lab/help_detail.htm?help_id=486087",
+      "status": 200,
+      "reachable": true,
+      "finalUrl": "https://help.alipay.com/lab/help_detail.htm?help_id=486087",
+      "error": "",
+      "cards": [
+        "wechat-alipay-alive"
+      ]
+    }
+  ]
+}

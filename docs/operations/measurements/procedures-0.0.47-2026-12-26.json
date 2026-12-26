@@ -1,0 +1,62 @@
+{
+  "version": "0.0.47",
+  "base": "http://127.0.0.1:18847",
+  "capturedAt": "2026-12-26T05:13:50.578993+00:00",
+  "page": {
+    "title": "政务、金融与身后事：先找对门，再跑一趟",
+    "cardCount": 14,
+    "filterCount": 6,
+    "notice": "先说清楚：这里只做官方入口索引与办事顺序提示，不卖殡葬套餐、不做收费代办、不接商业“一条龙”。政策与窗口材料会变，出发前请拨官方电话确认。\n共 14 条 · 核对日期 2026-12-26 · 下次复核 2027-03-26",
+    "verifiedCount": 6,
+    "citedCount": 8,
+    "aliveCount": 6,
+    "afterDeathCount": 8,
+    "hasNextReview": true,
+    "printButton": true,
+    "sourceLinkCount": 23,
+    "allSourcesHttps": true,
+    "hasChaozhouFuneralLink": true,
+    "titles": [
+      "死亡证明与户籍注销",
+      "民政与殡仪馆官方入口",
+      "社保、医保与养老金",
+      "住房公积金",
+      "银行存款与存单",
+      "手机号过户/销户（身后）",
+      "微信零钱与支付宝余额（身后）",
+      "继承公证与法律咨询",
+      "住院医保结算与亲情账户",
+      "住院用钱：银行存款与存单",
+      "公积金大病提取（潮州口径）",
+      "手机号挂失、补卡与保号",
+      "微信 / 支付宝账号安全与挂失",
+      "银行卡 / 支付账户挂失"
+    ]
+  },
+  "funeralFilter": {
+    "cardCount": 1,
+    "title": "民政与殡仪馆官方入口",
+    "hasHotline": true,
+    "hasOfficialOnly": true,
+    "hasSource": true
+  },
+  "financeFilter": {
+    "cardCount": 5,
+    "titles": [
+      "住房公积金",
+      "银行存款与存单",
+      "住院用钱：银行存款与存单",
+      "公积金大病提取（潮州口径）",
+      "银行卡 / 支付账户挂失"
+    ]
+  },
+  "allAgainCount": 14,
+  "mobile": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "cardCount": 14,
+    "filterCount": 6
+  },
+  "consoleErrors": [],
+  "pass": true
+}

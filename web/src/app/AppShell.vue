@@ -32,12 +32,30 @@ const mobileOpen = ref(false);
 const rail = ref<HTMLElement | null>(null);
 useDialogFocus(computed(() => mobileOpen.value), rail, "first");
 
-const navItems: Array<{ path: string; labelKey: string; icon: IconName }> = [
-  { path: "/overview", labelKey: "nav.overview", icon: "overview" },
-  { path: "/assets", labelKey: "nav.assets", icon: "assets" },
-  { path: "/planning", labelKey: "nav.planning", icon: "planning" },
-  { path: "/deliverables", labelKey: "nav.deliverables", icon: "deliverables" },
-  { path: "/automation", labelKey: "nav.automation", icon: "automation" },
+const navGroups: Array<{ id: string; label: string; items: Array<{ path: string; labelKey: string; icon: IconName }> }> = [
+  {
+    id: "family",
+    label: "家庭交接",
+    items: [
+      { path: "/overview", labelKey: "nav.overview", icon: "overview" },
+      { path: "/assets", labelKey: "nav.assets", icon: "assets" },
+      { path: "/planning", labelKey: "nav.planning", icon: "planning" },
+      { path: "/deliverables", labelKey: "nav.deliverables", icon: "deliverables" },
+    ],
+  },
+  {
+    id: "emergency",
+    label: "应急工具",
+    items: [
+      { path: "/first-day", labelKey: "nav.firstDay", icon: "clock" },
+      { path: "/procedures", labelKey: "nav.procedures", icon: "file" },
+    ],
+  },
+  {
+    id: "advanced",
+    label: "高级（运维）",
+    items: [{ path: "/automation", labelKey: "nav.automation", icon: "automation" }],
+  },
 ];
 
 const currentTitle = computed(() => t(String(route.meta.titleKey ?? "nav.overview")));
@@ -47,6 +65,8 @@ const prefetchNames: Record<string, string> = {
   "/assets": "assets",
   "/planning": "planning",
   "/deliverables": "deliverables",
+  "/first-day": "first-day",
+  "/procedures": "procedures",
   "/automation": "automation",
   "/settings/connections": "settings",
 };
@@ -154,24 +174,26 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="rail-section">
-        <span class="rail-label">WORKSPACE</span>
-        <nav class="rail-nav">
-          <button
-            v-for="item in navItems"
-            :key="item.path"
-            type="button"
-            class="rail-item"
-            :class="{ active: isActive(item.path) }"
-            :aria-current="isActive(item.path) ? 'page' : undefined"
-            @mouseenter="prefetch(item.path)"
-            @focus="prefetch(item.path)"
-            @click="go(item.path)"
-          >
-            <span class="rail-icon"><AppIcon :name="item.icon" :size="17" /></span>
-            <span>{{ t(item.labelKey) }}</span>
-            <span v-if="isActive(item.path)" class="active-mark" />
-          </button>
-        </nav>
+        <div v-for="group in navGroups" :key="group.id" class="rail-group" :class="{ 'is-advanced': group.id === 'advanced' }">
+          <span class="rail-label">{{ group.label }}</span>
+          <nav class="rail-nav" :aria-label="group.label">
+            <button
+              v-for="item in group.items"
+              :key="item.path"
+              type="button"
+              class="rail-item"
+              :class="{ active: isActive(item.path) }"
+              :aria-current="isActive(item.path) ? 'page' : undefined"
+              @mouseenter="prefetch(item.path)"
+              @focus="prefetch(item.path)"
+              @click="go(item.path)"
+            >
+              <span class="rail-icon"><AppIcon :name="item.icon" :size="17" /></span>
+              <span>{{ t(item.labelKey) }}</span>
+              <span v-if="isActive(item.path)" class="active-mark" />
+            </button>
+          </nav>
+        </div>
       </div>
 
       <div class="rail-bottom">
@@ -353,6 +375,20 @@ onBeforeUnmount(() => {
 
 .rail-section {
   flex: 1;
+  overflow-y: auto;
+}
+
+.rail-group + .rail-group {
+  margin-top: 14px;
+}
+
+.rail-group.is-advanced .rail-item {
+  color: rgba(233, 238, 227, 0.42);
+  font-size: 11px;
+}
+
+.rail-group.is-advanced .rail-label {
+  opacity: 0.75;
 }
 
 .rail-label {

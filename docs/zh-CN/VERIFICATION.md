@@ -48,6 +48,18 @@
 8. Web `npm run build`
 9. `node tools/bench/web-budget.mjs`
 
+## 0.0.47 生前应急 / 身后继承分开与产品收口（2026-12-26）
+
+- `/procedures` 扩到 **14 条官方路径**（6 条 `alive` 生前应急 + 8 条 `after_death` 身后继承），每张卡带 `lifecycle`、`nextReviewAt`（2027-03-26）、官方来源、核实状态与地区提示。新增 6 条生前路径：`bank-deposit-alive`、`medical-insurance-alive`、`housing-fund-illness`、`mobile-carrier-alive`、`wechat-alipay-alive`、`bank-card-alive`；原 8 条身后路径仅允许 `first_day` 场景。
+- `/first-day` 在「联系不上爸妈」「爸爸住院急用钱」场景跳过继承政策匹配，资产卡显示生前提示；第四项统计改成当前场景官方路径数（3 / 3 / 8）；路径卡显示「生前应急 / 身后继承」与下次复核日期；零脚本行动单按场景写明生命周期，生前场景不含继承材料。分类数量：政务 3、金融 5、通信/平台 4、公证/法律 1、身后事 1；溯源 6 张已核对 + 8 张已标注来源；来源链接 23 条、独立 URL 18 个。
+- `tools/procedures/link_check.py` 巡检 18 个独立官方链接：17 个可访问，1 个国家卫健委页面返回 HTTP 412（站点反爬，标注需人工浏览器复核）。证据 `docs/operations/measurements/procedure-links-0.0.47-2026-12-26.json`。
+- 侧边栏收成「家庭交接 / 应急工具 / 高级（运维）」；`/quick-check` 导出物改名「2 分钟体检应急行动卡」；政策库顶部加未核实线索提示并导向 `/procedures`；家人领取页新增 bearer 链接隐私边界；设置页说明单写令牌、`#token` 暴露与 JSON 备份不能一键导回（用检查点）。
+- 测试：`procedures.test.ts` 校验 14 条完整卡、生命周期与场景互斥、溯源数量与下次复核日期；`firstDay.test.ts` 新增“继承政策只在离世第一天出现”和“联系不上爸妈行动单不含继承步骤”；`tools/visual/first_day.py`、`procedures.py` 双向断言拆分。
+- 门禁：`./tools/verify.sh` exit 0；**242 Rust + 140 Web**；预算不变且通过（入口 133.75/134 KB、vendor 101.83/130 KB、最大路由 41.50/44 KB FirstDayView、JS gzip 189.41/190 KB、CSS 36.37/38 KB、总 225.79/228 KB）。
+- 已安装 0.0.47 包真实 Chromium：`/procedures` 14 张卡（6 生前 / 8 身后）、6 个筛选、23 条来源链接（18 个独立 HTTPS）、6 已核对 + 8 已标注来源、殡葬筛选 1 张、金融筛选 5 张、显示下次复核、390px 无溢出；`/first-day` 手机统计 2 / 6 / 0 / 3，医院页面显示生前提示、无继承来源链接且无死亡/继承字样，离世第一天显示继承政策；医院行动单 **12,997 字节**、0 个 `<script>`、不含继承词条；身后行动单 **23,875 字节**、含中国银行继承政策。证据 `procedure-links-0.0.47-2026-12-26.json`、`procedures-0.0.47-2026-12-26.json`、`first-day-0.0.47-2026-12-26.json`。
+- 真实浏览器冒烟 24/24 PASS、axe 0、页面/API 错误 0、无横向溢出（`live-browser-0.0.47-2026-12-26.json`）；归档 `packages/digilegacy-0.0.47-linux-x86_64.tar.gz`（sha256 以同目录 `.sha256` 侧车为准）；干净机演练 14/14 PASS（`install-0.0.47-2026-12-26.json`）。
+- 边界：家人领取页仍是无二次验证的 bearer 链接；单写令牌可改全部数据；JSON 备份不能一键导回；3–5 组真实家庭试点、Windows/macOS 原生包、公开在线演示站、真实 SMTP/跨天长链路、人工屏幕阅读器与老人打印体验仍未完成。静态 mock 演示包可用 `tools/package/build_demo_site.sh` 生成，但未部署上线。
+
 ## 0.0.46 官方办理路径库（8 条官方来源）（2026-12-25）
 
 - **路径数据与页面。** `content/procedures/procedures.json` 收录 8 条官方路径（死亡证明/户籍注销、殡葬官方入口、社保医保养老金、公积金、银行存款存单、手机号运营商、微信支付宝、继承公证法律）；`web/src/features/procedures/ProceduresView.vue` 新增 `/procedures` 路由，支持类别筛选、打印、溯源标签与核对日期。所引官方链接于 2026-12-26 检索/抓取核对：5 条 `verified`（已打开官方页面核对所引要点），3 条 `source_cited`（附官方规定/平台入口或官方公开说明，未逐项确认属地材料）。

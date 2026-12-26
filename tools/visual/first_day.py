@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""0.0.45 first-day action path: sample family -> ordered assets -> policy path -> offline sheet.
+"""0.0.47 first-day action path: split living emergency vs after-death; ordered assets, policies and offline sheet.
 
 Runs against an installed/same-origin server with a write token and a fresh
 database. Proves the page reads real assets/heirs/policies, orders them by
@@ -38,7 +38,7 @@ def main() -> int:
     os.makedirs(args.shots_dir, exist_ok=True)
     os.makedirs(args.out_dir, exist_ok=True)
     errors: list[str] = []
-    result = {"version": "0.0.45", "base": args.base, "capturedAt": datetime.now(timezone.utc).isoformat()}
+    result = {"version": "0.0.47", "base": args.base, "capturedAt": datetime.now(timezone.utc).isoformat()}
 
     result["sampleLoad"] = invoke(args.base, args.token, "demo.load").get("success")
 
@@ -82,9 +82,14 @@ def main() -> int:
             "restSummary": page.locator(".fd-more summary").inner_text(),
             "todayCount": page.locator(".fd-steps li").count(),
         }
-        result["bankPolicy"] = {
-            "hasUnverified": "未核实" in page.locator(".fd-asset .fd-policy").first.inner_text(),
-            "hasSourceLink": page.locator(".fd-asset .fd-policy .fd-source-link").first.count() == 1,
+        hospital_asset_text = page.locator(".fd-assets").inner_text()
+        hospital_proc_text = page.locator(".fd-procedures").inner_text()
+        result["hospitalSemantics"] = {
+            "aliveNoteVisible": "人还在世" in result["hospitalTitles"]["firstPolicy"],
+            "noInheritanceSourceLinks": page.locator(".fd-asset .fd-source-link").count() == 0,
+            "noDeathDocsInAssets": "死亡证明" not in hospital_asset_text and "继承公证书" not in hospital_asset_text,
+            "noDeceasedWordsInProcedures": "已故" not in hospital_proc_text and "死亡证明" not in hospital_proc_text,
+            "aliveProcCount": page.locator(".fd-proc").count(),
         }
         page.evaluate("window.scrollTo(0,0)")
         page.screenshot(path=f"{args.shots_dir}/01-scenario-summary.png")
@@ -108,6 +113,7 @@ def main() -> int:
         result["firstDayProcedures"] = page.locator(".fd-proc h3").all_inner_texts()
         result["firstDayRestProcedures"] = page.locator(".fd-procedures .fd-more summary").inner_text()
         result["allProceduresLink"] = page.locator(".fd-all-procedures").inner_text()
+        result["firstDayBankPolicy"] = page.locator(".fd-asset").filter(has_text="定期存款").first.locator(".fd-policy").inner_text()
 
         page.locator(".fd-scene").filter(has_text="爸爸住院急用钱").click()
         page.wait_for_timeout(200)
@@ -121,14 +127,33 @@ def main() -> int:
             "hasTitle": "第一天行动单" in text,
             "hasHolder": "林建国" in text,
             "hasScenario": "爸爸住院急用钱" in text,
-            "hasBankPolicy": "中国银行" in text and "材料 / 口径" in text,
+            "hasAliveNotice": "当前是生前应急场景" in text and "人还在世" in text,
+            "noInheritanceInSheet": all(word not in text for word in ["平台路径参考 · 中国银行", "材料 / 口径", "死亡证明", "继承公证书", "已故存款人", "身后继承"]),
             "hasToday": "今天先做这几件事" in text,
-            "hasBoundary": "不是遗嘱或法律意见" in text,
-            "hasProcedures": "官方办理路径" in text and "银行存款与存单" in text,
+            "hasBoundary": "不是法律意见" in text or "不是遗嘱或法律意见" in text,
+            "hasProcedures": "官方办理路径" in text and "银行存款与存单" in text and "住院医保结算与亲情账户" in text and "公积金大病提取（潮州口径）" in text,
             "noCommercial": "不推荐商业" in text,
             "scriptTags": text.lower().count("<script"),
             "printCss": "@media print" in text,
             "noticeVisible": page.locator(".fd-notice").is_visible(),
+        }
+
+        page.locator(".fd-scene").filter(has_text="家人离世第一天").click()
+        page.wait_for_timeout(250)
+        with page.expect_download(timeout=10000) as dl_info2:
+            page.get_by_role("button", name="下载第一天行动单").click()
+        sheet2 = Path(args.out_dir) / "first-day-after-death-sheet.html"
+        dl_info2.value.save_as(str(sheet2))
+        text2 = sheet2.read_text(encoding="utf-8")
+        result["sheetAfterDeath"] = {
+            "bytes": sheet2.stat().st_size,
+            "hasScenario": "家人离世第一天" in text2,
+            "hasAfterDeathNotice": "当前是身后继承场景" in text2 and "身后继承" in text2,
+            "hasBankInheritancePolicy": "中国银行" in text2 and "死亡证明" in text2,
+            "hasProcedures": "死亡证明与户籍注销" in text2 and "民政与殡仪馆官方入口" in text2,
+            "noCommercial": "不推荐商业" in text2,
+            "scriptTags": text2.lower().count("<script"),
+            "printCss": "@media print" in text2,
         }
         ctx.close()
 
@@ -156,27 +181,33 @@ def main() -> int:
         and result["picker"]["defaultActive"] == "联系不上爸妈"
         and result["picker"]["contactCount"] == 2
         and result["picker"]["primaryName"] == "林晓梅"
-        and result["summary"]["stats"] == ["2", "6", "0", "5"]
+        and result["summary"]["stats"] == ["2", "6", "0", "3"]
         and set(result["phoneTop"][:2]) == {"家庭邮箱", "微信与聊天记录"}
-        and "政策库暂无这项平台的条目" in result["familyMailPolicy"]
-        and result["hospitalProcedures"] == ["银行存款与存单", "社保、医保与养老金", "住房公积金"]
+        and result["phoneProcedures"] == ["手机号挂失、补卡与保号", "微信 / 支付宝账号安全与挂失", "银行卡 / 支付账户挂失"]
+        and "人还在世" in result["familyMailPolicy"]
+        and "人还在世" in result["unmatched"]["firstPolicy"]
+        and result["hospitalProcedures"] == ["住院用钱：银行存款与存单", "住院医保结算与亲情账户", "公积金大病提取（潮州口径）"]
         and result["hospitalTop"][0] == "定期存款"
         and result["hospitalTitles"]["firstAsset"] == "定期存款"
         and "书房保险柜 · 存单夹" in result["hospitalTitles"]["firstFacts"]
-        and "中国银行" in result["hospitalTitles"]["firstPolicy"]
+        and "人还在世" in result["hospitalTitles"]["firstPolicy"]
         and result["hospitalTitles"]["todayCount"] == 5
-        and result["bankPolicy"]["hasUnverified"]
-        and result["bankPolicy"]["hasSourceLink"]
+        and result["hospitalSemantics"]["aliveNoteVisible"]
+        and result["hospitalSemantics"]["noInheritanceSourceLinks"]
+        and result["hospitalSemantics"]["noDeathDocsInAssets"]
+        and result["hospitalSemantics"]["noDeceasedWordsInProcedures"]
+        and result["hospitalSemantics"]["aliveProcCount"] == 3
         and result["unmatched"]["firstAsset"] == "家庭邮箱"
-        and "政策库暂无这项平台的条目" in result["unmatched"]["firstPolicy"]
         and result["firstDayTop"][0] == "社保与公积金记录"
         and result["firstDayProcedures"] == ["死亡证明与户籍注销", "民政与殡仪馆官方入口", "社保、医保与养老金"]
         and "其余 5 条官方路径" in result["firstDayRestProcedures"]
-        and "查看全部 8 条" in result["allProceduresLink"]
+        and "查看全部 14 条" in result["allProceduresLink"]
+        and "中国银行" in result["firstDayBankPolicy"]
         and result["sheet"]["hasTitle"]
         and result["sheet"]["hasHolder"]
         and result["sheet"]["hasScenario"]
-        and result["sheet"]["hasBankPolicy"]
+        and result["sheet"]["hasAliveNotice"]
+        and result["sheet"]["noInheritanceInSheet"]
         and result["sheet"]["hasToday"]
         and result["sheet"]["hasBoundary"]
         and result["sheet"]["hasProcedures"]
@@ -184,6 +215,13 @@ def main() -> int:
         and result["sheet"]["scriptTags"] == 0
         and result["sheet"]["printCss"]
         and result["sheet"]["noticeVisible"]
+        and result["sheetAfterDeath"]["hasScenario"]
+        and result["sheetAfterDeath"]["hasAfterDeathNotice"]
+        and result["sheetAfterDeath"]["hasBankInheritancePolicy"]
+        and result["sheetAfterDeath"]["hasProcedures"]
+        and result["sheetAfterDeath"]["noCommercial"]
+        and result["sheetAfterDeath"]["scriptTags"] == 0
+        and result["sheetAfterDeath"]["printCss"]
         and result["mobile"]["sceneCount"] == 3
         and result["mobile"]["assetCards"] == 5
         and result["mobile"]["scrollWidth"] == result["mobile"]["innerWidth"]

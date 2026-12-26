@@ -425,7 +425,7 @@
   "settings.tab.securityData": "安全与数据",
   "settings.security.access": "写操作访问",
   "settings.security.data": "数据与备份",
-  "settings.security.dataNote": "检查点可在下方创建、校验、下载与恢复；迁移与诊断包仍由 CLI/服务端管理。",
+  "settings.security.dataNote": "检查点可在下方创建、校验、下载与恢复；JSON 备份只作异地归档，不能在页面里一键导回；恢复请用下方检查点或启动流程。",
   "attachment.title": "凭证附件",
   "attachment.subtitle": "把截图、说明、合同等凭据加密存进保险库，随数据库和检查点一起备份。",
   "attachment.hint": "单个文件不超过 2 MB，每个资产最多 20 份；加密后存入库内。",
@@ -475,7 +475,7 @@
   "backup.auto": "自动",
   "backup.manual": "手动",
   "backup.empty": "还没有检查点，先在上方创建一个。",
-  "backup.note": "下载的 JSON 备份包含加密数据库与校验清单，可用于异地归档；恢复操作只会由服务端在下次启动时执行。",
+  "backup.note": "下载的 JSON 备份包含加密数据库与校验清单，仅用于异地归档，不能在本页一键导回；恢复请用上方检查点（重启服务后生效）。",
   "settings.audit.title": "最近审计",
   "overview.next.approval": "处理待审批的运行",
   "planning.profile.edit": "编辑",
@@ -839,5 +839,7 @@
   "overview.demo.firstDayLink": "真出事时先做什么？第一天行动路径 →",
   "overview.checkup.firstDayLink": "用真实资产排出第一天行动路径 →",
   "nav.procedures": "官方办理路径",
-  "overview.checkup.proceduresLink": "官方办理路径 →"
+  "overview.checkup.proceduresLink": "官方办理路径 →",
+  "handoff.risk": "家人领取页是 bearer 链接：谁拿到链接，谁就能打开看；转发即视为交给对方，没有第二道验证。请只发给信任的家人，不要截图外传；不需要时立刻点下方“撤销领取链接”。要更强保护，用离线家庭交接包当面交付或加密保存。",
+  "settings.security.tokenWarning": "本机只有一个写令牌：拿到它的人可以修改全部数据。不要截图、投屏或转发带 #token 的地址；从 digilegacy-start 打印的本机入口打开最稳妥。"
 }

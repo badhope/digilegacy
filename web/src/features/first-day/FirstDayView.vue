@@ -22,6 +22,7 @@ import { buildFirstDayPackHtml, firstDayPackFileName } from "./firstDayPack";
 import { useFirstDayI18n } from "./messages";
 import {
   proceduresForScenario,
+  procedureLifecycleLabel,
   procedureProvenanceLabel,
   procedureProvenanceTone,
   type ProcedureCard,
@@ -262,8 +263,8 @@ onMounted(load);
             <strong>{{ plan.credentialGaps }}</strong>
           </div>
           <div class="fd-stat">
-            <span>{{ tf("firstDay.stat.policyMatches") }}</span>
-            <strong>{{ plan.matchedPolicies }}</strong>
+            <span>{{ tf("firstDay.stat.procedures") }}</span>
+            <strong>{{ scenarioProcedures.length }}</strong>
           </div>
         </div>
       </section>
@@ -358,6 +359,9 @@ onMounted(load);
                 rel="noopener noreferrer"
               >{{ tf("firstDay.assets.policySource") }} ↗</a>
             </div>
+            <div v-else-if="scenario !== 'first_day'" class="fd-policy is-missing">
+              <strong>{{ tf("firstDay.assets.policyAliveNote") }}</strong>
+            </div>
             <div v-else class="fd-policy is-missing">
               <strong>{{ tf("firstDay.assets.policyMissing") }}</strong>
               <span>{{ tf("firstDay.assets.policyMissingNote") }}</span>
@@ -404,7 +408,10 @@ onMounted(load);
           <article v-for="proc in topProcedures" :key="proc.id" class="fd-proc">
             <header class="fd-proc-head">
               <h3>{{ proc.title }}</h3>
-              <StatusPill :tone="procedureProvenanceTone(proc.provenance)" :label="procedureProvenanceLabel(proc.provenance)" />
+              <div class="fd-proc-badges">
+                <span class="fd-chip">{{ procedureLifecycleLabel(proc.lifecycle) }}</span>
+                <StatusPill :tone="procedureProvenanceTone(proc.provenance)" :label="procedureProvenanceLabel(proc.provenance)" />
+              </div>
             </header>
             <p class="fd-proc-summary">{{ proc.summary }}</p>
             <ol class="fd-proc-steps">
@@ -429,6 +436,10 @@ onMounted(load);
               <div>
                 <dt>{{ tf("firstDay.procedures.verifiedAt") }}</dt>
                 <dd>{{ proc.verifiedAt }}</dd>
+              </div>
+              <div>
+                <dt>{{ tf("firstDay.procedures.nextReview") }}</dt>
+                <dd>{{ proc.nextReviewAt }}</dd>
               </div>
             </dl>
             <div class="fd-proc-sources">
@@ -1028,6 +1039,14 @@ onMounted(load);
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+}
+
+.fd-proc-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 .fd-proc-head h3 {

@@ -425,7 +425,7 @@
   "settings.tab.securityData": "Security & data",
   "settings.security.access": "Write access",
   "settings.security.data": "Data & backups",
-  "settings.security.dataNote": "Create, verify, download and restore checkpoints below; migrations and diagnostic bundles remain CLI/server operations.",
+  "settings.security.dataNote": "Create, verify, download and restore checkpoints below. JSON backups are for off-site archiving only and cannot be imported in one click here; restore from a checkpoint below or the startup flow.",
   "attachment.title": "Evidence attachments",
   "attachment.subtitle": "Screenshots, notes and contracts are encrypted inside the vault database and travel with every database backup and checkpoint.",
   "attachment.hint": "Up to 2 MB per file and 20 files per asset; stored encrypted inside the vault.",
@@ -475,7 +475,7 @@
   "backup.auto": "Auto",
   "backup.manual": "Manual",
   "backup.empty": "No checkpoints yet. Create one above.",
-  "backup.note": "Downloaded JSON backups contain the encrypted database plus a manifest and suit off-site archiving. Restores are applied by the server on its next start.",
+  "backup.note": "Downloaded JSON backups contain the encrypted database and manifest for off-site archiving only; they cannot be imported in one click here. Use a checkpoint above to restore (applied after a service restart).",
   "settings.audit.title": "Recent audit",
   "overview.next.approval": "Review pending runs",
   "planning.profile.edit": "Edit",
@@ -839,5 +839,7 @@
   "overview.demo.firstDayLink": "What to do first in an emergency? First-day action path →",
   "overview.checkup.firstDayLink": "Build the first-day path from real assets →",
   "nav.procedures": "Official procedure paths",
-  "overview.checkup.proceduresLink": "Official procedure paths →"
+  "overview.checkup.proceduresLink": "Official procedure paths →",
+  "handoff.risk": "The family page is a bearer link: anyone who has the link can open it, and forwarding gives it away with no second check. Send it only to trusted family, never screenshot or repost it, and revoke it below as soon as it is no longer needed. For stronger protection, hand over the offline family pack in person or keep it encrypted.",
+  "settings.security.tokenWarning": "This machine has one write token: whoever holds it can modify all data. Do not screenshot, screen-share or forward URLs containing #token; opening the local entry printed by digilegacy-start is safest."
 }

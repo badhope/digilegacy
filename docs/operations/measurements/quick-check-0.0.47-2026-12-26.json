@@ -1,0 +1,44 @@
+{
+  "version": "0.0.43",
+  "base": "http://127.0.0.1:18848",
+  "capturedAt": "2026-12-26T05:17:26.222397+00:00",
+  "anonymous": {
+    "downloadBytes": 6617,
+    "hasTitle": true,
+    "hasHolder": true,
+    "scriptTags": 0,
+    "reportVisible": true
+  },
+  "report": {
+    "score": "63",
+    "gradeVisible": true,
+    "findingCount": 3,
+    "actionCount": 3
+  },
+  "firstDayPack": {
+    "bytes": 6661,
+    "hasTitle": true,
+    "hasHolder": true,
+    "hasExecutor": true,
+    "hasPrintCss": true,
+    "scriptTags": 0
+  },
+  "fullPack": {
+    "bytes": 14790,
+    "hasHolder": true,
+    "hasExecutor": true,
+    "scriptTags": 0,
+    "savedNotice": true
+  },
+  "assetsAfterSave": {
+    "hasAccountsAsset": true,
+    "hasFinanceAsset": true,
+    "hasMemoriesAsset": true
+  },
+  "mobile": {
+    "sw": 390,
+    "iw": 390
+  },
+  "consoleErrors": [],
+  "pass": true
+}

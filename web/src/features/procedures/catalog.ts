@@ -3,6 +3,7 @@ import type { FirstDayScenario } from "@/features/first-day/model";
 import type { PolicyProvenance } from "@/platform/types";
 
 export type ProcedureCategory = "government" | "finance" | "platform" | "legal" | "funeral";
+export type ProcedureLifecycle = "alive" | "after_death";
 
 export interface ProcedureSource {
   title: string;
@@ -19,8 +20,10 @@ export interface ProcedureCard {
   officialEntry: string;
   hotline: string;
   sources: ProcedureSource[];
+  lifecycle: ProcedureLifecycle;
   provenance: PolicyProvenance["status"];
   verifiedAt: string;
+  nextReviewAt: string;
   regionNote: string;
   scenarios: FirstDayScenario[];
 }
@@ -37,8 +40,8 @@ export const PROCEDURE_CATEGORIES: Array<{ id: ProcedureCategory | "all"; label:
 ];
 
 const SCENARIO_ORDER: Record<FirstDayScenario, string[]> = {
-  phone_unreachable: ["mobile-carrier", "wechat-alipay", "bank-deposit"],
-  hospital: ["bank-deposit", "social-security", "housing-fund"],
+  phone_unreachable: ["mobile-carrier-alive", "wechat-alipay-alive", "bank-card-alive"],
+  hospital: ["bank-deposit-alive", "medical-insurance-alive", "housing-fund-illness"],
   first_day: [
     "death-certificate",
     "funeral-official",
@@ -81,4 +84,7 @@ export function procedureProvenanceTone(status: ProcedureCard["provenance"]): "r
   if (status === "source_cited") return "planned";
   if (status === "disputed") return "danger";
   return "warn";
+}
+export function procedureLifecycleLabel(lifecycle: ProcedureLifecycle): string {
+  return lifecycle === "alive" ? "生前应急" : "身后继承";
 }

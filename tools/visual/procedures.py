@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""0.0.46 official procedure paths page: 8 sourced entries, filters, official-only funeral card.
+"""0.0.47 official procedure paths page: 14 entries split into alive vs after-death; filters; official-only funeral card.
 
 Runs against an installed/same-origin server. The page is static (no write
 token needed), lists official sources and verifies mobile layout without overflow.
@@ -22,7 +22,7 @@ def main() -> int:
     args = ap.parse_args()
     os.makedirs(args.shots_dir, exist_ok=True)
     errors: list[str] = []
-    result = {"version": "0.0.46", "base": args.base, "capturedAt": datetime.now(timezone.utc).isoformat()}
+    result = {"version": "0.0.47", "base": args.base, "capturedAt": datetime.now(timezone.utc).isoformat()}
 
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=CHROMIUM, headless=True, args=["--no-sandbox"])
@@ -47,6 +47,9 @@ def main() -> int:
             "notice": page.locator(".proc-notice").inner_text(),
             "verifiedCount": sum(1 for text in pills if "已核对官方来源" in text),
             "citedCount": sum(1 for text in pills if "已标注来源" in text),
+            "aliveCount": sum(1 for text in page.locator(".proc-card .proc-chip").all_inner_texts() if text.strip() == "生前应急"),
+            "afterDeathCount": sum(1 for text in page.locator(".proc-card .proc-chip").all_inner_texts() if text.strip() == "身后继承"),
+            "hasNextReview": "下次复核" in page.locator(".proc-card").first.inner_text() and "2027-03-26" in page.locator(".proc-card").first.inner_text(),
             "printButton": page.get_by_role("button", name="打印这一页").count() == 1,
             "sourceLinkCount": page.locator(".proc-sources a").count(),
             "allSourcesHttps": all(
@@ -101,14 +104,17 @@ def main() -> int:
 
     result["consoleErrors"] = errors[:10]
     result["pass"] = (
-        result["page"]["cardCount"] == 8
+        result["page"]["cardCount"] == 14
         and result["page"]["filterCount"] == 6
         and "不接商业" in result["page"]["notice"]
-        and "共 8 条" in result["page"]["notice"]
-        and result["page"]["verifiedCount"] == 5
-        and result["page"]["citedCount"] == 3
+        and "共 14 条" in result["page"]["notice"]
+        and result["page"]["verifiedCount"] == 6
+        and result["page"]["citedCount"] == 8
+        and result["page"]["aliveCount"] == 6
+        and result["page"]["afterDeathCount"] == 8
+        and result["page"]["hasNextReview"]
         and result["page"]["printButton"]
-        and result["page"]["sourceLinkCount"] >= 14
+        and result["page"]["sourceLinkCount"] >= 23
         and result["page"]["allSourcesHttps"]
         and result["page"]["hasChaozhouFuneralLink"]
         and result["funeralFilter"]["cardCount"] == 1
@@ -116,10 +122,10 @@ def main() -> int:
         and result["funeralFilter"]["hasHotline"]
         and result["funeralFilter"]["hasOfficialOnly"]
         and result["funeralFilter"]["hasSource"]
-        and result["financeFilter"]["cardCount"] == 2
-        and result["financeFilter"]["titles"] == ["住房公积金", "银行存款与存单"]
-        and result["allAgainCount"] == 8
-        and result["mobile"]["cardCount"] == 8
+        and result["financeFilter"]["cardCount"] == 5
+        and result["financeFilter"]["titles"] == ["住房公积金", "银行存款与存单", "住院用钱：银行存款与存单", "公积金大病提取（潮州口径）", "银行卡 / 支付账户挂失"]
+        and result["allAgainCount"] == 14
+        and result["mobile"]["cardCount"] == 14
         and result["mobile"]["filterCount"] == 6
         and result["mobile"]["scrollWidth"] == result["mobile"]["innerWidth"]
         and not errors

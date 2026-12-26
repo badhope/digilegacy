@@ -96,6 +96,16 @@ describe("first-day action path model", () => {
     expect(scenarioPriorityRank("hospital", "financial")).toBe(0);
   });
 
+  it("shows inheritance policies only in the first-day-after-death scenario", () => {
+    const items = [asset({ id: "fin", name: "定期存款", kind: "financial", platform: "支付宝" })];
+    const base = { holderName: "林建国", heirs: [], assets: items, policies };
+    expect(buildFirstDayPlan({ ...base, scenario: "hospital" }).topAssets[0].policy).toBeNull();
+    expect(buildFirstDayPlan({ ...base, scenario: "phone_unreachable" }).topAssets[0].policy).toBeNull();
+    expect(buildFirstDayPlan({ ...base, scenario: "hospital" }).matchedPolicies).toBe(0);
+    expect(buildFirstDayPlan({ ...base, scenario: "first_day" }).topAssets[0].policy?.name).toBe("支付宝");
+    expect(buildFirstDayPlan({ ...base, scenario: "first_day" }).matchedPolicies).toBe(1);
+  });
+
   it("matches policies by exact platform or China-family keywords without guessing", () => {
     expect(matchPolicy(asset({ id: "1", name: "聊天", kind: "account", platform: "微信" }), policies)).toMatchObject({
       policy: { name: "微信" },
@@ -156,7 +166,7 @@ describe("first-day action path model", () => {
 describe("first-day action sheet HTML", () => {
   it("escapes user text, includes policy source and stays zero-script", () => {
     const plan = buildFirstDayPlan({
-      scenario: "hospital",
+      scenario: "first_day",
       holderName: '林<建国>',
       heirs: [heir({ id: "1", name: "林晓梅", role: "executor", email: "x@example.com", phone: "13800000001" })],
       assets: [
@@ -176,7 +186,7 @@ describe("first-day action sheet HTML", () => {
     expect(html).toContain("林&lt;建国&gt;");
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;存单");
     expect(html).toContain("第一天行动单");
-    expect(html).toContain("爸爸住院急用钱");
+    expect(html).toContain("家人离世第一天");
     expect(html).toContain("先打给林晓梅");
     expect(html).toContain("支付宝");
     expect(html).not.toContain("javascript:alert");
@@ -200,12 +210,42 @@ describe("first-day action sheet HTML", () => {
     });
     expect(html).toContain("官方办理路径");
     expect(html).toContain("银行存款与存单");
-    expect(html).toContain("社保、医保与养老金");
-    expect(html).toContain("住房公积金");
-    expect(html).toContain("不推荐商业“一条龙”");
+    expect(html).toContain("住院医保结算与亲情账户");
+    expect(html).toContain("公积金大病提取（潮州口径）");
+    expect(html).toContain("生前应急");
+    expect(html).toContain("当前是生前应急场景");
     expect(html).toContain("官方电话");
     expect(html).toContain("核对日期");
+    expect(html).toContain("下次复核");
+    expect(html).not.toContain("社保、医保与养老金");
+    expect(html).not.toContain("死亡证明");
+    expect(html).not.toContain("继承公证书");
+    expect(html).toContain("不推荐商业“一条龙”");
     expect(html.toLowerCase().split("<script").length - 1).toBe(0);
+  });
+
+  it("keeps phone-unreachable sheets free of inheritance steps", () => {
+    const plan = buildFirstDayPlan({
+      scenario: "phone_unreachable",
+      holderName: "林建国",
+      heirs: [],
+      assets: [],
+      policies,
+    });
+    const html = buildFirstDayPackHtml({
+      plan,
+      todaySteps: ["先打运营商官方客服"],
+      procedures: proceduresForScenario("phone_unreachable"),
+      generatedAt: new Date("2026-12-26T09:30:00"),
+    });
+    expect(html).toContain("手机号挂失、补卡与保号");
+    expect(html).toContain("微信 / 支付宝账号安全与挂失");
+    expect(html).toContain("银行卡 / 支付账户挂失");
+    expect(html).toContain("当前是生前应急场景");
+    expect(html).toContain("不要走身故继承或销户流程");
+    expect(html).not.toContain("死亡证明");
+    expect(html).not.toContain("已故存款人");
+    expect(html).not.toContain("身后继承");
   });
 
   it("names the sheet by scenario and sanitizes unknown values", () => {

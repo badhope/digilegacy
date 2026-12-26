@@ -655,6 +655,7 @@ function go(section: Section) {
                 <button type="button" class="link-button" @click="clearWriteToken">{{ t("settings.connections.clear") }}</button>
               </div>
               <div v-if="tokenSaved" class="empty-note">{{ t("settings.connections.saved") }}</div>
+              <p class="setting-hint setting-warn">{{ t("settings.security.tokenWarning") }}</p>
             </div>
 
             <div class="settings-block">

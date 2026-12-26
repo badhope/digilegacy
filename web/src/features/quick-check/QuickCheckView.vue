@@ -162,7 +162,7 @@ function downloadHtml(html: string, fileName: string) {
 function downloadFirstDayPack() {
   const html = buildFirstDayPackHtml(answers, report.value);
   downloadHtml(html, firstDayPackFileName(answers));
-  downloadNotice.value = "已生成「第一天行动交接包」并下载。文件不依赖服务器，断网也能打开、打印。";
+  downloadNotice.value = "已生成「2 分钟体检应急行动卡」并下载。文件不依赖服务器，断网也能打开、打印；要按真实资产排当天顺序，去「第一天路径」生成行动单。";
 }
 
 function buildAssets(): AssetMutationInput[] {
@@ -221,7 +221,7 @@ async function saveAndGenerate() {
   saveMessage.value = "";
   if (!hasWriteToken.value) {
     saveState.value = "error";
-    saveMessage.value = "当前浏览器还没有本机写令牌。可以先下载「第一天行动交接包」；要保存并生成完整离线包，请从 digilegacy-start 打印的本机入口打开，或到设置 → 安全与数据填写令牌。";
+    saveMessage.value = "当前浏览器还没有本机写令牌。可以先下载「2 分钟体检应急行动卡」；要保存并生成完整离线包，请从 digilegacy-start 打印的本机入口打开，或到设置 → 安全与数据填写令牌。";
     return;
   }
   const holder = answers.holder.trim();
@@ -298,7 +298,7 @@ async function saveAndGenerate() {
     <PageHeader
       eyebrow="给爸妈的 2 分钟体检"
       title="给爸妈做一次数字交接体检"
-      description="8 个问题，不填密码、不上传资料；先看风险，再下载一份家人照着就能做的「第一天行动交接包」。"
+      description="8 个问题，不填密码、不上传资料；先看风险，再下载一份家人拿得走的「2 分钟体检应急行动卡」（简版）。要按真实资产排当天顺序，用「第一天行动单」；长期保存用「离线家庭交接包」。"
     >
       <template #actions>
         <AppButton variant="ghost" @click="router.push('/overview')">
@@ -425,14 +425,14 @@ async function saveAndGenerate() {
       <section class="report-actions">
         <div class="action-copy">
           <h3>把体检变成家人拿得走的东西</h3>
-          <p>第一步行动卡在浏览器本地生成，不需要登录；保存到本机后还能生成完整的离线家庭交接包。</p>
+          <p>三层东西别混：这里下载「2 分钟体检应急行动卡」（先看风险，简版）；按真实资产排当天顺序用「第一天行动单」；长期保存给家人用「离线家庭交接包」。</p>
           <p v-if="downloadNotice" class="success-note" role="status">{{ downloadNotice }}</p>
           <p v-if="saveMessage" class="save-note" :class="`is-${saveState}`" role="status">{{ saveMessage }}</p>
         </div>
         <div class="action-buttons">
           <AppButton variant="primary" @click="downloadFirstDayPack">
             <AppIcon name="deliverables" :size="16" />
-            下载第一天行动交接包
+            下载 2 分钟应急行动卡
           </AppButton>
           <AppButton variant="secondary" :disabled="saveBusy !== '' || !hasWriteToken" @click="saveAndGenerate">
             <AppIcon name="agent" :size="16" />

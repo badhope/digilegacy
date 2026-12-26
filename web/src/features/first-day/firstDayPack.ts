@@ -52,6 +52,7 @@ export function buildFirstDayPackHtml(input: FirstDayPackInput): string {
   const now = input.generatedAt ?? new Date();
   const holder = plan.holderName || "你家的";
   const scenario = SCENARIO_ZH[plan.scenario] ?? SCENARIO_ZH.hospital;
+  const aliveScenario = plan.scenario !== "first_day";
   const generated = `${formatDate(now)} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
   const contactRows = plan.contacts.length
@@ -88,7 +89,9 @@ export function buildFirstDayPackHtml(input: FirstDayPackInput): string {
   ${policy.processDescription ? `<div><strong>办理线索：</strong>${escapeHtml(policy.processDescription)}</div>` : ""}
   ${source ? `<div><strong>官方来源：</strong><a href="${escapeHtml(source)}">${escapeHtml(source)}</a></div>` : ""}
 </div>`
-            : '<div class="policy muted">政策库暂无匹配条目，办理前先打官方客服确认材料。</div>';
+            : aliveScenario
+              ? '<div class="policy muted">人还在世：不走继承、销户流程；按下方「官方办理路径」先处理医保结算、银行/支付安全和手机号。</div>'
+              : '<div class="policy muted">政策库暂无匹配条目，办理前先打官方客服确认材料。</div>';
           return `<li class="asset">
   <div class="row-head"><span class="rank">${String(index + 1).padStart(2, "0")}</span><strong>${escapeHtml(asset.name)}</strong></div>
   <div class="meta">平台：${escapeHtml(asset.platform || "未写平台")}</div>
@@ -113,13 +116,13 @@ export function buildFirstDayPackHtml(input: FirstDayPackInput): string {
         .join(" · ");
       const procSteps = proc.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("");
       return `<li class="procedure">
-  <div class="row-head"><span class="rank">${String(index + 1).padStart(2, "0")}</span><strong>${escapeHtml(proc.title)}</strong><span class="tag">${escapeHtml(PROVENANCE_ZH[proc.provenance] ?? PROVENANCE_ZH.unverified)}</span></div>
+  <div class="row-head"><span class="rank">${String(index + 1).padStart(2, "0")}</span><strong>${escapeHtml(proc.title)}</strong><span class="tag">${proc.lifecycle === "alive" ? "生前应急" : "身后继承"}</span><span class="tag">${escapeHtml(PROVENANCE_ZH[proc.provenance] ?? PROVENANCE_ZH.unverified)}</span></div>
   <div class="proc-summary">${escapeHtml(proc.summary)}</div>
   <ol class="proc-steps">${procSteps}</ol>
   <div class="meta"><strong>可能需要带：</strong>${escapeHtml(proc.materials)}</div>
   <div class="meta"><strong>去哪办：</strong>${escapeHtml(proc.officialEntry)}</div>
   <div class="meta"><strong>官方电话：</strong>${escapeHtml(proc.hotline)}</div>
-  <div class="meta"><strong>核对日期：</strong>${escapeHtml(proc.verifiedAt)}</div>
+  <div class="meta"><strong>核对日期：</strong>${escapeHtml(proc.verifiedAt)} · <strong>下次复核：</strong>${escapeHtml(proc.nextReviewAt)}</div>
   <div class="meta">${escapeHtml(proc.regionNote)}</div>
   ${sourceLinks ? `<div class="meta"><strong>官方来源：</strong>${sourceLinks}</div>` : ""}
 </li>`;
@@ -168,7 +171,7 @@ a{color:var(--accent);word-break:break-all}
   <h1>${escapeHtml(holder)}家的第一天行动单</h1>
   <p class="sub">场景：${escapeHtml(scenario)} · 生成时间：${escapeHtml(generated)}</p>
 </header>
-<div class="notice">${escapeHtml("这是家庭应急参考，不是遗嘱或法律意见；平台政策库条目会标注核实状态，办理前请打官方客服确认。页面不含密码、验证码或私钥。")}</div>
+<div class="notice">${escapeHtml(aliveScenario ? "当前是生前应急场景：只走生前能办的手续，不要走身故继承或销户流程。这是家庭应急参考，不是法律意见；办理前请打官方客服确认。页面不含密码、验证码或私钥。" : "当前是身后继承场景：只适用家人身故后的继承、销户与身后事办理。这是家庭应急参考，不是遗嘱或法律意见；办理前请打官方客服确认。页面不含密码、验证码或私钥。")}</div>
 <h2>先联系谁</h2>
 <ul>${contactRows}</ul>
 <h2>按顺序先处理</h2>

@@ -10,6 +10,7 @@ import {
   PROCEDURES,
   proceduresByCategory,
   procedureCategoryLabel,
+  procedureLifecycleLabel,
   procedureProvenanceLabel,
   procedureProvenanceTone,
   type ProcedureCategory,
@@ -29,7 +30,7 @@ function printPage() {
     <PageHeader
       eyebrow="官方办理路径"
       title="政务、金融与身后事：先找对门，再跑一趟"
-      description="8 条高频官方路径：先办什么、可能带什么、去哪办、打哪个官方电话。只索引官方渠道，不推荐商业“一条龙”，也不替代当地窗口的最新要求。"
+      description="14 条官方路径，按“生前应急 / 身后继承”分开：先办什么、可能带什么、去哪办、打哪个官方电话。只索引官方渠道，不推荐商业“一条龙”，也不替代当地窗口的最新要求。"
     >
       <template #actions>
         <AppButton variant="ghost" @click="router.push('/first-day')">
@@ -43,7 +44,7 @@ function printPage() {
       <div>
         <strong>先说清楚：</strong>这里只做官方入口索引与办事顺序提示，不卖殡葬套餐、不做收费代办、不接商业“一条龙”。政策与窗口材料会变，出发前请拨官方电话确认。
       </div>
-      <span class="proc-notice-count">共 {{ PROCEDURES.length }} 条 · 核对日期 2026-12-26</span>
+      <span class="proc-notice-count">共 {{ PROCEDURES.length }} 条 · 核对日期 2026-12-26 · 下次复核 2027-03-26</span>
     </section>
 
     <div class="proc-toolbar">
@@ -71,6 +72,7 @@ function printPage() {
         <header class="proc-card-head">
           <div class="proc-title-row">
             <span class="proc-chip">{{ procedureCategoryLabel(item.category) }}</span>
+            <span class="proc-chip" :class="item.lifecycle === 'alive' ? 'is-alive' : 'is-after'">{{ procedureLifecycleLabel(item.lifecycle) }}</span>
             <h2>{{ item.title }}</h2>
           </div>
           <StatusPill :tone="procedureProvenanceTone(item.provenance)" :label="procedureProvenanceLabel(item.provenance)" />
@@ -101,6 +103,10 @@ function printPage() {
             <div class="proc-fact">
               <span>核对日期</span>
               <strong>{{ item.verifiedAt }}</strong>
+            </div>
+            <div class="proc-fact">
+              <span>下次复核</span>
+              <strong>{{ item.nextReviewAt }}</strong>
             </div>
             <div class="proc-sources">
               <span>官方来源</span>
@@ -247,6 +253,12 @@ function printPage() {
   font-size: 12px;
   line-height: 1.6;
   white-space: nowrap;
+}
+
+.proc-chip.is-alive {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .proc-summary {

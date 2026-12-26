@@ -50,7 +50,7 @@ def verify_first_day_pack(path: Path) -> dict:
     text = path.read_text(encoding="utf-8")
     return {
         "bytes": path.stat().st_size,
-        "hasTitle": "第一天行动交接包" in text,
+        "hasTitle": "2 分钟体检应急行动卡" in text,
         "hasHolder": "林建国" in text,
         "hasExecutor": "林晓梅" in text,
         "hasPrintCss": "@media print" in text,
@@ -93,13 +93,13 @@ def main():
                 apage.get_by_role("button", name="生成体检报告").click()
         apage.wait_for_selector("text=交接体检结果", timeout=10000)
         with apage.expect_download(timeout=10000) as dl_info:
-            apage.get_by_role("button", name="下载第一天行动交接包").click()
+            apage.get_by_role("button", name="下载 2 分钟应急行动卡").click()
         anon_file = Path(args.out_dir) / "anon-first-day.html"
         dl_info.value.save_as(str(anon_file))
         anon_text = anon_file.read_text(encoding="utf-8")
         result["anonymous"] = {
             "downloadBytes": anon_file.stat().st_size,
-            "hasTitle": "第一天行动交接包" in anon_text,
+            "hasTitle": "2 分钟体检应急行动卡" in anon_text,
             "hasHolder": "王阿姨" in anon_text,
             "scriptTags": anon_text.lower().count("<script"),
             "reportVisible": True,
@@ -129,7 +129,7 @@ def main():
         page.screenshot(path=f"{args.shots_dir}/03-quick-check-report.png", full_page=True)
 
         with page.expect_download(timeout=10000) as dl_info:
-            page.get_by_role("button", name="下载第一天行动交接包").click()
+            page.get_by_role("button", name="下载 2 分钟应急行动卡").click()
         first_day = Path(args.out_dir) / "first-day.html"
         dl_info.value.save_as(str(first_day))
         result["firstDayPack"] = verify_first_day_pack(first_day)

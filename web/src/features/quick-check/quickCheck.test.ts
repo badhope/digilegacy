@@ -68,7 +68,7 @@ describe("2-minute quick check", () => {
     const answers = { ...perfect, holder: '林<建国>&"家"' };
     const report = evaluateQuickCheck(answers);
     const html = buildFirstDayPackHtml(answers, report, new Date("2026-12-25T10:00:00+08:00"));
-    expect(html).toContain("第一天行动交接包");
+    expect(html).toContain("2 分钟体检应急行动卡");
     expect(html).toContain("@media print");
     expect(html).toContain("林&lt;建国&gt;&amp;&quot;家&quot;");
     expect(html).not.toContain("<script");
