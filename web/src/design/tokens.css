@@ -1,52 +1,54 @@
 :root {
   color-scheme: light;
 
-  /* surfaces — warm paper, not “dashboard white” */
-  --bg: #f3efe6;
-  --bg-elevated: #f8f5ee;
-  --surface: #fffdf8;
-  --surface-soft: #ece7db;
-  --surface-strong: #e3ddcf;
-  --ink: #20251f;
-  --ink-soft: #3b423a;
-  --muted: #5d6357;
-  --muted-strong: #555c51;
-  --line: #d8d1c2;
-  --line-strong: #bfb7a6;
+  /* 「清楚的交接」— mist canvas, paper-white cards, deep slate blue */
+  --bg: #f2f4f1;
+  --bg-elevated: #f7f9f6;
+  --surface: #ffffff;
+  --surface-soft: #f1f4f0;
+  --surface-strong: #e4e9e3;
+  --ink: #182330;
+  --ink-soft: #344054;
+  --muted: #5a6775;
+  --muted-strong: #3f4c5b;
+  --line: #e3e7e2;
+  --line-strong: #cfd6cf;
 
-  /* accent — moss + clay, deliberately not a blue SaaS gradient */
-  --accent: #506b50;
-  --accent-strong: #3e563f;
-  --accent-soft: #e2e9dd;
-  --accent-ink: #f9fbf6;
-  --clay: #8f4e2f;
-  --clay-soft: #f4e4d8;
-  --amber: #825a1b;
-  --amber-soft: #f5ead2;
-  --danger: #9a4037;
-  --danger-soft: #f5ded9;
-  --info: #476675;
-  --info-soft: #dfe9ed;
+  /* one primary accent + low-saturation status colours */
+  --accent: #24415f;
+  --accent-strong: #1c344e;
+  --accent-soft: #eaf0f5;
+  --accent-ink: #ffffff;
+  --clay: #8f4f2d;
+  --clay-soft: #f7ece4;
+  --amber: #84561d;
+  --amber-soft: #faf2e5;
+  --danger: #9c4436;
+  --danger-soft: #f9ece9;
+  --info: #2f5f7a;
+  --info-soft: #e8f1f6;
+  --sage: #6f8e7d;
+  --sage-soft: #edf3ee;
 
-  /* type */
-  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", "Songti SC", "Noto Serif CJK SC", serif;
-  --font-body: "Avenir Next", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  /* type — contemporary sans, clear weight hierarchy, no old-paper serif */
+  --font-display: "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-body: "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
   --font-mono: "SFMono-Regular", "Cascadia Code", "Roboto Mono", Menlo, monospace;
 
-  /* geometry */
+  /* geometry — 10 buttons, 16 cards, 18 overlays, 999 only for status pills */
   --radius-xs: 6px;
   --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --shadow-sm: 0 1px 2px rgba(32, 37, 31, 0.04), 0 8px 24px rgba(32, 37, 31, 0.03);
-  --shadow-md: 0 2px 4px rgba(32, 37, 31, 0.05), 0 18px 48px rgba(32, 37, 31, 0.06);
-  --shadow-float: 0 24px 80px rgba(20, 24, 19, 0.22);
+  --radius-md: 16px;
+  --radius-lg: 18px;
+  --shadow-sm: 0 1px 2px rgba(24, 35, 48, 0.03), 0 14px 30px -26px rgba(24, 35, 48, 0.35);
+  --shadow-md: 0 2px 4px rgba(24, 35, 48, 0.04), 0 22px 46px -30px rgba(24, 35, 48, 0.42);
+  --shadow-float: 0 24px 70px rgba(14, 25, 38, 0.24);
 
   /* layout */
-  --rail-w: 248px;
-  --topbar-h: 68px;
-  --content-max: 1440px;
-  --gutter: clamp(20px, 3.2vw, 48px);
+  --rail-w: 292px;
+  --topbar-h: 70px;
+  --content-max: 1240px;
+  --gutter: clamp(18px, 3.6vw, 44px);
 
   /* motion */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -57,32 +59,34 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #151a16;
-  --bg-elevated: #1a201b;
-  --surface: #1f2620;
-  --surface-soft: #252d26;
-  --surface-strong: #2e372f;
-  --ink: #edf0e6;
-  --ink-soft: #d3d8cc;
-  --muted: #9ba294;
-  --muted-strong: #b6bcae;
-  --line: #354036;
-  --line-strong: #4a574a;
+  --bg: #111820;
+  --bg-elevated: #16202a;
+  --surface: #17222d;
+  --surface-soft: #1e2b37;
+  --surface-strong: #2a3a49;
+  --ink: #eef2f5;
+  --ink-soft: #cdd6de;
+  --muted: #a2b0be;
+  --muted-strong: #b8c3cd;
+  --line: #2a3a49;
+  --line-strong: #3f5365;
 
-  --accent: #91ad86;
-  --accent-strong: #b0c8a4;
-  --accent-soft: #2b3a2c;
-  --accent-ink: #162015;
-  --clay: #d79674;
-  --clay-soft: #3d2b23;
-  --amber: #d4ac61;
-  --amber-soft: #3b311f;
-  --danger: #e18e82;
-  --danger-soft: #412723;
-  --info: #8db5c6;
-  --info-soft: #24343b;
+  --accent: #8ab0d3;
+  --accent-strong: #b3d0eb;
+  --accent-soft: #20374a;
+  --accent-ink: #0e1a26;
+  --clay: #dea181;
+  --clay-soft: #3b2a22;
+  --amber: #dfb777;
+  --amber-soft: #3a3020;
+  --danger: #e8a095;
+  --danger-soft: #402724;
+  --info: #93c0d9;
+  --info-soft: #1f3543;
+  --sage: #8fb09d;
+  --sage-soft: #1f3028;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.18), 0 8px 24px rgba(0, 0, 0, 0.12);
-  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.2), 0 18px 48px rgba(0, 0, 0, 0.18);
-  --shadow-float: 0 24px 80px rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2), 0 14px 30px -26px rgba(0, 0, 0, 0.55);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.24), 0 22px 46px -30px rgba(0, 0, 0, 0.6);
+  --shadow-float: 0 24px 70px rgba(0, 0, 0, 0.55);
 }

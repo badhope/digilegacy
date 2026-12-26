@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.50）
+# Windows 与 Android 安装包（0.0.51）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -57,6 +57,13 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 (cd web && npm run build)
 ./tools/package/build_android.sh
 ```
+
+## 验证记录（0.0.51，2026-12-26）
+
+- 产物：`packages/digilegacy-0.0.51-windows-x86_64.zip`（24 MB，SHA-256 `5affbf89d37f5c689ffd9dc87e40936756c7feb439228c8bd6ed3bc6830dec42`）、`packages/digilegacy-0.0.51-android-arm64.apk`（7.2 MB，SHA-256 `12f0b6490ecd70d860e2fabf0d45285301551275d6c9e6f8cc8c505ac41b65ef`）、`packages/digilegacy-0.0.51-linux-x86_64.tar.gz`（19 MB，SHA-256 `17334956038a180cc70e36984c3c5bf1e1287751d286f586fa99f61c6a8b110e`）；各包同目录 `.sha256` 同步更新。
+- Android：versionCode 51 / versionName 0.0.51，minSdk 24 / targetSdk 34，仅 `arm64-v8a` 与 `INTERNET` 权限，v2/v3 签名通过；APK 内含真实 arm64 `libdigilegacy_server.so`（0.0.51 重新交叉编译，19.2 MB）、`classes.dex`、Web 控制台最终 0.0.51 产物（`index-DDcx1La2.js` / `index-IjOyq6vc.css`、manifest 与图标、platform-guides.json）。**未做真机/模拟器安装实测（环境无设备、无 `/dev/kvm`）**。
+- Windows：0.0.51 PE32+ x86_64 `digilegacy-server.exe` / `cli.exe` / `mcp.exe` 重新交叉编译并打进便携 zip；导入表仅 Windows 系统 DLL + UCRT（`bcryptprimitives.dll` 为 Win10+ 系统自带，不捆绑 MinGW 运行库）。解压后的 0.0.51 `server.exe` 在 Wine 8 中运行，`/api/v1/health` 返回 `version 0.0.51` / schema 22 / 34 表 / **68 契约**；带令牌 `POST /api/v1/security/init` 成功返回恢复码且 `configured=true`；真实 Chromium 冒烟 **24/24 PASS**（`docs/operations/measurements/windows051-wine-live-2026-12-26.json`）；`digilegacy-cli.exe health`（带 `DIGILEGACY_VAULT_PASSWORD`）输出 `ok · schema 22 · 34 tables`；`digilegacy-mcp.exe` 对 `initialize` 返回 `digilegacy-mcp 0.0.51`。Wine 测试使用测试目录里的临时 `bcryptprimitives.dll` 兼容 shim，不随包分发。**构建备注**：本次为节省交叉编译时间，Windows 侧链接预编译的 MinGW-w64 OpenSSL 3.6.3 静态库并本地补 `libgcc`/`_vsnprintf` 兼容符号，均只在构建机 `/tmp` 生效，不进入仓库或产物；可执行文件仍只依赖系统 DLL。
+- 仍明确未做：原生 Windows 10/11 双击、默认浏览器打开与 SmartScreen；商业代码签名；Android 真机安装。详见 `CHANGELOG.md` 0.0.51 与 `docs/operations/measurements/redesign-0.0.51-2026-12-26.json`。
 
 ## 验证记录（0.0.50，2026-12-26）
 

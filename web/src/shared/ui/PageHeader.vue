@@ -32,17 +32,19 @@ defineProps<{
 }
 
 .page-copy h1 {
-  margin-top: 14px;
-  font-size: clamp(34px, 4.4vw, 54px);
-  line-height: 1.02;
+  margin-top: 13px;
+  font-size: clamp(34px, 4.2vw, 50px);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.035em;
 }
 
 .page-copy p {
   max-width: 620px;
   margin: 14px 0 0;
-  color: var(--muted-strong);
-  font-size: 15.5px;
-  line-height: 1.62;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.85;
 }
 
 .page-actions {
@@ -56,12 +58,18 @@ defineProps<{
   .page-header {
     align-items: flex-start;
     flex-direction: column;
-    gap: 18px;
+    gap: 16px;
+    margin-bottom: 20px;
   }
 
   .page-copy h1 {
     font-size: clamp(28px, 8vw, 36px);
-    line-height: 1.12;
+    line-height: 1.25;
+  }
+
+  .page-copy p {
+    font-size: 13.5px;
+    line-height: 1.75;
   }
 
   .page-actions {

@@ -22,12 +22,12 @@ withDefaults(
   align-items: center;
   gap: 7px;
   width: fit-content;
-  min-height: 26px;
-  padding: 0 10px;
+  min-height: 24px;
+  padding: 0 9px;
   border: 1px solid transparent;
   border-radius: 999px;
   font-family: var(--font-body);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;

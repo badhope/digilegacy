@@ -33,21 +33,28 @@ function isActive(path: string): boolean {
 
 <style scoped>
 .asset-tabs {
-  display: inline-flex;
-  gap: 4px;
-  margin-bottom: 16px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
 }
 .asset-tab {
-  padding: 7px 14px;
-  border-radius: calc(var(--radius-sm) - 2px);
+  position: relative;
+  padding: 0 0 9px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   text-decoration: none;
 }
 .asset-tab:hover { color: var(--ink); }
-.asset-tab.active { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+.asset-tab.active { color: var(--ink); font-weight: 700; }
+.asset-tab.active::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--accent);
+  content: "";
+}
 </style>

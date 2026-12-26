@@ -1,0 +1,59 @@
+{
+  "version": "0.0.51",
+  "capturedAt": "2026-12-26T13:02:31.937231+00:00",
+  "base": "http://127.0.0.1:8865",
+  "overview": {
+    "scoreBefore": "81",
+    "heading": "把数字生活， 交到家人手里。",
+    "demoTitleVisible": true,
+    "overflow": false,
+    "tabLabels": [
+      "总览",
+      "资产",
+      "交接",
+      "交付",
+      "设置"
+    ],
+    "scoreAfterApproval": "89",
+    "findingsAfterApproval": 2
+  },
+  "assets": {
+    "rows": 6,
+    "warnRows": 1,
+    "heading": "每一项资产，每一处都清清楚楚。",
+    "totalText": "¥186,100",
+    "sideCards": 2,
+    "overflow": false
+  },
+  "mobileOverview": {
+    "overflow": false,
+    "dockItems": 4,
+    "topbarToolsVisible": true
+  },
+  "mobileDrawer": {
+    "open": true,
+    "groups": 4
+  },
+  "mobileAssets": {
+    "overflow": false,
+    "rows": 6
+  },
+  "dark": {
+    "attribute": "dark",
+    "overflow": false
+  },
+  "familyPage": {
+    "status": 200,
+    "hasScriptTag": false,
+    "legacyPaperColors": false,
+    "newPalette": true,
+    "title": "家人领取页 · 林建国"
+  },
+  "responsiveAudit": {
+    "checks": 44,
+    "overflowCount": 0,
+    "overflows": []
+  },
+  "consoleErrors": [],
+  "pass": true
+}

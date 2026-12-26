@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.0.51] - 2026-12-26
+
+### Changed
+
+- **Calm-modern redesign — "Clear Handoff" (「清楚的交接」).** Replaced both the old-paper archive look (warm paper, moss sidebar, serif headings) and the rejected flashy concept with a restrained contemporary system: mist canvas `#F2F4F1`, paper-white cards, deep slate blue `#24415F` as the single primary accent, low-saturation sage / amber / rust status colours, Noto Sans CJK weight hierarchy (800/700/600/400), 10 px buttons, 16 px cards and 1 px hairline dividers. Light and dark themes keep all 15 semantic contrast pairs at WCAG AA or above (`tokens.css`, 30 contrast tests).
+- **New shell and navigation.** The 248 px dark sidebar is gone. Desktop uses a 70 px top bar (brand mark, `总览 / 资产 / 交接 / 交付 / 设置` underline tabs, local-unlock indicator, search/command, Agent, theme, language, lock, settings). Tablets/phones get a slide-in white drawer and phones get a fixed 4-tab bottom dock; focus trap/return, inert background and modal semantics are preserved.
+- **Overview rebuilt around the real handoff story.** Two-column hero ("把数字生活，交到家人手里。") with the checkup score card (`.ring-copy` 81/100, grade pill, four-step bar), a hairline four-step journey panel, a "接下来" action panel, handoff-kit and offline-fallback cards, the AI checkup findings card with inline approval, and a 2×2 status grid (asset composition, family claim readiness, family drill, recent activity). Demo mode, checkup 81→89 approval, quick-check / first-day / procedures links all remain.
+- **Assets rebuilt as a clear table.** Header shows the registered total (sample family ¥186,100), composition card with clickable kind bars, search/status/kind filters, and a responsive six-column table (asset, platform + official entry, beneficiary, credential location, value, next action). Rows missing a beneficiary are highlighted in pale amber with "去指定 →". A right rail shows beneficiary readiness (`6 / 6`), missing items, most-used credential locations and the offline kit link. Below 860 px rows become stacked cards; no horizontal overflow at 320/390/768/1440.
+- **Shared components and all other pages unified.** `AppButton`, `PageHeader`, `SectionCard`, `StatusPill`, `MetricCard`, `AssetTabs` and automation tabs now use the same radius/type/colour rules; planning, deliverables, quick-check, first-day, procedures, policies, automation, settings, asset detail, vault setup and lock screen inherit the new tokens (sans headings, paper-white surfaces, slate-blue actions).
+- **Server-rendered family page and family message page restyled** to the same palette (`#F2F4F1` canvas, `#FFFFFF` cards, `#24415F` accent, sans headings, 8 px chips) while remaining zero-script, printable and behind the same CSP/cache headers.
+- Navigation copy aligned with the new layout (`总览`, `交接`, `交接规划`, `交付`, `设置`) plus new zh-CN/en-US keys for the hero, quick-access kit, asset table and asides. No API, contract, schema or CLI/MCP change: still 68 commands / 23 tools / 89 schemas / 21 error codes, schema v22 / 34 tables.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **245 Rust + 150 Web tests (27 files)**, fmt/clippy/typecheck/build clean; budgets OK — entry 148.87/150 KB, JS gzip 201.22/203 KB, CSS gzip 40.67/42 KB, total gzip 241.89/244 KB.
+- Real Chromium on a real 0.0.51 server + sample family (`tools/visual/redesign_051.py`): overview score 81 → Agent approval → 89 (2 findings left); assets table 6 rows, total ¥186,100, one unassigned row highlighted; 44 responsive checks (11 routes × 320/390/768/1440) with **0 horizontal overflow**; mobile dock 4 items and drawer 4 groups work; dark theme `data-theme="dark"` has 0 overflow; 0 console/page errors. Evidence `docs/operations/measurements/redesign-0.0.51-2026-12-26.json`.
+- Real server-rendered family claim page: HTTP 200, **zero `<script>` tags**, new palette present, legacy paper palette/serif removed; desktop + 390 px screenshots saved (`docs/assets/screenshots/0.0.51/06-family-handoff-desktop.png`, `07-family-handoff-mobile.png`).
+- Live browser smoke against the real production bundle: **24/24 routes PASS**, axe WCAG A/AA 0 violations (`docs/operations/measurements/live-browser-0.0.51-2026-12-26.json`).
+- Screenshots (12) in `docs/assets/screenshots/0.0.51/`: desktop overview + full page, AI approval, assets desktop/full, family page desktop/mobile, mobile overview/drawer/assets/full, dark overview.
+- Packages rebuilt for 0.0.51: Linux tar.gz (`17334956038a180cc70e36984c3c5bf1e1287751d286f586fa99f61c6a8b110e`), Windows portable zip (`5affbf89d37f5c689ffd9dc87e40936756c7feb439228c8bd6ed3bc6830dec42`), Android APK versionCode 51 (`12f0b6490ecd70d860e2fabf0d45285301551275d6c9e6f8cc8c505ac41b65ef`); sidecar `.sha256` files match.
+- Windows portable zip re-tested in Wine 8: `digilegacy-server.exe` 0.0.51 `/api/v1/health` → 68 contracts / schema 22 / 34 tables; `security.init` succeeds; Chromium live smoke 24/24 PASS (`docs/operations/measurements/windows051-wine-live-2026-12-26.json`); `digilegacy-cli.exe health` → `ok · schema 22 · 34 tables`; `digilegacy-mcp.exe initialize` → `digilegacy-mcp 0.0.51`.
+- Android APK 0.0.51: v2/v3 signature verified, embeds final Web bundle `index-DDcx1La2.js` / `index-IjOyq6vc.css` and rebuilt arm64 `libdigilegacy_server.so`.
+
+### Boundary
+
+- 0.0.51 is a visual/UX release: no new backend capability, contracts, schema or platform integration. Existing bearer-link, local-only and offline-pack boundaries are unchanged.
+- Android APK 0.0.51 is built/signed/statically checked; no physical device/emulator test was possible here (no `/dev/kvm`). Windows executables are not code-signed and native Windows 10/11 double-click/SmartScreen still needs a manual pass.
+- Real-family pilot (3–5 households) and human screen-reader review remain undone.
+
 ## [0.0.50] - 2026-12-26
 
 ### Added

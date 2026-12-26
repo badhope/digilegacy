@@ -25,25 +25,13 @@ defineProps<{
 <style scoped>
 .metric-card {
   position: relative;
-  min-height: 142px;
-  padding: 20px 22px 18px;
+  min-height: 138px;
+  padding: 19px 21px 17px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
-}
-
-.metric-card::after {
-  position: absolute;
-  right: -28px;
-  bottom: -38px;
-  width: 100px;
-  height: 100px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  content: "";
-  opacity: 0.55;
 }
 
 .metric-top {
@@ -53,13 +41,13 @@ defineProps<{
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: var(--muted-strong);
+  color: var(--muted);
 }
 
 .metric-label {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
 }
 
 .metric-value {
@@ -68,14 +56,16 @@ defineProps<{
   display: flex;
   align-items: baseline;
   gap: 5px;
-  margin-top: 22px;
+  margin-top: 18px;
 }
 
 .metric-value span {
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: clamp(32px, 3vw, 44px);
+  font-size: clamp(32px, 3vw, 42px);
+  font-weight: 800;
   line-height: 0.96;
+  letter-spacing: -0.045em;
 }
 
 .metric-value small {

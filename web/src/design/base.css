@@ -13,34 +13,21 @@ body,
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  background: var(--bg);
 }
 
 body {
   margin: 0;
   background:
-    radial-gradient(circle at 82% 6%, color-mix(in srgb, var(--clay) 10%, transparent) 0, transparent 34rem),
-    radial-gradient(circle at 12% 92%, color-mix(in srgb, var(--accent) 10%, transparent) 0, transparent 38rem),
+    radial-gradient(760px 380px at 100% -4%, color-mix(in srgb, var(--accent) 7%, transparent) 0, transparent 64%),
+    radial-gradient(560px 320px at 0% 22%, color-mix(in srgb, var(--sage) 8%, transparent) 0, transparent 66%),
     var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-body::before {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  content: "";
-  opacity: 0.18;
-  background-image:
-    linear-gradient(to right, var(--line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: linear-gradient(to bottom, black, transparent 72%);
 }
 
 h1,
@@ -50,9 +37,14 @@ h4 {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-display);
-  font-weight: 500;
-  letter-spacing: -0.015em;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
+}
+
+h1 {
+  font-weight: 800;
+  letter-spacing: -0.035em;
 }
 
 p,
@@ -91,6 +83,12 @@ button {
 button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+input,
+select,
+textarea {
+  border-radius: var(--radius-sm);
 }
 
 ::selection {
@@ -140,11 +138,11 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--muted-strong);
+  color: var(--muted);
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 

@@ -28,14 +28,15 @@ withDefaults(
   justify-content: center;
   gap: 8px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.005em;
   white-space: nowrap;
   transition:
     background var(--fast) var(--ease),
     border-color var(--fast) var(--ease),
     color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease),
     transform var(--fast) var(--ease);
 }
 
@@ -49,20 +50,21 @@ withDefaults(
 }
 
 .size-md {
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 18px;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .size-sm {
-  min-height: 34px;
+  min-height: 36px;
   padding: 0 14px;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .variant-primary {
   background: var(--accent);
   color: var(--accent-ink);
+  box-shadow: 0 14px 24px -20px color-mix(in srgb, var(--accent) 82%, transparent);
 }
 
 .variant-primary:hover:not(:disabled) {
@@ -72,11 +74,12 @@ withDefaults(
 .variant-secondary {
   border-color: var(--line-strong);
   background: var(--surface);
-  color: var(--ink);
+  color: var(--ink-soft);
 }
 
 .variant-secondary:hover:not(:disabled) {
   border-color: var(--accent);
+  background: var(--surface);
   color: var(--accent-strong);
 }
 
@@ -90,14 +93,14 @@ withDefaults(
 }
 
 .variant-danger {
-  border-color: color-mix(in srgb, var(--danger, #b42318) 40%, var(--line));
-  background: color-mix(in srgb, var(--danger, #b42318) 8%, var(--surface));
-  color: var(--danger, #b42318);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .variant-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger, #b42318) 14%, var(--surface));
-  border-color: var(--danger, #b42318);
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 16%, var(--surface));
 }
 
 .variant-quiet {

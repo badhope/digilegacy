@@ -40,19 +40,21 @@ withDefaults(
   align-items: flex-start;
   justify-content: space-between;
   gap: 18px;
-  padding: 22px 24px 16px;
+  padding: 20px 22px 14px;
 }
 
 .section-head h2 {
   font-family: var(--font-display);
-  font-size: 22px;
-  line-height: 1.25;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
 }
 
 .section-head p {
-  margin: 5px 0 0;
+  margin: 4px 0 0;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 12.5px;
   line-height: 1.55;
 }
 
@@ -61,7 +63,7 @@ withDefaults(
 }
 
 .section-body {
-  padding: 0 24px 24px;
+  padding: 0 22px 22px;
 }
 
 .section-body.flush {

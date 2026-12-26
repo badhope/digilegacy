@@ -7,6 +7,7 @@ import ErrorState from "@/shared/ui/ErrorState.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
 import SectionCard from "@/shared/ui/SectionCard.vue";
 import SkeletonBlock from "@/shared/ui/SkeletonBlock.vue";
+import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
 import { platformClient } from "@/platform/client";
 import { useResource } from "@/platform/useResource";
@@ -174,6 +175,13 @@ const stages = computed(() => {
 });
 
 const remainingStages = computed(() => stages.value.filter((stage) => !stage.done).length);
+const stagesDone = computed(() => stages.value.filter((stage) => stage.done).length);
+const gradeTone = computed<"ready" | "warn" | "danger">(() => {
+  const score = checkup.value?.score ?? 0;
+  if (score >= 85) return "ready";
+  if (score >= 60) return "warn";
+  return "danger";
+});
 
 const ringOffset = computed(() => {
   const value = Math.min(100, Math.max(0, data.value?.completion ?? 0));
@@ -481,6 +489,10 @@ async function decideFix(decision: "approve" | "reject") {
   }
 }
 
+function scrollToFindings() {
+  document.getElementById("checkup")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 onMounted(() => {
   void loadHandoff();
   void loadCheckup();
@@ -490,21 +502,85 @@ onMounted(() => {
 
 <template>
   <div class="overview">
-    <PageHeader
-      :eyebrow="t('overview.eyebrow')"
-      :title="t('overview.title')"
-      :description="t('overview.description')"
-    >
-      <template #actions>
-        <AppButton variant="secondary" @click="router.push('/automation?tab=approvals')">
-          {{ t("overview.action.review") }}
-          <AppIcon name="arrow-right" :size="15" />
+    <span class="sr-only">{{ t("overview.eyebrow") }}</span>
+
+    <section v-if="demo && demo.demoMode" class="demo-panel" aria-labelledby="demo-title">
+      <div class="demo-head">
+        <div>
+          <span class="demo-kicker">{{ t("overview.demo.eyebrow") }}</span>
+          <h2 id="demo-title">{{ t("overview.demo.title") }}</h2>
+          <p>{{ t("overview.demo.desc") }}</p>
+        </div>
+        <div class="demo-actions">
+          <AppButton variant="ghost" :disabled="demoBusy !== ''" @click="resetSample">
+            {{ demoBusy === "reset" ? t("overview.demo.working") : t("overview.demo.reset") }}
+          </AppButton>
+          <AppButton v-if="!demo.triggered" variant="primary" :disabled="demoBusy !== ''" @click="triggerSample">
+            {{ demoBusy === "trigger" ? t("overview.demo.triggering") : t("overview.demo.trigger") }}
+          </AppButton>
+          <a v-else class="demo-open" :href="demo.familyPath" target="_blank" rel="noopener">
+            {{ t("overview.demo.openFamily") }}
+            <AppIcon name="external" :size="15" />
+          </a>
+        </div>
+      </div>
+      <ol class="demo-steps">
+        <li v-for="(step, index) in demoSteps" :key="step.key" :class="{ 'is-done': step.done }">
+          <span class="demo-step-node">
+            <AppIcon v-if="step.done" name="check" :size="13" />
+            <template v-else>{{ index + 1 }}</template>
+          </span>
+          {{ step.label }}
+        </li>
+      </ol>
+      <div v-if="demo.triggered" class="demo-result">
+        <div>
+          <strong>{{ t("overview.demo.triggeredTitle") }}</strong>
+          <p v-if="triggerResult">
+            {{
+              t("overview.demo.triggeredMeta", {
+                notifications: triggerResult.notifications,
+                events: triggerResult.events,
+              })
+            }}
+          </p>
+          <p v-else>{{ t("overview.demo.triggeredMetaSimple") }}</p>
+          <code>{{ demo.familyPath }}</code>
+        </div>
+        <button type="button" class="visual-link copy-link" @click="copyFamilyLink">
+          {{ copied ? t("overview.demo.copied") : t("overview.demo.copy") }}
+        </button>
+      </div>
+      <p v-else class="demo-hint">{{ t("overview.demo.triggerHint") }}</p>
+      <p v-if="demoError" class="inline-error" role="alert">{{ demoError }}</p>
+    </section>
+
+    <section v-else-if="demo && !demo.hasData && data?.assetsTotal === 0" class="demo-panel is-welcome" aria-labelledby="demo-welcome-title">
+      <div>
+        <span class="demo-kicker">{{ t("overview.demo.eyebrow") }}</span>
+        <h2 id="demo-welcome-title">{{ t("overview.demo.welcomeTitle") }}</h2>
+        <p>{{ t("overview.demo.welcomeDesc") }}</p>
+        <p v-if="!hasWriteToken" class="demo-auth-hint">{{ t("overview.demo.authMissing") }}</p>
+        <p v-if="demoError" class="inline-error" role="alert">{{ demoError }}</p>
+      </div>
+      <div class="demo-actions">
+        <AppButton variant="primary" @click="router.push('/quick-check')">
+          {{ t("overview.demo.quickCheck") }}
         </AppButton>
-        <AppButton variant="primary" @click="router.push('/planning')">
-          {{ t("overview.action.plan") }}
+        <AppButton variant="secondary" :disabled="demoBusy !== ''" @click="loadSample">
+          {{ demoBusy === "load" ? t("overview.demo.loading") : t("overview.demo.load") }}
         </AppButton>
-      </template>
-    </PageHeader>
+        <button type="button" class="visual-link" @click="router.push('/first-day')">
+          {{ t("overview.demo.firstDayLink") }}
+        </button>
+        <button type="button" class="visual-link" @click="router.push('/assets')">
+          {{ t("overview.demo.startOwn") }}
+        </button>
+        <button v-if="!hasWriteToken" type="button" class="visual-link" @click="router.push('/settings/security')">
+          {{ t("overview.demo.openSettings") }}
+        </button>
+      </div>
+    </section>
 
     <div v-if="loading" class="overview-loading" aria-busy="true">
       <div class="skeleton-hero">
@@ -512,7 +588,7 @@ onMounted(() => {
         <SkeletonBlock width="340px" height="54px" />
         <SkeletonBlock width="540px" height="18px" />
       </div>
-      <div class="visual-grid">
+      <div class="loading-grid">
         <div v-for="index in 3" :key="index" class="panel-skeleton">
           <SkeletonBlock width="100%" height="190px" />
         </div>
@@ -528,248 +604,80 @@ onMounted(() => {
     />
 
     <template v-else-if="data">
-      <section v-if="demo && demo.demoMode" class="demo-panel" aria-labelledby="demo-title">
-        <div class="demo-head">
-          <div>
-            <span class="demo-kicker">{{ t("overview.demo.eyebrow") }}</span>
-            <h2 id="demo-title">{{ t("overview.demo.title") }}</h2>
-            <p>{{ t("overview.demo.desc") }}</p>
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="hero-eyebrow">
+            <span class="dot" aria-hidden="true" />
+            <span>{{ t("overview.hero.eyebrow", { workspace: data.workspace }) }}</span>
           </div>
-          <div class="demo-actions">
-            <AppButton variant="ghost" :disabled="demoBusy !== ''" @click="resetSample">
-              {{ demoBusy === "reset" ? t("overview.demo.working") : t("overview.demo.reset") }}
+          <h1>
+            <span>{{ t("overview.hero.titleLine1") }}</span><br />
+            <span>{{ t("overview.hero.titleBefore") }}<em>{{ t("overview.hero.titleEm") }}</em>{{ t("overview.hero.titleAfter") }}</span>
+          </h1>
+          <p class="hero-desc">{{ t("overview.hero.desc", { assets: data.assetsTotal, heirs: data.heirsTotal }) }}</p>
+          <div class="hero-actions">
+            <AppButton variant="primary" @click="router.push('/planning')">
+              {{ t("overview.action.plan") }}
+              <AppIcon name="arrow-right" :size="15" />
             </AppButton>
-            <AppButton v-if="!demo.triggered" variant="primary" :disabled="demoBusy !== ''" @click="triggerSample">
-              {{ demoBusy === "trigger" ? t("overview.demo.triggering") : t("overview.demo.trigger") }}
+            <AppButton variant="ghost" @click="router.push('/automation?tab=approvals')">
+              {{ t("overview.action.review") }}
             </AppButton>
-            <a v-else class="demo-open" :href="demo.familyPath" target="_blank" rel="noopener">
-              {{ t("overview.demo.openFamily") }}
-              <AppIcon name="external" :size="15" />
-            </a>
+          </div>
+          <div class="hero-meta">
+            <span>{{ t("overview.hero.meta.assets", { count: data.assetsTotal }) }}</span>
+            <i aria-hidden="true" />
+            <span>{{ t("overview.hero.meta.heirs", { count: data.heirsTotal }) }}</span>
+            <i aria-hidden="true" />
+            <span>{{ t("overview.hero.meta.ready", { done: stagesDone }) }}</span>
           </div>
         </div>
-        <ol class="demo-steps">
-          <li v-for="(step, index) in demoSteps" :key="step.key" :class="{ 'is-done': step.done }">
-            <span class="demo-step-node">
-              <AppIcon v-if="step.done" name="check" :size="13" />
-              <template v-else>{{ index + 1 }}</template>
-            </span>
-            {{ step.label }}
-          </li>
-        </ol>
-        <div v-if="demo.triggered" class="demo-result">
-          <div>
-            <strong>{{ t("overview.demo.triggeredTitle") }}</strong>
-            <p v-if="triggerResult">
-              {{
-                t("overview.demo.triggeredMeta", {
-                  notifications: triggerResult.notifications,
-                  events: triggerResult.events,
-                })
-              }}
-            </p>
-            <p v-else>{{ t("overview.demo.triggeredMetaSimple") }}</p>
-            <code>{{ demo.familyPath }}</code>
-          </div>
-          <button type="button" class="visual-link copy-link" @click="copyFamilyLink">
-            {{ copied ? t("overview.demo.copied") : t("overview.demo.copy") }}
-          </button>
-        </div>
-        <p v-else class="demo-hint">{{ t("overview.demo.triggerHint") }}</p>
-        <p v-if="demoError" class="inline-error" role="alert">{{ demoError }}</p>
-      </section>
 
-      <section v-else-if="demo && !demo.hasData && data.assetsTotal === 0" class="demo-panel is-welcome" aria-labelledby="demo-welcome-title">
-        <div>
-          <span class="demo-kicker">{{ t("overview.demo.eyebrow") }}</span>
-          <h2 id="demo-welcome-title">{{ t("overview.demo.welcomeTitle") }}</h2>
-          <p>{{ t("overview.demo.welcomeDesc") }}</p>
-          <p v-if="!hasWriteToken" class="demo-auth-hint">{{ t("overview.demo.authMissing") }}</p>
-          <p v-if="demoError" class="inline-error" role="alert">{{ demoError }}</p>
-        </div>
-        <div class="demo-actions">
-          <AppButton variant="primary" @click="router.push('/quick-check')">
-            {{ t("overview.demo.quickCheck") }}
-          </AppButton>
-          <AppButton variant="secondary" :disabled="demoBusy !== ''" @click="loadSample">
-            {{ demoBusy === "load" ? t("overview.demo.loading") : t("overview.demo.load") }}
-          </AppButton>
-          <button type="button" class="visual-link" @click="router.push('/first-day')">
-            {{ t("overview.demo.firstDayLink") }}
-          </button>
-          <button type="button" class="visual-link" @click="router.push('/assets')">
-            {{ t("overview.demo.startOwn") }}
-          </button>
-          <button v-if="!hasWriteToken" type="button" class="visual-link" @click="router.push('/settings/security')">
-            {{ t("overview.demo.openSettings") }}
-          </button>
-        </div>
-      </section>
-
-      <section class="checkup-card" aria-labelledby="checkup-title">
-        <div class="checkup-score">
-          <div v-if="checkupLoading" class="checkup-loading">
-            <SkeletonBlock width="112px" height="112px" />
-            <div class="checkup-loading-copy">
-              <SkeletonBlock width="120px" height="14px" />
-              <SkeletonBlock width="190px" height="26px" />
-              <SkeletonBlock width="220px" height="14px" />
-            </div>
+        <aside class="status-card" aria-labelledby="checkup-title">
+          <div class="status-head">
+            <span class="checkup-label">{{ t("overview.checkup.scoreLabel") }}</span>
+            <StatusPill v-if="checkup && !checkupLoading" :tone="gradeTone" :label="gradeLabel" />
           </div>
-          <template v-else-if="checkup">
-            <div class="ring-wrap" role="img" :aria-label="`${t('overview.checkup.scoreLabel')} ${checkup.score}`">
-              <svg viewBox="0 0 120 120" aria-hidden="true">
-                <circle class="ring-track" cx="60" cy="60" :r="RING_RADIUS" />
-                <circle
-                  class="ring-value"
-                  cx="60"
-                  cy="60"
-                  :r="RING_RADIUS"
-                  :stroke-dasharray="RING_CIRCUMFERENCE"
-                  :stroke-dashoffset="checkupRingOffset"
-                  transform="rotate(-90 60 60)"
-                />
-              </svg>
-              <div class="ring-copy">
+
+          <div v-if="checkupLoading" class="status-loading">
+            <SkeletonBlock width="150px" height="62px" />
+            <SkeletonBlock width="100%" height="14px" />
+            <SkeletonBlock width="84%" height="14px" />
+          </div>
+          <div v-else-if="checkup" class="status-body">
+            <div class="status-score">
+              <div class="ring-copy" role="img" :aria-label="`${t('overview.checkup.scoreLabel')} ${checkup.score}`">
                 <strong>{{ checkup.score }}</strong>
-                <small>/100</small>
+                <small>/ 100</small>
               </div>
-            </div>
-            <div class="checkup-score-copy">
-              <span class="checkup-label">{{ t("overview.checkup.scoreLabel") }}</span>
               <h2 id="checkup-title">{{ gradeLabel }}</h2>
-              <p class="checkup-summary">{{ checkup.summary }}</p>
+            </div>
+            <p class="status-summary">{{ checkup.summary }}</p>
+            <div class="score-bar" aria-hidden="true">
+              <span v-for="index in 4" :key="index" :class="{ on: index <= stagesDone }" />
+            </div>
+            <div class="status-foot">
               <div class="checkup-stats">
                 <span>{{ t("overview.checkup.statAssets", { ready: checkup.assetsReady, total: checkup.assetsScanned }) }}</span>
                 <span>{{ t("overview.checkup.statHeirs", { ready: checkup.heirsReady, total: checkup.heirsTotal }) }}</span>
-                <span class="checkup-workspace">{{ data.workspace }}</span>
               </div>
-              <div v-if="checkup.findings.length" class="severity-bars" :aria-label="t('overview.checkup.findingsTitle')">
-                <div v-for="severity in ['critical', 'warning', 'info']" :key="severity" class="severity-bar-row">
-                  <span>{{ severityLabel(severity) }}</span>
-                  <span class="severity-track" aria-hidden="true">
-                    <span class="severity-fill" :class="`fill-${severity}`" :style="{ width: severityWidth(severity) }" />
-                  </span>
-                  <strong>{{ severityCount(severity) }}</strong>
-                </div>
-              </div>
+              <span class="ready-count">{{ t("overview.hero.meta.ready", { done: stagesDone }) }}</span>
             </div>
-          </template>
+          </div>
           <div v-else class="checkup-unavailable">
             <p>{{ checkupError || t("overview.checkup.unavailable") }}</p>
             <AppButton variant="secondary" size="sm" @click="loadCheckup">{{ t("overview.checkup.retry") }}</AppButton>
           </div>
-        </div>
-
-        <div class="checkup-body">
-          <header class="checkup-body-head">
-            <div>
-              <span class="checkup-label">{{ t("overview.checkup.findingsTitle") }}</span>
-              <h3 v-if="checkup">
-                {{
-                  checkup.findings.length
-                    ? t("overview.checkup.findingsCount", { count: checkup.findings.length })
-                    : t("overview.checkup.allClearShort")
-                }}
-              </h3>
-            </div>
-            <AppButton
-              v-if="checkup && checkup.fixSteps.length"
-              variant="primary"
-              :disabled="fixBusy || approveBusy"
-              @click="startFix"
-            >
-              <AppIcon name="agent" :size="16" />
-              {{ fixBusy ? t("overview.checkup.agentWorking") : t("overview.checkup.agentFix", { count: checkup.fixSteps.length }) }}
-            </AppButton>
-          </header>
-
-          <div v-if="checkupLoading" class="checkup-skeleton">
-            <SkeletonBlock width="100%" height="88px" />
-            <SkeletonBlock width="100%" height="72px" />
-          </div>
-          <template v-else-if="checkup">
-            <ul v-if="checkup.findings.length" class="finding-list">
-              <li v-for="finding in checkup.findings" :key="finding.id" class="finding-row" :class="`severity-${finding.severity}`">
-                <span class="finding-icon" aria-hidden="true">
-                  <AppIcon :name="severityIcon(finding.severity)" :size="16" />
-                </span>
-                <div class="finding-copy">
-                  <div class="finding-title-line">
-                    <strong>{{ finding.title }}</strong>
-                    <span class="finding-tag severity-tag">{{ severityLabel(finding.severity) }}</span>
-                    <span v-if="finding.autoFixable" class="finding-tag auto-tag">{{ t("overview.checkup.finding.autoTag") }}</span>
-                  </div>
-                  <p>{{ finding.detail }}</p>
-                  <span class="finding-suggestion">{{ finding.suggestion }}</span>
-                </div>
-                <button type="button" class="finding-open" @click="router.push(finding.actionRoute)">
-                  {{ t("overview.checkup.finding.open") }}
-                  <AppIcon name="chevron-right" :size="16" />
-                </button>
-              </li>
-            </ul>
-            <p v-else class="all-clear">
-              <AppIcon name="check" :size="17" />
-              {{ t("overview.checkup.allClear") }}
-            </p>
-
-            <div v-if="activeApproval" class="approval-box">
-              <div class="approval-head">
-                <span class="approval-icon" aria-hidden="true"><AppIcon name="agent" :size="18" /></span>
-                <div>
-                  <strong>{{ t("overview.checkup.approvalTitle") }}</strong>
-                  <p v-if="pendingLabel">{{ pendingLabel }}</p>
-                </div>
-              </div>
-              <p class="approval-hint">{{ t("overview.checkup.approvalHint") }}</p>
-              <pre v-if="activeApproval.diff" class="approval-diff">{{ activeApproval.diff }}</pre>
-              <div class="approval-actions">
-                <AppButton variant="ghost" :disabled="approveBusy" @click="decideFix('reject')">
-                  {{ t("overview.checkup.reject") }}
-                </AppButton>
-                <AppButton variant="primary" :disabled="approveBusy" @click="decideFix('approve')">
-                  {{ approveBusy ? t("overview.checkup.approveBusy") : t("overview.checkup.approve") }}
-                </AppButton>
-              </div>
-            </div>
-
-            <p v-if="fixNotice" class="fix-notice" role="status">
-              <AppIcon name="check" :size="15" />
-              {{ fixNotice }}
-            </p>
-            <p v-if="fixError" class="inline-error" role="alert">{{ fixError }}</p>
-
-            <div class="quick-check-row">
-              <button type="button" class="visual-link" @click="router.push('/quick-check')">
-                {{ t("overview.checkup.quickCheckLink") }}
-              </button>
-              <button type="button" class="visual-link" @click="router.push('/first-day')">
-                {{ t("overview.checkup.firstDayLink") }}
-              </button>
-              <button type="button" class="visual-link" @click="router.push('/procedures')">
-                {{ t("overview.checkup.proceduresLink") }}
-              </button>
-            </div>
-
-            <footer v-if="activeRunId" class="checkup-foot">
-              <button type="button" class="visual-link" @click="router.push(`/automation/runs/${activeRunId}`)">
-                {{ t("overview.checkup.viewRun") }}
-                <AppIcon name="arrow-right" :size="14" />
-              </button>
-              <button type="button" class="visual-link muted-link" @click="loadCheckup">
-                {{ t("overview.checkup.retry") }}
-              </button>
-            </footer>
-          </template>
-          <p v-else class="inline-error">{{ checkupError || t("overview.checkup.unavailable") }}</p>
-        </div>
+        </aside>
       </section>
 
-      <section class="stage-panel">
+      <section class="stage-panel" aria-labelledby="stage-title">
         <div class="stage-panel-head">
-          <span class="checkup-label">{{ t("overview.stagePanel.eyebrow") }}</span>
-          <p>{{ t("overview.stagePanel.hint") }}</p>
+          <div class="stage-heading">
+            <h2 id="stage-title">{{ t("overview.ready.title") }}</h2>
+            <span>{{ t("overview.stagePanel.eyebrow") }}</span>
+          </div>
+          <p>{{ t("overview.ready.note") }}</p>
         </div>
         <ol class="stage-track">
           <li v-for="(stage, index) in stages" :key="stage.key" class="stage-item">
@@ -780,8 +688,8 @@ onMounted(() => {
               @click="router.push(stage.path)"
             >
               <span class="stage-node">
-                <AppIcon v-if="stage.done && !stage.warn" name="check" :size="18" />
-                <AppIcon v-else-if="stage.warn" name="alert" :size="17" />
+                <AppIcon v-if="stage.done && !stage.warn" name="check" :size="15" />
+                <AppIcon v-else-if="stage.warn" name="alert" :size="14" />
                 <span v-else>{{ index + 1 }}</span>
               </span>
               <span class="stage-copy">
@@ -794,7 +702,203 @@ onMounted(() => {
         </ol>
       </section>
 
-      <section class="visual-grid">
+      <div class="lower">
+        <section class="next-panel" aria-labelledby="next-title">
+          <div class="next-panel-head">
+            <div>
+              <h2 id="next-title">{{ t("overview.next.title") }}</h2>
+              <p>{{ t("overview.next.subtitle") }}</p>
+            </div>
+            <span class="mono">{{ String(nextItems.length).padStart(2, "0") }}</span>
+          </div>
+          <div v-if="nextItems.length" class="next-list">
+            <button
+              v-for="(item, index) in nextItems"
+              :key="item.key"
+              class="next-row"
+              type="button"
+              @click="router.push(item.path)"
+            >
+              <span class="next-index">{{ String(index + 1).padStart(2, "0") }}</span>
+              <span class="next-copy">
+                <span class="next-title">{{ t(item.key) }}</span>
+              </span>
+              <span class="next-arrow" aria-hidden="true"><AppIcon name="arrow-right" :size="15" /></span>
+            </button>
+          </div>
+          <p v-else class="empty-copy">{{ t("overview.checkup.allClear") }}</p>
+          <div class="next-panel-foot">
+            <button type="button" class="visual-link" @click="scrollToFindings">
+              {{ t("overview.next.foot") }} ↓
+            </button>
+          </div>
+        </section>
+
+        <aside class="side">
+          <section class="side-panel quick-panel" aria-labelledby="quick-title">
+            <div class="side-head">
+              <h2 id="quick-title">{{ t("overview.quick.title") }}</h2>
+              <span>{{ t("overview.quick.eyebrow") }}</span>
+            </div>
+            <button type="button" class="quick-row" @click="router.push('/assets')">
+              <span class="quick-icon" aria-hidden="true"><AppIcon name="assets" :size="16" /></span>
+              <span class="quick-copy">
+                <span class="quick-title">{{ t("overview.quick.assets") }}</span>
+                <span class="quick-note">{{ t("overview.quick.assetsNote", { count: data.assetsTotal }) }}</span>
+              </span>
+              <AppIcon name="arrow-right" :size="14" />
+            </button>
+            <button type="button" class="quick-row" @click="router.push('/deliverables#handoff')">
+              <span class="quick-icon" aria-hidden="true"><AppIcon name="shield" :size="16" /></span>
+              <span class="quick-copy">
+                <span class="quick-title">{{ t("overview.quick.family") }}</span>
+                <span class="quick-note">{{ t("overview.quick.familyNote") }}</span>
+              </span>
+              <AppIcon name="external" :size="14" />
+            </button>
+            <button type="button" class="quick-row" @click="router.push('/deliverables#handoff')">
+              <span class="quick-icon" aria-hidden="true"><AppIcon name="file" :size="16" /></span>
+              <span class="quick-copy">
+                <span class="quick-title">{{ t("overview.quick.offline") }}</span>
+                <span class="quick-note">{{ t("overview.quick.offlineNote") }}</span>
+              </span>
+              <AppIcon name="file" :size="14" />
+            </button>
+          </section>
+
+          <section class="side-panel offline-panel" aria-labelledby="offline-title">
+            <span class="offline-cap"><i aria-hidden="true" />{{ t("overview.quick.offline") }}</span>
+            <h2 id="offline-title">{{ t("overview.quick.footTitle") }}</h2>
+            <p>{{ t("overview.quick.footNote") }}</p>
+            <button type="button" class="offline-btn" @click="router.push('/deliverables#handoff')">
+              {{ t("overview.quick.openOffline") }} →
+            </button>
+          </section>
+
+        </aside>
+      </div>
+
+      <section id="checkup" class="checkup-card" aria-labelledby="findings-title">
+        <header class="checkup-body-head">
+          <div>
+            <span class="checkup-label">{{ t("overview.checkup.panelEyebrow") }}</span>
+            <h2 id="findings-title">
+              {{ t("overview.checkup.findingsTitle") }} ·
+              <template v-if="checkup">
+                {{
+                  checkup.findings.length
+                    ? t("overview.checkup.findingsCount", { count: checkup.findings.length })
+                    : t("overview.checkup.allClearShort")
+                }}
+              </template>
+              <template v-else>{{ t("overview.checkup.unavailable") }}</template>
+            </h2>
+            <p v-if="checkup" class="checkup-summary">{{ checkup.summary }}</p>
+          </div>
+          <AppButton
+            v-if="checkup && checkup.fixSteps.length"
+            variant="primary"
+            :disabled="fixBusy || approveBusy"
+            @click="startFix"
+          >
+            <AppIcon name="agent" :size="16" />
+            {{ fixBusy ? t("overview.checkup.agentWorking") : t("overview.checkup.agentFix", { count: checkup.fixSteps.length }) }}
+          </AppButton>
+        </header>
+
+        <div v-if="checkup && checkup.findings.length" class="severity-bars" :aria-label="t('overview.checkup.findingsTitle')">
+          <div v-for="severity in ['critical', 'warning', 'info']" :key="severity" class="severity-bar-row">
+            <span>{{ severityLabel(severity) }}</span>
+            <span class="severity-track" aria-hidden="true">
+              <span class="severity-fill" :class="`fill-${severity}`" :style="{ width: severityWidth(severity) }" />
+            </span>
+            <strong>{{ severityCount(severity) }}</strong>
+          </div>
+        </div>
+
+        <div v-if="checkupLoading" class="checkup-skeleton">
+          <SkeletonBlock width="100%" height="88px" />
+          <SkeletonBlock width="100%" height="72px" />
+        </div>
+        <template v-else-if="checkup">
+          <ul v-if="checkup.findings.length" class="finding-list">
+            <li v-for="finding in checkup.findings" :key="finding.id" class="finding-row" :class="`severity-${finding.severity}`">
+              <span class="finding-icon" aria-hidden="true">
+                <AppIcon :name="severityIcon(finding.severity)" :size="16" />
+              </span>
+              <div class="finding-copy">
+                <div class="finding-title-line">
+                  <strong>{{ finding.title }}</strong>
+                  <span class="finding-tag severity-tag">{{ severityLabel(finding.severity) }}</span>
+                  <span v-if="finding.autoFixable" class="finding-tag auto-tag">{{ t("overview.checkup.finding.autoTag") }}</span>
+                </div>
+                <p>{{ finding.detail }}</p>
+                <span class="finding-suggestion">{{ finding.suggestion }}</span>
+              </div>
+              <button type="button" class="finding-open" @click="router.push(finding.actionRoute)">
+                {{ t("overview.checkup.finding.open") }}
+                <AppIcon name="chevron-right" :size="16" />
+              </button>
+            </li>
+          </ul>
+          <p v-else class="all-clear">
+            <AppIcon name="check" :size="17" />
+            {{ t("overview.checkup.allClear") }}
+          </p>
+
+          <div v-if="activeApproval" class="approval-box">
+            <div class="approval-head">
+              <span class="approval-icon" aria-hidden="true"><AppIcon name="agent" :size="18" /></span>
+              <div>
+                <strong>{{ t("overview.checkup.approvalTitle") }}</strong>
+                <p v-if="pendingLabel">{{ pendingLabel }}</p>
+              </div>
+            </div>
+            <p class="approval-hint">{{ t("overview.checkup.approvalHint") }}</p>
+            <pre v-if="activeApproval.diff" class="approval-diff">{{ activeApproval.diff }}</pre>
+            <div class="approval-actions">
+              <AppButton variant="ghost" :disabled="approveBusy" @click="decideFix('reject')">
+                {{ t("overview.checkup.reject") }}
+              </AppButton>
+              <AppButton variant="primary" :disabled="approveBusy" @click="decideFix('approve')">
+                {{ approveBusy ? t("overview.checkup.approveBusy") : t("overview.checkup.approve") }}
+              </AppButton>
+            </div>
+          </div>
+
+          <p v-if="fixNotice" class="fix-notice" role="status">
+            <AppIcon name="check" :size="15" />
+            {{ fixNotice }}
+          </p>
+          <p v-if="fixError" class="inline-error" role="alert">{{ fixError }}</p>
+
+          <div class="quick-check-row">
+            <span class="quick-tools-label">{{ t("overview.checkup.quickTools") }}</span>
+            <button type="button" class="visual-link" @click="router.push('/quick-check')">
+              {{ t("overview.checkup.quickCheckLink") }}
+            </button>
+            <button type="button" class="visual-link" @click="router.push('/first-day')">
+              {{ t("overview.checkup.firstDayLink") }}
+            </button>
+            <button type="button" class="visual-link" @click="router.push('/procedures')">
+              {{ t("overview.checkup.proceduresLink") }}
+            </button>
+          </div>
+
+          <footer v-if="activeRunId" class="checkup-foot">
+            <button type="button" class="visual-link" @click="router.push(`/automation/runs/${activeRunId}`)">
+              {{ t("overview.checkup.viewRun") }}
+              <AppIcon name="arrow-right" :size="14" />
+            </button>
+            <button type="button" class="visual-link muted-link" @click="loadCheckup">
+              {{ t("overview.checkup.retry") }}
+            </button>
+          </footer>
+        </template>
+        <p v-else class="inline-error">{{ checkupError || t("overview.checkup.unavailable") }}</p>
+      </section>
+
+      <section class="bottom-grid">
         <article class="visual-card">
           <header class="visual-head">
             <div>
@@ -824,22 +928,21 @@ onMounted(() => {
           </div>
         </article>
 
-        <article class="visual-card">
+        <article class="visual-card handoff-card" aria-labelledby="handoff-title">
           <header class="visual-head">
             <div>
-              <h2>{{ t("overview.handoff.title") }}</h2>
+              <h2 id="handoff-title">{{ t("overview.handoff.title") }}</h2>
               <p>{{ t("overview.handoff.subtitle") }}</p>
             </div>
-            <span class="visual-icon"><AppIcon name="shield" :size="18" /></span>
+            <span class="visual-icon" aria-hidden="true"><AppIcon name="shield" :size="18" /></span>
           </header>
-          <div v-if="handoffLoading" class="visual-empty">
+          <div v-if="handoffLoading" class="side-empty">
             <p>{{ t("overview.handoff.loading") }}</p>
           </div>
-          <div v-else-if="!handoff" class="visual-empty">
+          <div v-else-if="!handoff" class="side-empty">
             <p>{{ t("overview.handoff.unavailable") }}</p>
             <button type="button" class="visual-link" @click="router.push('/deliverables#handoff')">
               {{ t("overview.handoff.open") }}
-              <AppIcon name="arrow-right" :size="14" />
             </button>
           </div>
           <template v-else>
@@ -860,7 +963,7 @@ onMounted(() => {
             <ul class="dot-list">
               <li v-for="item in handoffChecklist" :key="item.key" :class="{ 'is-on': item.ok }">
                 <span class="dot-mark" aria-hidden="true">
-                  <AppIcon v-if="item.ok" name="check" :size="12" />
+                  <AppIcon v-if="item.ok" name="check" :size="11" />
                 </span>
                 {{ item.label }}
               </li>
@@ -873,13 +976,13 @@ onMounted(() => {
           </template>
         </article>
 
-        <article class="visual-card">
+        <article class="visual-card drill-card" aria-labelledby="drill-title">
           <header class="visual-head">
             <div>
-              <h2>{{ t("overview.drill.title") }}</h2>
+              <h2 id="drill-title">{{ t("overview.drill.title") }}</h2>
               <p>{{ t("overview.drill.rate") }}</p>
             </div>
-            <span class="visual-icon"><AppIcon name="check" :size="18" /></span>
+            <span class="visual-icon" aria-hidden="true"><AppIcon name="check" :size="18" /></span>
           </header>
           <template v-if="data.drillsTotal > 0">
             <div class="meter-copy">
@@ -895,7 +998,7 @@ onMounted(() => {
               <AppIcon name="arrow-right" :size="14" />
             </button>
           </template>
-          <div v-else class="visual-empty">
+          <div v-else class="side-empty">
             <p>{{ t("overview.drill.emptyShort") }}</p>
             <button type="button" class="visual-link" @click="router.push('/deliverables#drill')">
               {{ t("overview.drill.action") }}
@@ -903,28 +1006,15 @@ onMounted(() => {
             </button>
           </div>
         </article>
-      </section>
 
-      <section class="overview-grid">
-        <SectionCard :title="t('overview.next.title')" :subtitle="t('overview.next.subtitle')">
-          <div class="next-list">
-            <button
-              v-for="(item, index) in nextItems"
-              :key="item.key"
-              class="next-row"
-              type="button"
-              @click="router.push(item.path)"
-            >
-              <span class="next-index">{{ index + 1 }}</span>
-              <span class="next-copy">
-                <span class="next-title">{{ t(item.key) }}</span>
-              </span>
-              <AppIcon name="chevron-right" :size="18" />
-            </button>
-          </div>
-        </SectionCard>
-
-        <SectionCard :title="t('overview.activity.title')" :subtitle="t('overview.activity.subtitle')">
+        <article class="visual-card">
+          <header class="visual-head">
+            <div>
+              <h2>{{ t("overview.activity.title") }}</h2>
+              <p>{{ t("overview.activity.subtitle") }}</p>
+            </div>
+            <span class="visual-icon"><AppIcon name="clock" :size="18" /></span>
+          </header>
           <div v-if="activityItems.length" class="activity-list">
             <div v-for="group in activityItems" :key="group.key" class="activity-row">
               <span class="activity-icon" aria-hidden="true">
@@ -940,7 +1030,7 @@ onMounted(() => {
             </div>
           </div>
           <p v-else class="empty-copy">{{ t("overview.activity.empty") }}</p>
-        </SectionCard>
+        </article>
       </section>
     </template>
   </div>
@@ -952,35 +1042,16 @@ onMounted(() => {
   margin: 0 auto;
 }
 
-.overview-loading {
-  display: grid;
-  gap: 18px;
-}
-
-.skeleton-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px 0 8px;
-}
-
-.panel-skeleton {
-  padding: 22px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
+/* ---------- demo mode / welcome ---------- */
 
 .demo-panel {
   display: grid;
-  gap: 14px;
-  margin-bottom: 16px;
-  padding: 20px 22px;
-  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--clay) 12%, transparent) 0, transparent 42%),
-    var(--surface);
+  gap: 12px;
+  margin-bottom: 24px;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-radius: var(--radius-md);
+  background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
 
@@ -996,46 +1067,49 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px 24px;
+  gap: 14px 24px;
   flex-wrap: wrap;
 }
 
 .demo-kicker {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 5px;
   background: var(--accent-soft);
   color: var(--accent-strong);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .demo-panel h2 {
   margin: 8px 0 4px;
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 500;
+  font-size: 20px;
+  font-weight: 800;
   line-height: 1.3;
+  letter-spacing: -0.025em;
 }
 
 .demo-panel p {
-  max-width: 780px;
+  max-width: 760px;
   margin: 0;
-  color: var(--muted-strong);
-  font-size: 14px;
-  line-height: 1.65;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.7;
 }
 
 .demo-panel .demo-auth-hint {
-  margin-top: 10px;
-  padding: 9px 12px;
+  margin-top: 9px;
+  padding: 8px 11px;
   border-left: 3px solid var(--amber);
   border-radius: 6px;
   background: var(--amber-soft);
   color: var(--amber);
-  font-size: 13px;
+  font-size: 11.5px;
   line-height: 1.6;
 }
 
@@ -1043,19 +1117,19 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 12px;
 }
 
 .demo-open {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 40px;
-  padding: 0 18px;
-  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 600;
   text-decoration: none;
 }
@@ -1076,25 +1150,26 @@ onMounted(() => {
 .demo-steps li {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 500;
 }
 
 .demo-steps li.is-done {
   color: var(--accent-strong);
+  font-weight: 600;
 }
 
 .demo-step-node {
   display: grid;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border: 1px solid var(--line-strong);
   border-radius: 50%;
   background: var(--surface);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 10px;
   place-items: center;
 }
 
@@ -1109,152 +1184,955 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--surface-soft);
 }
 
 .demo-result strong {
   color: var(--ink);
-  font-size: 15px;
+  font-size: 13px;
 }
 
 .demo-result p {
-  margin: 3px 0 6px;
-  font-size: 13px;
+  margin: 3px 0 5px;
+  font-size: 11.5px;
 }
 
 .demo-result code {
   color: var(--muted-strong);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11px;
   word-break: break-all;
 }
 
 .demo-hint {
   color: var(--muted) !important;
-  font-size: 13px !important;
+  font-size: 11.5px !important;
 }
 
 .copy-link {
   flex-shrink: 0;
   margin-top: 0;
-  border: 0;
-  background: none;
 }
 
 .inline-error {
   margin: 10px 0 0;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--danger-soft);
   color: var(--danger);
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
-.checkup-card {
+/* ---------- loading ---------- */
+
+.overview-loading {
   display: grid;
-  grid-template-columns: minmax(280px, 0.82fr) minmax(0, 1.5fr);
-  align-items: start;
-  gap: clamp(20px, 3vw, 36px);
-  padding: clamp(22px, 3vw, 30px);
+  gap: 18px;
+}
+
+.skeleton-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 0 6px;
+}
+
+.loading-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.panel-skeleton {
+  padding: 22px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+/* ---------- hero ---------- */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 356px;
+  gap: clamp(28px, 5vw, 70px);
+  align-items: center;
+  padding-bottom: 30px;
+}
+
+.hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.hero-eyebrow .dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sage);
+}
+
+.hero h1 {
+  margin: 16px 0 0;
+  font-size: clamp(38px, 4.4vw, 56px);
+  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: -0.04em;
+}
+
+.hero h1 em {
+  position: relative;
+  display: inline-block;
+  color: var(--accent);
+  font-style: normal;
+}
+
+.hero h1 em::after {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--accent) 42%, transparent);
+  content: "";
+}
+
+.hero-desc {
+  max-width: 560px;
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.9;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 24px;
+}
+
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.hero-meta i {
+  width: 1px;
+  height: 11px;
+  background: var(--line-strong);
+}
+
+/* status card */
+
+.status-card {
+  position: relative;
+  padding: 20px 22px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
   background:
-    radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent) 0, transparent 46%),
+    radial-gradient(230px 230px at 112% -22%, transparent 0 150px, color-mix(in srgb, var(--accent) 9%, transparent) 151px 152px, transparent 153px 195px, color-mix(in srgb, var(--accent) 6%, transparent) 196px 197px, transparent 198px),
     var(--surface);
   box-shadow: var(--shadow-sm);
 }
 
-.checkup-score {
-  display: flex;
-  align-items: flex-start;
-  gap: 18px;
-  min-width: 0;
-}
-
-.checkup-loading {
+.status-head {
   display: flex;
   align-items: center;
-  gap: 16px;
-}
-
-.checkup-loading-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.checkup-score-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--line);
 }
 
 .checkup-label {
-  color: var(--muted-strong);
-  font-size: 12.5px;
+  color: var(--muted);
+  font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.1em;
 }
 
-.checkup-score-copy h2 {
-  margin: 0;
+.status-loading {
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+}
+
+.status-score {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.ring-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ring-copy strong {
   color: var(--ink);
-  font-size: clamp(23px, 2.2vw, 29px);
-  font-weight: 500;
-  line-height: 1.25;
+  font-family: var(--font-display);
+  font-size: 62px;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.055em;
 }
 
-.checkup-summary {
-  margin: 0;
-  color: var(--ink-soft);
+.ring-copy small {
+  color: var(--muted-2, var(--muted));
   font-size: 14px;
-  line-height: 1.65;
+}
+
+.status-score h2 {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.status-summary {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.score-bar {
+  display: flex;
+  gap: 4px;
+  margin-top: 15px;
+}
+
+.score-bar span {
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--surface-strong);
+}
+
+.score-bar span.on {
+  background: var(--accent);
+}
+
+.status-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .checkup-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
-  margin-top: 4px;
-  color: var(--muted-strong);
+  gap: 4px 14px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.ready-count {
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.checkup-unavailable {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 14px;
+}
+
+.checkup-unavailable p {
+  margin: 0;
+  color: var(--muted);
   font-size: 12.5px;
+  line-height: 1.6;
+}
+
+/* ---------- stage panel ---------- */
+
+.stage-panel {
+  margin-top: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.stage-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  padding: 14px 20px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.stage-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.stage-heading h2 {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.stage-heading span {
+  color: var(--muted);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+}
+
+.stage-panel-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.stage-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage-item {
+  position: relative;
+  min-width: 0;
+}
+
+.stage-item + .stage-item::before {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 0;
+  width: 1px;
+  background: var(--line);
+  content: "";
+}
+
+.stage-button {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  height: 100%;
+  padding: 16px 18px;
+  background: transparent;
+  text-align: left;
+  transition: background var(--fast) var(--ease);
+}
+
+.stage-button:hover {
+  background: var(--surface-soft);
+}
+
+.stage-node {
+  display: grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  place-items: center;
+}
+
+.stage-button.is-done .stage-node {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.stage-button.is-warn .stage-node {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.stage-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stage-copy strong {
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.stage-copy span {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.stage-copy em {
+  margin-top: 2px;
+  color: var(--accent-strong);
+  font-size: 10.5px;
+  font-style: normal;
   font-weight: 600;
 }
 
-.severity-bars {
+.stage-button.is-warn .stage-copy em {
+  color: var(--amber);
+}
+
+/* ---------- lower: next + side ---------- */
+
+.lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 328px;
+  gap: 24px;
+  align-items: start;
+  margin-top: 28px;
+}
+
+.next-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.next-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 12px;
+}
+
+.next-panel-head h2 {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+
+.next-panel-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.next-panel-head > span {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.next-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  margin-top: 10px;
-  padding-top: 10px;
+}
+
+.next-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 16px 20px;
   border-top: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+  transition: background var(--fast) var(--ease);
+}
+
+.next-row:first-child {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-soft) 78%, transparent), var(--surface) 68%);
+}
+
+.next-row:hover {
+  background: var(--surface-soft);
+}
+
+.next-index {
+  flex: 0 0 28px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.next-row:first-child .next-index {
+  color: var(--accent-strong);
+}
+
+.next-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.next-title {
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.next-arrow {
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-soft);
+  place-items: center;
+}
+
+.next-row:first-child .next-arrow {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.next-panel-foot {
+  padding: 13px 20px;
+  border-top: 1px solid var(--line);
+}
+
+.empty-copy {
+  margin: 0;
+  padding: 16px 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.side-panel {
+  padding: 17px 18px 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.side-head h2 {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.side-head > span {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.side-head > :last-child:not(span) {
+  color: var(--muted);
+}
+
+.quick-panel {
+  padding-bottom: 6px;
+}
+
+.quick-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+
+.quick-panel .side-head + .quick-row {
+  border-top: 0;
+  padding-top: 7px;
+}
+
+.quick-row:hover .quick-title {
+  color: var(--accent-strong);
+}
+
+.quick-icon {
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  place-items: center;
+}
+
+.quick-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.quick-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.quick-note {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.quick-row > :last-child {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.offline-panel {
+  border-color: color-mix(in srgb, var(--sage) 32%, var(--line));
+  background: var(--sage-soft);
+  box-shadow: none;
+}
+
+.offline-cap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-strong);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.offline-cap i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sage);
+}
+
+.offline-panel h2 {
+  margin: 8px 0 4px;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+}
+
+.offline-panel p {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.offline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin-top: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.offline-btn:hover {
+  background: var(--surface);
+}
+
+.side-empty {
+  margin-top: 12px;
+}
+
+.visual-card .meter-copy {
+  margin-top: 14px;
+}
+
+.visual-card .visual-big {
+  font-size: 26px;
+}
+
+.visual-card .segmented-meter,
+.visual-card .meter-track {
+  margin-top: 13px;
+}
+
+.visual-card .visual-link {
+  margin-top: 12px;
+}
+
+.visual-card .dot-list {
+  margin-top: 13px;
+}
+
+.side-empty p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.meter-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-top: 5px;
+}
+
+.visual-big {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.meter-note,
+.visual-foot {
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.visual-foot {
+  margin: 9px 0 0;
+}
+
+.meter-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.segmented-meter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.segmented-meter span {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-strong);
+}
+
+.segmented-meter span.is-on {
+  background: var(--accent);
+}
+
+.dot-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dot-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.dot-mark {
+  display: grid;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--accent-ink);
+  place-items: center;
+}
+
+.dot-list li.is-on {
+  color: var(--ink-soft);
+}
+
+.dot-list li.is-on .dot-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.meter-track {
+  height: 4px;
+  margin-top: 11px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-strong);
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.visual-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 0;
+  color: var(--accent-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quick-check-row .visual-link,
+.next-panel-foot .visual-link {
+  margin-top: 0;
+}
+
+.visual-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- checkup findings card ---------- */
+
+.checkup-card {
+  scroll-margin-top: calc(var(--topbar-h) + 20px);
+  margin-top: 24px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.checkup-body-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.checkup-body-head h2 {
+  margin: 5px 0 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+}
+
+.checkup-summary {
+  max-width: 720px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.severity-bars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 24px;
+  margin-top: 15px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--surface-soft);
 }
 
 .severity-bar-row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 18px;
+  grid-template-columns: minmax(48px, auto) minmax(0, 1fr) 16px;
   align-items: center;
   gap: 8px;
-  color: var(--muted-strong);
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 10.5px;
 }
 
 .severity-bar-row strong {
+  color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11px;
   text-align: right;
 }
 
 .severity-track {
-  height: 8px;
+  height: 5px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--surface-soft);
+  background: var(--surface-strong);
 }
 
 .severity-fill {
@@ -1268,47 +2146,6 @@ onMounted(() => {
 .fill-warning { background: var(--amber); }
 .fill-info { background: var(--info); }
 
-.checkup-workspace {
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.checkup-unavailable {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.checkup-unavailable p {
-  margin: 0;
-  color: var(--muted-strong);
-  font-size: 14px;
-}
-
-.checkup-body {
-  min-width: 0;
-  padding-left: clamp(18px, 2.4vw, 30px);
-  border-left: 1px solid var(--line);
-}
-
-.checkup-body-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.checkup-body-head h3 {
-  margin: 4px 0 0;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1.35;
-}
-
 .checkup-skeleton {
   display: flex;
   flex-direction: column;
@@ -1319,7 +2156,7 @@ onMounted(() => {
 .finding-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin: 14px 0 0;
   padding: 0;
   list-style: none;
@@ -1331,13 +2168,14 @@ onMounted(() => {
   gap: 12px;
   padding: 13px 14px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
+  border-left-width: 3px;
+  border-radius: 12px;
+  background: var(--surface);
 }
 
-.finding-row.severity-critical { border-left: 3px solid var(--danger); }
-.finding-row.severity-warning { border-left: 3px solid var(--amber); }
-.finding-row.severity-info { border-left: 3px solid var(--info); }
+.finding-row.severity-critical { border-left-color: var(--danger); }
+.finding-row.severity-warning { border-left-color: var(--amber); }
+.finding-row.severity-info { border-left-color: var(--info); }
 
 .finding-icon {
   display: grid;
@@ -1345,7 +2183,7 @@ onMounted(() => {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: var(--surface);
+  background: var(--surface-soft);
   color: var(--muted-strong);
   place-items: center;
 }
@@ -1358,7 +2196,7 @@ onMounted(() => {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -1371,20 +2209,21 @@ onMounted(() => {
 
 .finding-title-line strong {
   color: var(--ink);
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 700;
   line-height: 1.45;
 }
 
 .finding-tag {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 9.5px;
   font-weight: 600;
 }
 
 .severity-tag {
   border: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--surface-soft);
   color: var(--muted-strong);
 }
 
@@ -1395,31 +2234,28 @@ onMounted(() => {
 
 .finding-copy p {
   margin: 0;
-  color: var(--muted-strong);
-  font-size: 13px;
-  line-height: 1.55;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .finding-suggestion {
   color: var(--ink-soft);
-  font-size: 12.5px;
-  line-height: 1.5;
+  font-size: 11.5px;
+  line-height: 1.55;
 }
 
 .finding-open {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   margin-top: 2px;
   padding: 4px 0;
-  border: 0;
-  background: none;
   color: var(--accent-strong);
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
-  cursor: pointer;
 }
 
 .finding-open:hover {
@@ -1430,12 +2266,12 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 16px 0 0;
-  padding: 14px;
-  border-radius: var(--radius-md);
+  margin: 14px 0 0;
+  padding: 13px;
+  border-radius: 12px;
   background: var(--accent-soft);
   color: var(--accent-strong);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1443,10 +2279,10 @@ onMounted(() => {
   display: grid;
   gap: 10px;
   margin-top: 14px;
-  padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  padding: 15px;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+  border-radius: 12px;
+  background: var(--surface-soft);
 }
 
 .approval-head {
@@ -1460,7 +2296,7 @@ onMounted(() => {
   flex-shrink: 0;
   width: 34px;
   height: 34px;
-  border-radius: 50%;
+  border-radius: 10px;
   background: var(--accent-soft);
   color: var(--accent-strong);
   place-items: center;
@@ -1469,21 +2305,21 @@ onMounted(() => {
 .approval-head strong {
   display: block;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .approval-head p {
   margin: 3px 0 0;
-  color: var(--ink-soft);
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 12px;
   line-height: 1.5;
 }
 
 .approval-hint {
   margin: 0;
-  color: var(--muted-strong);
-  font-size: 12.5px;
-  line-height: 1.55;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.6;
 }
 
 .approval-diff {
@@ -1491,12 +2327,13 @@ onMounted(() => {
   margin: 0;
   padding: 10px 12px;
   overflow: auto;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface-soft);
-  color: var(--muted-strong);
+  background: var(--surface);
+  color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.5;
+  font-size: 11px;
+  line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -1504,7 +2341,7 @@ onMounted(() => {
 .approval-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -1513,25 +2350,36 @@ onMounted(() => {
   align-items: center;
   gap: 7px;
   margin: 12px 0 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
+  padding: 9px 11px;
+  border-radius: 9px;
   background: var(--accent-soft);
   color: var(--accent-strong);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .quick-check-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  margin-top: 10px;
+  align-items: center;
+  gap: 8px 18px;
+  margin-top: 15px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+
+.quick-tools-label {
+  width: 100%;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
 }
 
 .checkup-foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  gap: 8px 18px;
   margin-top: 10px;
 }
 
@@ -1539,203 +2387,22 @@ onMounted(() => {
   color: var(--muted-strong);
 }
 
-.stage-panel {
-  margin-top: 16px;
-  padding: 20px 22px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
+/* ---------- bottom grid: breakdown + activity ---------- */
 
-.stage-panel-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 14px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-
-.stage-panel-head p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.ring-wrap {
-  position: relative;
-  flex-shrink: 0;
-  width: 112px;
-  height: 112px;
-}
-
-.ring-wrap svg {
-  width: 100%;
-  height: 100%;
-}
-
-.ring-track {
-  fill: none;
-  stroke: var(--surface-strong);
-  stroke-width: 9;
-}
-
-.ring-value {
-  fill: none;
-  stroke: var(--accent);
-  stroke-linecap: round;
-  stroke-width: 9;
-  transition: stroke-dashoffset 600ms var(--ease);
-}
-
-.ring-copy {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 2px;
-  padding-top: 34px;
-}
-
-.ring-copy strong {
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 38px;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.ring-copy small {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
-.stage-track {
+.bottom-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.stage-item {
-  position: relative;
-  min-width: 0;
-}
-
-.stage-item + .stage-item::before {
-  position: absolute;
-  top: 21px;
-  left: -12px;
-  width: 12px;
-  height: 2px;
-  background: var(--line);
-  content: "";
-}
-
-.stage-button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  width: 100%;
-  height: 100%;
-  padding: 16px 14px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
-  text-align: left;
-  transition:
-    border-color var(--fast) var(--ease),
-    background var(--fast) var(--ease);
-}
-
-.stage-button:hover {
-  border-color: var(--accent);
-  background: var(--surface);
-}
-
-.stage-node {
-  display: grid;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--muted-strong);
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 600;
-  place-items: center;
-}
-
-.stage-button.is-done .stage-node {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.stage-button.is-warn .stage-node {
-  border-color: var(--amber);
-  background: var(--amber-soft);
-  color: var(--amber);
-}
-
-.stage-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.stage-copy strong {
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 500;
-}
-
-.stage-copy span {
-  color: var(--muted-strong);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.stage-copy em {
-  margin-top: 2px;
-  color: var(--accent-strong);
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 600;
-}
-
-.stage-button.is-warn .stage-copy em {
-  color: var(--amber);
-}
-
-.stage-button:not(.is-done) .stage-copy em {
-  color: var(--clay);
-}
-
-.visual-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   gap: 16px;
-  margin-top: 16px;
+  margin-top: 20px;
 }
 
 .visual-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 22px;
+  padding: 20px 22px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
@@ -1748,73 +2415,47 @@ onMounted(() => {
 }
 
 .visual-head h2 {
-  font-size: 21px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
 }
 
 .visual-head p {
-  margin: 5px 0 0;
+  margin: 4px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 11.5px;
+  line-height: 1.55;
 }
 
 .visual-icon {
   display: grid;
   flex-shrink: 0;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   background: var(--accent-soft);
   color: var(--accent-strong);
   place-items: center;
 }
 
-.visual-big {
-  margin: 18px 0 0;
-  color: var(--ink);
-  font-family: var(--font-display);
+.visual-card > .visual-big {
+  margin-top: 14px;
   font-size: 26px;
-  line-height: 1.2;
-}
-
-.meter-copy {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.meter-note,
-.visual-foot {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.visual-foot {
-  margin: 10px 0 0;
-}
-
-.meter-badge {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .bar-chart {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 16px 0 0;
+  gap: 8px;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .bar-row {
   display: grid;
-  grid-template-columns: minmax(78px, 7.5em) minmax(0, 1fr) 24px;
+  grid-template-columns: minmax(78px, 7.2em) minmax(0, 1fr) 24px;
   align-items: center;
   gap: 10px;
 }
@@ -1822,16 +2463,16 @@ onMounted(() => {
 .bar-label {
   overflow: hidden;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .bar-track {
-  height: 12px;
+  height: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--surface-soft);
+  background: var(--surface-strong);
 }
 
 .bar-fill {
@@ -1841,85 +2482,16 @@ onMounted(() => {
   background: var(--accent);
 }
 
-.bar-fill.tone-1 { background: var(--clay); }
+.bar-fill.tone-1 { background: var(--sage); }
 .bar-fill.tone-2 { background: var(--amber); }
 .bar-fill.tone-3 { background: var(--info); }
 
 .bar-count {
   color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 600;
   text-align: right;
-}
-
-.segmented-meter {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  margin-top: 16px;
-}
-
-.segmented-meter span {
-  height: 10px;
-  border-radius: 999px;
-  background: var(--surface-strong);
-}
-
-.segmented-meter span.is-on {
-  background: var(--accent);
-}
-
-.dot-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px 12px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dot-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted-strong);
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-.dot-mark {
-  display: grid;
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  color: var(--accent-ink);
-  place-items: center;
-}
-
-.dot-list li.is-on .dot-mark {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.dot-list li.is-on {
-  color: var(--ink-soft);
-}
-
-.meter-track {
-  height: 12px;
-  margin-top: 16px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--surface-soft);
-}
-
-.meter-fill {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), var(--clay));
 }
 
 .visual-empty {
@@ -1928,109 +2500,29 @@ onMounted(() => {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
   margin-top: 14px;
 }
 
 .visual-empty p {
   margin: 0;
-  color: var(--muted-strong);
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.visual-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 14px;
-  padding: 0;
-  color: var(--accent-strong);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.visual-link:hover {
-  text-decoration: underline;
-}
-
-.overview-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.95fr);
-  gap: 16px;
-  margin-top: 16px;
-}
-
-.next-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.next-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
-  text-align: left;
-  transition:
-    border-color var(--fast) var(--ease),
-    background var(--fast) var(--ease);
-}
-
-.next-row:hover {
-  border-color: var(--accent);
-  background: var(--surface);
-  color: var(--accent-strong);
-}
-
-.next-index {
-  display: grid;
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--muted-strong);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 600;
-  place-items: center;
-}
-
-.next-copy {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-}
-
-.next-title {
-  color: var(--ink);
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.next-row > :last-child {
-  flex-shrink: 0;
   color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 
 .activity-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  margin-top: 14px;
 }
 
 .activity-row {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 10px 0;
+  gap: 11px;
+  padding: 9px 0;
   border-top: 1px solid var(--line);
 }
 
@@ -2042,8 +2534,8 @@ onMounted(() => {
 .activity-icon {
   display: grid;
   flex-shrink: 0;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent-strong);
@@ -2057,40 +2549,32 @@ onMounted(() => {
 .activity-row p {
   margin: 0;
   color: var(--ink);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .activity-row em {
   margin-left: 4px;
   color: var(--accent-strong);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11px;
   font-style: normal;
   font-weight: 600;
 }
 
-.activity-row span:not(.activity-icon) {
+.activity-row .activity-copy > span {
   color: var(--muted);
-  font-size: 12px;
-}
-
-.empty-copy {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
+  font-size: 10.5px;
 }
 
 @media (max-width: 1180px) {
-  .checkup-card {
+  .hero {
     grid-template-columns: 1fr;
+    gap: 22px;
   }
 
-  .checkup-body {
-    padding-top: 18px;
-    padding-left: 0;
-    border-top: 1px solid var(--line);
-    border-left: 0;
+  .status-card {
+    max-width: 560px;
   }
 
   .stage-track {
@@ -2101,31 +2585,118 @@ onMounted(() => {
     display: none;
   }
 
-  .visual-grid {
-    grid-template-columns: 1fr 1fr;
+  .stage-item:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
   }
 
-  .visual-card:last-child {
-    grid-column: 1 / -1;
+  .lower {
+    grid-template-columns: 1fr;
   }
 
-  .overview-grid {
+  .side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .bottom-grid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 760px) {
-  .checkup-score {
+  .demo-result {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .hero {
+    padding-bottom: 22px;
+  }
+
+  .hero h1 {
+    font-size: clamp(31px, 9vw, 40px);
+  }
+
+  .hero-desc {
+    font-size: 13.5px;
+    line-height: 1.8;
+  }
+
+  .status-card {
+    max-width: none;
+    padding: 18px 18px 15px;
+  }
+
+  .ring-copy strong {
+    font-size: 52px;
+  }
+
+  .status-score {
     align-items: center;
   }
 
-  .checkup-body-head {
+  .stage-panel-head {
+    align-items: flex-start;
     flex-direction: column;
+    gap: 4px;
+    padding: 14px 16px 11px;
+  }
+
+  .stage-track {
+    grid-template-columns: 1fr;
+  }
+
+  .stage-item + .stage-item {
+    border-top: 1px solid var(--line);
+  }
+
+  .stage-item + .stage-item::before {
+    display: none;
+  }
+
+  .stage-button {
+    padding: 13px 16px;
+  }
+
+  .next-panel-head {
+    padding: 16px 16px 11px;
+  }
+
+  .next-panel-head h2 {
+    font-size: 20px;
+  }
+
+  .next-row {
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .next-panel-foot {
+    padding: 12px 16px;
+  }
+
+  .side {
+    grid-template-columns: 1fr;
+  }
+
+  .offline-panel {
+    padding: 16px;
+  }
+
+  .checkup-card {
+    padding: 18px 16px;
+  }
+
+  .severity-bars {
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
 
   .finding-row {
     display: grid;
     grid-template-columns: 30px minmax(0, 1fr);
+    gap: 10px;
   }
 
   .finding-open {
@@ -2134,43 +2705,36 @@ onMounted(() => {
     margin-top: 0;
   }
 
-  .demo-result {
-    align-items: flex-start;
+  .visual-card {
+    padding: 17px 16px;
+  }
+
+  .loading-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .demo-actions {
+    width: 100%;
+  }
+
+  .hero-actions {
+    align-items: stretch;
     flex-direction: column;
   }
 
-  .ring-wrap {
-    width: 92px;
-    height: 92px;
+  .hero-actions :deep(.app-button) {
+    width: 100%;
   }
 
-  .ring-copy {
-    padding-top: 28px;
+  .bar-row {
+    grid-template-columns: minmax(66px, 5.8em) minmax(0, 1fr) 22px;
+    gap: 8px;
   }
 
-  .ring-copy strong {
-    font-size: 30px;
-  }
-
-  .stage-track {
-    grid-template-columns: 1fr;
-  }
-
-  .stage-item + .stage-item::before {
-    display: none;
-  }
-
-  .stage-button {
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .visual-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .visual-card:last-child {
-    grid-column: auto;
+  .quick-check-row {
+    gap: 8px 12px;
   }
 }
 </style>

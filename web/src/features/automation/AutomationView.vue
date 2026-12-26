@@ -290,25 +290,23 @@ function openRun(run: AgentRun) {
 }
 
 .automation-tabs {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 24px;
   margin-bottom: 18px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
+  padding: 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .automation-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 8px 18px;
-  border-radius: 999px;
-  color: var(--muted-strong);
-  font-size: 14px;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 0 9px;
+  color: var(--muted);
+  font-size: 12.5px;
 }
 
 .automation-tab:hover {
@@ -316,17 +314,26 @@ function openRun(run: AgentRun) {
 }
 
 .automation-tab.active {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.automation-tab.active::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--accent);
+  content: "";
 }
 
 .tab-count {
-  padding: 2px 8px;
+  padding: 1px 6px;
   border-radius: 999px;
   background: var(--surface-strong);
   color: var(--muted-strong);
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 600;
 }
 
@@ -538,12 +545,12 @@ function openRun(run: AgentRun) {
   .automation-tabs {
     display: flex;
     width: 100%;
+    gap: 20px;
   }
 
   .automation-tab {
-    flex: 1;
-    justify-content: center;
-    padding: 8px 12px;
+    flex: 0 0 auto;
+    padding: 0 0 9px;
   }
 
   .run-row {

@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.0.51] - 2026-12-26
+
+### 变更
+
+- **「清楚的交接」现代克制版界面改版。** 去掉上一版的旧纸档案感（暖纸底、墨绿宽侧栏、宋体标题），也去掉被否决的热闹方案，改成安静可信的当代产品视觉：雾白画布 `#F2F4F1`、纸白卡片、唯一主色深石板蓝 `#24415F`、低饱和鼠尾草/赭石/锈红状态色、思源黑体 800/700/600/400 字重层级、10px 按钮、16px 卡片、1px 细线。亮/暗两套主题全部 15 组语义配色保持 WCAG AA 以上（`tokens.css`，30 条对比度测试）。
+- **新导航壳层。** 移除 248px 深色侧栏：桌面改为 70px 顶栏（品牌标、`总览 / 资产 / 交接 / 交付 / 设置` 下划线标签、本机已解锁提示、搜索命令、Agent、主题、语言、锁定、设置）；平板/手机用白色滑出抽屉，手机底部固定 4 项导航；焦点陷阱/焦点归还、背景 inert、模态语义全部保留。
+- **总览重做。** 两栏 Hero（“把数字生活，交到家人手里。”）+ 交接健康分状态卡（`.ring-copy` 大数字、等级标签、四段进度）；细线四步面板；「接下来」行动面板；交接包与离线兜底卡；AI 交接体检发现卡（内联审批）；底部 2×2 状态卡（资产构成、家人领取准备、家人演练、最近活动）。演示模式、81→89 审批、2 分钟体检/第一天路径/官方路径入口全部保留。
+- **资产页重做为清晰表格。** 页头显示登记估值（样例家庭 ¥186,100）；家底构成卡保留可点选类型筛选；搜索/状态/类型筛选；桌面六列表格（资产、平台+官方入口、交给谁、凭证放在哪、登记估值、下一步），未指定受益人行用浅赭底高亮并提供“去指定 →”；右侧受益人完整度（`6 / 6`）、缺口、常用凭证位置与离线交接包入口。≤860px 自动变堆叠卡片；320/390/768/1440 无横向溢出。
+- **共享组件与其余页面统一。** `AppButton`、`PageHeader`、`SectionCard`、`StatusPill`、`MetricCard`、`AssetTabs` 与自动化标签页统一圆角/字阶/配色；交接规划、交付、2 分钟体检、第一天路径、官方路径、政策库、自动化、设置、资产详情、首次设置与锁屏继承新 token（无衬线标题、纸白卡片、石板蓝按钮）。
+- **服务端渲染的家人领取页与提示页同步换色**（`#F2F4F1` 画布、`#FFFFFF` 卡片、`#24415F` 主色、无衬线标题、8px 标签），仍保持零脚本、可打印、原 CSP 与缓存头。
+- 导航文案对齐新布局（`总览`、`交接`、`交接规划`、`交付`、`设置`），补齐 Hero、交接包、资产表格与侧栏的中英文 key。不改 API、契约、schema、CLI/MCP：仍为 68 命令 / 23 工具 / 89 schema / 21 错误码，schema v22 / 34 表。
+
+### 验证
+
+- `./tools/verify.sh` 退出码 0：**245 Rust + 150 Web 测试（27 文件）**，fmt/clippy/typecheck/build 通过；预算 OK — 入口 148.87/150 KB，JS gzip 201.22/203 KB，CSS gzip 40.67/42 KB，总 gzip 241.89/244 KB。
+- 真实 Chromium 连接真实 0.0.51 服务端 + 样例家庭（`tools/visual/redesign_051.py`）：总览 81 分 → Agent 审批 → 89 分（剩 2 个发现）；资产表 6 行、合计 ¥186,100、1 行待指定高亮；44 项响应式检查（11 路由 × 320/390/768/1440）**0 横向溢出**；手机底部导航 4 项与抽屉 4 组正常；暗色主题 0 溢出；0 控制台/页面错误。证据 `docs/operations/measurements/redesign-0.0.51-2026-12-26.json`。
+- 真实服务端渲染家人领取页：HTTP 200、**0 个 `<script>` 标签**、新配色存在、旧纸配色/宋体已移除；桌面与 390px 截图在 `docs/assets/screenshots/0.0.51/06-family-handoff-desktop.png`、`07-family-handoff-mobile.png`。
+- 真实生产包 live smoke：**24/24 路由 PASS**，axe WCAG A/AA 0 违规（`docs/operations/measurements/live-browser-0.0.51-2026-12-26.json`）。
+- 截图 12 张在 `docs/assets/screenshots/0.0.51/`：桌面总览/整页、AI 审批、资产桌面/整页、家人领取页桌面/手机、手机总览/抽屉/资产/整页、暗色总览。
+- 重建 0.0.51 三端包：Linux tar.gz（`17334956038a180cc70e36984c3c5bf1e1287751d286f586fa99f61c6a8b110e`）、Windows 便携 zip（`5affbf89d37f5c689ffd9dc87e40936756c7feb439228c8bd6ed3bc6830dec42`）、Android APK（versionCode 51，`12f0b6490ecd70d860e2fabf0d45285301551275d6c9e6f8cc8c505ac41b65ef`）；各自 `.sha256` 一致。
+- Windows 便携包在 Wine 8 复验：`digilegacy-server.exe` 0.0.51 `/api/v1/health` → 68 契约 / schema 22 / 34 表；`security.init` 成功；Chromium 冒烟 24/24 PASS（`docs/operations/measurements/windows051-wine-live-2026-12-26.json`）；`digilegacy-cli.exe health` → `ok · schema 22 · 34 tables`；`digilegacy-mcp.exe initialize` → `digilegacy-mcp 0.0.51`。
+- Android APK 0.0.51：v2/v3 签名校验通过，内嵌最终 Web 产物 `index-DDcx1La2.js` / `index-IjOyq6vc.css` 与重新编译的 arm64 `libdigilegacy_server.so`。
+
+### 边界
+
+- 0.0.51 是界面/体验版本，不新增后端能力、契约、schema 或平台接入；原有 bearer 链接、本机兜底、离线包边界不变。
+- Android APK 0.0.51 已构建/签名/静态校验；当前环境无真机/模拟器（无 `/dev/kvm`）未实测。Windows exe 未商业签名，原生 Windows 10/11 双击与 SmartScreen 仍需手动验收。
+- 真实家庭试点（3–5 组）与人工屏幕阅读器走查仍未开展。
+
 ## [0.0.50] - 2026-12-26
 
 ### 新增
