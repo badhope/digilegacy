@@ -747,6 +747,9 @@ onMounted(() => {
               <button type="button" class="visual-link" @click="router.push('/first-day')">
                 {{ t("overview.checkup.firstDayLink") }}
               </button>
+              <button type="button" class="visual-link" @click="router.push('/procedures')">
+                {{ t("overview.checkup.proceduresLink") }}
+              </button>
             </div>
 
             <footer v-if="activeRunId" class="checkup-foot">

@@ -6,6 +6,7 @@ describe("router contract", () => {
     expect(router.resolve("/overview").name).toBe("overview");
     expect(router.resolve("/quick-check").name).toBe("quick-check");
     expect(router.resolve("/first-day").name).toBe("first-day");
+    expect(router.resolve("/procedures").name).toBe("procedures");
     expect(router.resolve("/assets").name).toBe("assets");
     expect(router.resolve("/policies").name).toBe("policies");
     expect(router.resolve("/planning").name).toBe("planning");

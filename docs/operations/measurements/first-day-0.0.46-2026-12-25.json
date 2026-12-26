@@ -1,0 +1,97 @@
+{
+  "version": "0.0.45",
+  "base": "http://127.0.0.1:8796",
+  "capturedAt": "2026-12-26T04:36:35.335501+00:00",
+  "sampleLoad": true,
+  "picker": {
+    "sceneCount": 3,
+    "defaultActive": "联系不上爸妈",
+    "contactCount": 2,
+    "primaryName": "林晓梅"
+  },
+  "summary": {
+    "stats": [
+      "2",
+      "6",
+      "0",
+      "5"
+    ],
+    "title": "林建国家的第一步"
+  },
+  "phoneTop": [
+    "微信与聊天记录",
+    "家庭邮箱",
+    "社保与公积金记录",
+    "云端家庭照片",
+    "定期存款"
+  ],
+  "phoneProcedures": [
+    "手机号与运营商",
+    "微信零钱与支付宝余额",
+    "银行存款与存单"
+  ],
+  "familyMailPolicy": "政策库暂无这项平台的条目；办理前先打官方客服确认材料。\n不展示未匹配的材料说明",
+  "hospitalTop": [
+    "定期存款",
+    "社保与公积金记录",
+    "微信与聊天记录",
+    "家庭邮箱",
+    "云端家庭照片"
+  ],
+  "hospitalProcedures": [
+    "银行存款与存单",
+    "社保、医保与养老金",
+    "住房公积金"
+  ],
+  "hospitalTitles": {
+    "firstAsset": "定期存款",
+    "firstFacts": "受益人\n林晓梅\n凭证位置\n书房保险柜 · 存单夹",
+    "firstPolicy": "平台路径参考 · 中国银行\n未核实，以官方为准\n\n材料 / 口径死亡证明、继承公证书、继承人身份证\n\n办理线索银行柜台办理，流程成熟\n\n打开官方来源 ↗",
+    "restSummary": "查看其余 1 项资产",
+    "todayCount": 5
+  },
+  "bankPolicy": {
+    "hasUnverified": true,
+    "hasSourceLink": true
+  },
+  "unmatched": {
+    "firstAsset": "家庭邮箱",
+    "firstPolicy": "政策库暂无这项平台的条目；办理前先打官方客服确认材料。\n不展示未匹配的材料说明"
+  },
+  "firstDayTop": [
+    "社保与公积金记录",
+    "定期存款",
+    "微信与聊天记录",
+    "家庭邮箱",
+    "云端家庭照片"
+  ],
+  "firstDayProcedures": [
+    "死亡证明与户籍注销",
+    "民政与殡仪馆官方入口",
+    "社保、医保与养老金"
+  ],
+  "firstDayRestProcedures": "其余 5 条官方路径",
+  "allProceduresLink": "查看全部 8 条官方办理路径 →",
+  "sheet": {
+    "bytes": 13896,
+    "hasTitle": true,
+    "hasHolder": true,
+    "hasScenario": true,
+    "hasBankPolicy": true,
+    "hasToday": true,
+    "hasBoundary": true,
+    "hasProcedures": true,
+    "noCommercial": true,
+    "scriptTags": 0,
+    "printCss": true,
+    "noticeVisible": true
+  },
+  "mobile": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "sceneCount": 3,
+    "assetCards": 5
+  },
+  "consoleErrors": [],
+  "pass": true
+}

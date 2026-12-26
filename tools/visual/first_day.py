@@ -67,12 +67,14 @@ def main() -> int:
         stats = page.locator(".fd-stat strong").all_inner_texts()
         result["summary"] = {"stats": [item.strip() for item in stats], "title": page.locator("#fd-summary-title").inner_text()}
         result["phoneTop"] = page.locator(".fd-asset h3").all_inner_texts()
+        result["phoneProcedures"] = page.locator(".fd-proc h3").all_inner_texts()
         result["familyMailPolicy"] = page.locator(".fd-asset").filter(has_text="家庭邮箱").first.locator(".fd-policy").inner_text()
 
         page.locator(".fd-scene").filter(has_text="爸爸住院急用钱").click()
         page.wait_for_timeout(250)
         page.wait_for_selector("text=定期存款", timeout=5000)
         result["hospitalTop"] = page.locator(".fd-asset h3").all_inner_texts()
+        result["hospitalProcedures"] = page.locator(".fd-proc h3").all_inner_texts()
         result["hospitalTitles"] = {
             "firstAsset": page.locator(".fd-asset h3").first.inner_text(),
             "firstFacts": page.locator(".fd-asset .fd-facts").first.inner_text(),
@@ -103,6 +105,9 @@ def main() -> int:
         page.locator(".fd-scene").filter(has_text="家人离世第一天").click()
         page.wait_for_timeout(200)
         result["firstDayTop"] = page.locator(".fd-asset h3").all_inner_texts()
+        result["firstDayProcedures"] = page.locator(".fd-proc h3").all_inner_texts()
+        result["firstDayRestProcedures"] = page.locator(".fd-procedures .fd-more summary").inner_text()
+        result["allProceduresLink"] = page.locator(".fd-all-procedures").inner_text()
 
         page.locator(".fd-scene").filter(has_text="爸爸住院急用钱").click()
         page.wait_for_timeout(200)
@@ -119,6 +124,8 @@ def main() -> int:
             "hasBankPolicy": "中国银行" in text and "材料 / 口径" in text,
             "hasToday": "今天先做这几件事" in text,
             "hasBoundary": "不是遗嘱或法律意见" in text,
+            "hasProcedures": "官方办理路径" in text and "银行存款与存单" in text,
+            "noCommercial": "不推荐商业" in text,
             "scriptTags": text.lower().count("<script"),
             "printCss": "@media print" in text,
             "noticeVisible": page.locator(".fd-notice").is_visible(),
@@ -152,6 +159,7 @@ def main() -> int:
         and result["summary"]["stats"] == ["2", "6", "0", "5"]
         and set(result["phoneTop"][:2]) == {"家庭邮箱", "微信与聊天记录"}
         and "政策库暂无这项平台的条目" in result["familyMailPolicy"]
+        and result["hospitalProcedures"] == ["银行存款与存单", "社保、医保与养老金", "住房公积金"]
         and result["hospitalTop"][0] == "定期存款"
         and result["hospitalTitles"]["firstAsset"] == "定期存款"
         and "书房保险柜 · 存单夹" in result["hospitalTitles"]["firstFacts"]
@@ -162,12 +170,17 @@ def main() -> int:
         and result["unmatched"]["firstAsset"] == "家庭邮箱"
         and "政策库暂无这项平台的条目" in result["unmatched"]["firstPolicy"]
         and result["firstDayTop"][0] == "社保与公积金记录"
+        and result["firstDayProcedures"] == ["死亡证明与户籍注销", "民政与殡仪馆官方入口", "社保、医保与养老金"]
+        and "其余 5 条官方路径" in result["firstDayRestProcedures"]
+        and "查看全部 8 条" in result["allProceduresLink"]
         and result["sheet"]["hasTitle"]
         and result["sheet"]["hasHolder"]
         and result["sheet"]["hasScenario"]
         and result["sheet"]["hasBankPolicy"]
         and result["sheet"]["hasToday"]
         and result["sheet"]["hasBoundary"]
+        and result["sheet"]["hasProcedures"]
+        and result["sheet"]["noCommercial"]
         and result["sheet"]["scriptTags"] == 0
         and result["sheet"]["printCss"]
         and result["sheet"]["noticeVisible"]

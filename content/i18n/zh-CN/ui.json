@@ -837,5 +837,7 @@
   "drills.scene.general.task3": "记录卡住的地方，下次只补那一处",
   "nav.firstDay": "第一天路径",
   "overview.demo.firstDayLink": "真出事时先做什么？第一天行动路径 →",
-  "overview.checkup.firstDayLink": "用真实资产排出第一天行动路径 →"
+  "overview.checkup.firstDayLink": "用真实资产排出第一天行动路径 →",
+  "nav.procedures": "官方办理路径",
+  "overview.checkup.proceduresLink": "官方办理路径 →"
 }

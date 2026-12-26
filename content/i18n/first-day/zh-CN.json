@@ -85,5 +85,17 @@
   "firstDay.pack.missingPolicy": "政策库暂无匹配条目，办理前先打官方客服确认材料。",
   "firstDay.pack.source": "官方来源",
   "firstDay.pack.noCredential": "未写凭证位置",
-  "firstDay.pack.noBeneficiary": "未指定受益人"
+  "firstDay.pack.noBeneficiary": "未指定受益人",
+  "firstDay.procedures.title": "官方办理路径：先找对门",
+  "firstDay.procedures.subtitle": "按当前事故场景排好的官方入口、材料线索与电话；政策会变，办理前先拨官方电话确认。",
+  "firstDay.procedures.all": "查看全部 8 条官方办理路径",
+  "firstDay.procedures.more": "其余 {count} 条官方路径",
+  "firstDay.procedures.nav": "官方办理路径",
+  "firstDay.procedures.steps": "先做这几步",
+  "firstDay.procedures.materials": "可能需要带",
+  "firstDay.procedures.entry": "去哪办",
+  "firstDay.procedures.hotline": "官方电话",
+  "firstDay.procedures.verifiedAt": "核对日期",
+  "firstDay.procedures.sources": "官方来源",
+  "firstDay.procedures.notice": "只列官方渠道，不推荐商业“一条龙”，不做收费代办。"
 }

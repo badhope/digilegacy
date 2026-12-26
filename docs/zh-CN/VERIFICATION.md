@@ -48,6 +48,17 @@
 8. Web `npm run build`
 9. `node tools/bench/web-budget.mjs`
 
+## 0.0.46 官方办理路径库（8 条官方来源）（2026-12-25）
+
+- **路径数据与页面。** `content/procedures/procedures.json` 收录 8 条官方路径（死亡证明/户籍注销、殡葬官方入口、社保医保养老金、公积金、银行存款存单、手机号运营商、微信支付宝、继承公证法律）；`web/src/features/procedures/ProceduresView.vue` 新增 `/procedures` 路由，支持类别筛选、打印、溯源标签与核对日期。所引官方链接于 2026-12-26 检索/抓取核对：5 条 `verified`（已打开官方页面核对所引要点），3 条 `source_cited`（附官方规定/平台入口或官方公开说明，未逐项确认属地材料）。
+- **接入第一天路径。** `/first-day` 增加按事故场景的前 3 条路径卡、折叠其余路径与完整路径库入口；`firstDayPack.ts` 把当前场景匹配的全部官方路径写入离线行动单；概览体检卡、`/first-day` 页头与 `/quick-check` 报告加入口。殡葬卡只列潮州民政/殡仪馆官方电话与惠民政策，明确不卖商业“一条龙”、不做收费代办、不收转介费。
+- **测试与无障碍。** 新增 `procedures.test.ts`（4 条）和 1 条行动单测试；路由无障碍门禁 19 条；`router.test.ts` 覆盖 `/procedures`；live smoke 增加 `/procedures` 桌面与移动端（24 路由）。
+- **真实 Chromium**（`tools/visual/procedures.py`，已安装 0.0.46 发布包）：8 张卡、6 个筛选、**14 条 HTTPS 官方来源链接**、5 张已核对 / 3 张已标注来源待核实；筛选「身后事」只剩 1 张殡葬卡，含 0768-6701347、只列官方渠道文案与 `chaozhou.gov.cn` 来源；筛选「金融」2 张卡；390px scrollWidth = 390；零控制台错误。证据 `docs/operations/measurements/procedures-0.0.46-2026-12-25.json`；截图 `docs/assets/screenshots/0.0.46/`。
+- **第一天路径回归**（`tools/visual/first_day.py`）：手机场景显示 3 张路径卡（运营商/微信支付宝/银行）；离世第一天场景显示死亡证明/殡葬/社保 3 张并折叠其余 5 条；下载行动单 **13,896 字节**、0 个 `<script>`、打印 CSS、包含官方办理路径、不推荐商业一条龙。证据 `docs/operations/measurements/first-day-0.0.46-2026-12-25.json`。
+- **门禁与预算。** `./tools/verify.sh` exit 0：**242 Rust + 138 Web（25 文件）**；契约 67 / 23 / 87 / 21；schema v22 / 34 表；入口 131.97/134 KB，vendor 101.83/130 KB，最大路由 39.44/44 KB（FirstDayView），JS gzip 185.07/190 KB，CSS 36.21/38 KB，总 221.28/228 KB。
+- **真实浏览器冒烟。** 已安装发布包上 24/24 路由通过，axe 0 违规、页面/API 错误 0、无横向溢出（`docs/operations/measurements/live-browser-0.0.46-2026-12-25.json`）。
+- **归档与干净机。** `packages/digilegacy-0.0.46-linux-x86_64.tar.gz`（sha256 `6e4c50967c45733e78365a9919c1c2dfcd7133c4f514600ddcf475e4b55b7a02`，同目录 `.sha256` 为准）；干净机演练 **14/14 PASS**（`docs/operations/measurements/install-0.0.46-2026-12-25.json`）。
+
 ## 0.0.45 第一天行动路径：真实资产 + 政策路径（2026-12-25）
 
 - **新懒加载路由 `/first-day`。** 通过既有只读命令读取真实计划、在用资产与政策库（资产最多 5 页、政策最多 3 页），`web/src/features/first-day/model.ts` 按 `phone_unreachable`、`hospital`、`first_day` 确定性排序；显示主要执行人与联系人、四项实时统计（可联系家人、在用资产、缺凭证位置、匹配到路径）、优先 5 项资产与可展开的其余资产、五条当天步骤，每项资产可跳转 `/assets/:id`。

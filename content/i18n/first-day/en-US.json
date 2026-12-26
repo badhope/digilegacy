@@ -85,5 +85,17 @@
   "firstDay.pack.missingPolicy": "No matching policy entry yet; call official support to confirm documents.",
   "firstDay.pack.source": "Official source",
   "firstDay.pack.noCredential": "No credential location",
-  "firstDay.pack.noBeneficiary": "Beneficiary not set"
+  "firstDay.pack.noBeneficiary": "Beneficiary not set",
+  "firstDay.procedures.title": "Official procedure paths: find the right door first",
+  "firstDay.procedures.subtitle": "Official entry points, document clues and hotlines ordered for this emergency; policies change, so call the official line before going.",
+  "firstDay.procedures.all": "View all 8 official procedure paths",
+  "firstDay.procedures.more": "Show the other {count} official paths",
+  "firstDay.procedures.nav": "Official procedure paths",
+  "firstDay.procedures.steps": "First steps",
+  "firstDay.procedures.materials": "May need to bring",
+  "firstDay.procedures.entry": "Where to go",
+  "firstDay.procedures.hotline": "Official hotline",
+  "firstDay.procedures.verifiedAt": "Checked on",
+  "firstDay.procedures.sources": "Official sources",
+  "firstDay.procedures.notice": "Official channels only; no commercial funeral packages and no paid agents."
 }

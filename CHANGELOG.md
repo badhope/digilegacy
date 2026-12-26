@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.0.46] - 2026-12-25
+
+### Added
+
+- **Official procedure path library (`/procedures`).** Eight high-frequency official paths live in `content/procedures/procedures.json`: death certificate & household cancellation, civil-affairs/funeral official channels, social insurance/medical/pension, housing fund, bank deposits, mobile carriers, WeChat/Alipay balances, and notary/legal help. Each card carries ordered steps, likely documents, where to go, official hotline, one or more official source links, provenance (`verified` / `source_cited`), checked date and region notes. The page has category filters (government / finance / platform / legal / funeral), a print button and a plain-language boundary banner.
+- **Official-only funeral entry.** The civil-affairs/funeral card lists Chaozhou Funeral Parlor (0768-6701347, 24h), Chaozhou Civil Affairs Bureau (0768-2285361), 12345 and the complaint line, with official `chaozhou.gov.cn` sources and checked date. It explicitly states no commercial “one-stop” packages, no paid agents and no referral fees; it recommends official channels only.
+- **Integrated into `/first-day` and the action sheet.** `/first-day` shows the top three procedure cards for the selected emergency (phone: mobile, WeChat/Alipay, bank; hospital: bank, social insurance, housing fund; first day: death certificate, funeral, social insurance) plus the remaining paths in a collapsible list, with a link to the full library. The downloaded First-Day Action Sheet now includes every procedure matching the scenario: acceptance with the hospital scenario produced a **13,896-byte** zero-script printable sheet, up from 7,854 bytes. Entry links added on the overview checkup card, `/first-day` header, `/quick-check` report, and dedicated route `/procedures`.
+- **Tests and acceptance.** New `procedures.test.ts` (4 tests: complete/sourced metadata, scenario ordering, category filtering and provenance labels, official-only funeral/bank boundaries) and one more first-day sheet test; route accessibility gate now 19 cases; live smoke adds `/procedures` desktop and 390px mobile (24 routes). New `tools/visual/procedures.py` drives the installed 0.0.46 package: 8 cards, 6 filters, 14 HTTPS source links, 5 verified / 3 source-cited, funeral filter with hotline and official-only wording, finance filter, mobile 390/390 and zero console errors. Evidence `docs/operations/measurements/procedures-0.0.46-2026-12-25.json`, `first-day-0.0.46-2026-12-25.json`; screenshots `docs/assets/screenshots/0.0.46/`.
+
+### Changed
+
+- Version 0.0.46; contracts stay at 67 commands / 23 tools / 87 schemas / 21 error codes; schema v22 / 34 tables. Procedure catalog is static frontend data; no backend command or database change.
+- Bundle budgets raised for the catalog and page: route 40 → 44 KB, JS gzip 178 → 190 KB, CSS 36 → 38 KB, total 214 → 228 KB (entry 131.97/134 KB unchanged). `tools/verify.sh` compiles `tools/visual/procedures.py`.
+- Both READMEs gain the 0.0.46 screenshot table and feature bullet.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **242 Rust + 138 Web tests in 25 files**, fmt/clippy/typecheck/build clean; budgets OK (entry 131.97/134 KB, vendor 101.83/130 KB, max route 39.44/44 KB FirstDayView, JS gzip 185.07/190 KB, CSS 36.21/38 KB, total 221.28/228 KB).
+- Real Chromium on the installed archive: `/procedures` shows 8 cards, 6 category filters, **14 HTTPS official source links**, 5 cards marked `已核对官方来源`, 3 `已标注来源，待逐项核实`; filtering to 身后事 yields the single funeral card with 0768-6701347, official-only wording and `chaozhou.gov.cn` sources; 390px scrollWidth = 390; zero console errors.
+- `/first-day` on the same installed archive: phone scenario shows mobile / WeChat-Alipay / bank procedure cards; first-day scenario shows death certificate / funeral / social insurance top three plus 5 more; downloaded **13,896-byte** sheet contains official procedure paths, no commercial wording, 0 `<script>` tags and print CSS.
+- Live Chromium smoke **24/24 PASS** on the installed package (adds `/procedures` desktop and mobile), axe 0 violations, zero page/API errors and no horizontal overflow (`docs/operations/measurements/live-browser-0.0.46-2026-12-25.json`).
+- Archive: `packages/digilegacy-0.0.46-linux-x86_64.tar.gz` (sha256 `6e4c50967c45733e78365a9919c1c2dfcd7133c4f514600ddcf475e4b55b7a02`; sidecar `.sha256` authoritative); clean-host drill **14/14 PASS** (`docs/operations/measurements/install-0.0.46-2026-12-25.json`).
+
+### Boundary
+
+- Procedure cards are official-entry indexes and document/order reminders, not legal advice, official promises or a full national guide. Local windows may require different materials; the region note on each card says so.
+- Verification status is per card: `verified` means the linked official page was checked on 2026-12-26 for the cited points (some regional rules, such as Chaozhou housing fund/funeral contacts, apply locally); `source_cited` means official rules/portals or public official statements are linked but local materials were not item-by-item confirmed.
+- Funeral content stays strictly official-channel-only; there is no commercial “one-stop” marketplace, pricing or referral. Real-family pilot, Windows/macOS packaging and a hosted public demo remain out of scope for 0.0.46.
+
 ## [0.0.45] - 2026-12-25
 
 ### Added

@@ -20,7 +20,8 @@ python3 -m py_compile \
   tools/visual/quick_start.py \
   tools/visual/quick_check.py \
   tools/visual/drill_scenario.py \
-  tools/visual/first_day.py
+  tools/visual/first_day.py \
+  tools/visual/procedures.py
 
 echo "== rust =="
 cargo fmt --all -- --check

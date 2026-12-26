@@ -837,5 +837,7 @@
   "drills.scene.general.task3": "Write down where they got stuck; fix only that next",
   "nav.firstDay": "First-day path",
   "overview.demo.firstDayLink": "What to do first in an emergency? First-day action path →",
-  "overview.checkup.firstDayLink": "Build the first-day path from real assets →"
+  "overview.checkup.firstDayLink": "Build the first-day path from real assets →",
+  "nav.procedures": "Official procedure paths",
+  "overview.checkup.proceduresLink": "Official procedure paths →"
 }

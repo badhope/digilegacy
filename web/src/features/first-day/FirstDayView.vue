@@ -20,6 +20,12 @@ import {
 } from "./model";
 import { buildFirstDayPackHtml, firstDayPackFileName } from "./firstDayPack";
 import { useFirstDayI18n } from "./messages";
+import {
+  proceduresForScenario,
+  procedureProvenanceLabel,
+  procedureProvenanceTone,
+  type ProcedureCard,
+} from "@/features/procedures/catalog";
 
 const router = useRouter();
 const { locale } = useI18n();
@@ -61,6 +67,10 @@ const hasData = computed(
 const todaySteps = computed(() =>
   [1, 2, 3, 4, 5].map((index) => tf(`firstDay.today.${scenario.value}.${index}`)),
 );
+
+const scenarioProcedures = computed<ProcedureCard[]>(() => proceduresForScenario(scenario.value));
+const topProcedures = computed(() => scenarioProcedures.value.slice(0, 3));
+const restProcedures = computed(() => scenarioProcedures.value.slice(3));
 
 const warningKeys: Record<FirstDayGap, string> = {
   no_holder: "firstDay.warn.noHolder",
@@ -157,7 +167,11 @@ function downloadHtml(html: string, fileName: string) {
 }
 
 function downloadSheet() {
-  const html = buildFirstDayPackHtml({ plan: plan.value, todaySteps: todaySteps.value });
+  const html = buildFirstDayPackHtml({
+    plan: plan.value,
+    todaySteps: todaySteps.value,
+    procedures: scenarioProcedures.value,
+  });
   downloadHtml(html, firstDayPackFileName(scenario.value));
   downloadNotice.value = tf("firstDay.download.notice");
 }
@@ -173,6 +187,10 @@ onMounted(load);
       :description="tf('firstDay.description')"
     >
       <template #actions>
+        <AppButton variant="ghost" @click="router.push('/procedures')">
+          <AppIcon name="arrow-right" :size="15" />
+          {{ tf("firstDay.procedures.nav") }}
+        </AppButton>
         <AppButton variant="ghost" @click="router.push('/quick-check')">
           <AppIcon name="arrow-right" :size="15" />
           {{ tf("firstDay.actions.quickCheck") }}
@@ -374,6 +392,68 @@ onMounted(load);
             <span>{{ step }}</span>
           </li>
         </ol>
+      </section>
+
+      <section class="fd-section fd-procedures" aria-labelledby="fd-procedures-title">
+        <div class="fd-section-head">
+          <h2 id="fd-procedures-title">{{ tf("firstDay.procedures.title") }}</h2>
+          <p>{{ tf("firstDay.procedures.subtitle") }}</p>
+        </div>
+        <p class="fd-proc-notice">{{ tf("firstDay.procedures.notice") }}</p>
+        <div class="fd-proc-list">
+          <article v-for="proc in topProcedures" :key="proc.id" class="fd-proc">
+            <header class="fd-proc-head">
+              <h3>{{ proc.title }}</h3>
+              <StatusPill :tone="procedureProvenanceTone(proc.provenance)" :label="procedureProvenanceLabel(proc.provenance)" />
+            </header>
+            <p class="fd-proc-summary">{{ proc.summary }}</p>
+            <ol class="fd-proc-steps">
+              <li v-for="(step, index) in proc.steps" :key="index">
+                <span class="fd-proc-step-num">{{ index + 1 }}</span>
+                <span>{{ step }}</span>
+              </li>
+            </ol>
+            <dl class="fd-proc-facts">
+              <div>
+                <dt>{{ tf("firstDay.procedures.materials") }}</dt>
+                <dd>{{ proc.materials }}</dd>
+              </div>
+              <div>
+                <dt>{{ tf("firstDay.procedures.entry") }}</dt>
+                <dd>{{ proc.officialEntry }}</dd>
+              </div>
+              <div>
+                <dt>{{ tf("firstDay.procedures.hotline") }}</dt>
+                <dd>{{ proc.hotline }}</dd>
+              </div>
+              <div>
+                <dt>{{ tf("firstDay.procedures.verifiedAt") }}</dt>
+                <dd>{{ proc.verifiedAt }}</dd>
+              </div>
+            </dl>
+            <div class="fd-proc-sources">
+              <span>{{ tf("firstDay.procedures.sources") }}</span>
+              <a
+                v-for="source in proc.sources"
+                :key="source.url"
+                :href="source.url"
+                target="_blank"
+                rel="noopener noreferrer"
+              >{{ source.title }} ↗</a>
+            </div>
+            <p class="fd-proc-region"><AppIcon name="alert" :size="15" /><span>{{ proc.regionNote }}</span></p>
+          </article>
+        </div>
+        <details v-if="restProcedures.length" class="fd-more">
+          <summary>{{ tf("firstDay.procedures.more", { count: restProcedures.length }) }}</summary>
+          <ul class="fd-rest-procs">
+            <li v-for="proc in restProcedures" :key="proc.id">
+              <strong>{{ proc.title }}</strong>
+              <span>{{ proc.hotline }}</span>
+            </li>
+          </ul>
+        </details>
+        <RouterLink class="fd-all-procedures" to="/procedures">{{ tf("firstDay.procedures.all") }} →</RouterLink>
       </section>
 
       <section class="fd-actions" aria-label="导出与下一步">
@@ -919,6 +999,176 @@ onMounted(load);
   font-weight: 600;
 }
 
+.fd-proc-notice {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.fd-proc-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.fd-proc {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.fd-proc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fd-proc-head h3 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.fd-proc-summary {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.fd-proc-steps {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-proc-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.fd-proc-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 23px;
+  height: 23px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.fd-proc-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.fd-proc-facts div {
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.fd-proc-facts dt {
+  color: var(--muted-strong);
+  font-size: 12px;
+}
+
+.fd-proc-facts dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.fd-proc-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.fd-proc-sources span {
+  color: var(--muted-strong);
+  flex-shrink: 0;
+}
+
+.fd-proc-sources a {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  word-break: break-word;
+}
+
+.fd-proc-region {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 10px 0 0;
+  color: var(--muted-strong);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.fd-proc-region :deep(svg) {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--clay);
+}
+
+.fd-rest-procs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0 16px 14px;
+  list-style: none;
+}
+
+.fd-rest-procs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.fd-rest-procs span {
+  color: var(--muted-strong);
+  text-align: right;
+}
+
+.fd-all-procedures {
+  display: inline-block;
+  margin-top: 14px;
+  color: var(--accent-strong);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 .fd-actions {
   margin-top: 20px;
   padding: clamp(20px, 2.4vw, 28px);
@@ -959,7 +1209,8 @@ onMounted(load);
 
 @media (max-width: 600px) {
   .fd-skeleton-grid,
-  .fd-facts {
+  .fd-facts,
+  .fd-proc-facts {
     grid-template-columns: 1fr;
   }
 

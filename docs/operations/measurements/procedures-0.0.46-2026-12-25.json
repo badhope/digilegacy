@@ -1,0 +1,50 @@
+{
+  "version": "0.0.46",
+  "base": "http://127.0.0.1:8796",
+  "capturedAt": "2026-12-26T04:36:23.777482+00:00",
+  "page": {
+    "title": "政务、金融与身后事：先找对门，再跑一趟",
+    "cardCount": 8,
+    "filterCount": 6,
+    "notice": "先说清楚：这里只做官方入口索引与办事顺序提示，不卖殡葬套餐、不做收费代办、不接商业“一条龙”。政策与窗口材料会变，出发前请拨官方电话确认。\n共 8 条 · 核对日期 2026-12-26",
+    "verifiedCount": 5,
+    "citedCount": 3,
+    "printButton": true,
+    "sourceLinkCount": 14,
+    "allSourcesHttps": true,
+    "hasChaozhouFuneralLink": true,
+    "titles": [
+      "死亡证明与户籍注销",
+      "民政与殡仪馆官方入口",
+      "社保、医保与养老金",
+      "住房公积金",
+      "银行存款与存单",
+      "手机号与运营商",
+      "微信零钱与支付宝余额",
+      "继承公证与法律咨询"
+    ]
+  },
+  "funeralFilter": {
+    "cardCount": 1,
+    "title": "民政与殡仪馆官方入口",
+    "hasHotline": true,
+    "hasOfficialOnly": true,
+    "hasSource": true
+  },
+  "financeFilter": {
+    "cardCount": 2,
+    "titles": [
+      "住房公积金",
+      "银行存款与存单"
+    ]
+  },
+  "allAgainCount": 8,
+  "mobile": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "cardCount": 8,
+    "filterCount": 6
+  },
+  "consoleErrors": [],
+  "pass": true
+}

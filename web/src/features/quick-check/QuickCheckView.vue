@@ -449,6 +449,9 @@ async function saveAndGenerate() {
           <button type="button" class="visual-link" @click="router.push('/first-day')">
             用真实资产排出第一天行动路径 →
           </button>
+          <button type="button" class="visual-link" @click="router.push('/procedures')">
+            查看官方办理路径（政务 / 身后事）→
+          </button>
           <button v-if="!hasWriteToken" type="button" class="visual-link" @click="router.push('/settings/security')">
             去设置连接本机写令牌
           </button>

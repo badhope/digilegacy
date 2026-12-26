@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Asset, AssetKind, Heir, Policy } from "@/platform/types";
 import { buildFirstDayPlan, matchPolicy, scenarioPriorityRank } from "./model";
 import { buildFirstDayPackHtml, escapeHtml, firstDayPackFileName } from "./firstDayPack";
+import { proceduresForScenario } from "@/features/procedures/catalog";
 
 function asset(overrides: Partial<Asset> & { id: string; name: string; kind: AssetKind }): Asset {
   return {
@@ -181,6 +182,30 @@ describe("first-day action sheet HTML", () => {
     expect(html).not.toContain("javascript:alert");
     expect(html).toContain("未核实，以官方为准");
     expect(escapeHtml(`a&b"c'<d>`)).toBe("a&amp;b&quot;c&#39;&lt;d&gt;");
+  });
+
+  it("includes scenario-ordered official procedure cards in the sheet", () => {
+    const plan = buildFirstDayPlan({
+      scenario: "hospital",
+      holderName: "林建国",
+      heirs: [],
+      assets: [],
+      policies: [],
+    });
+    const html = buildFirstDayPackHtml({
+      plan,
+      todaySteps: ["先打银行官方客服"],
+      procedures: proceduresForScenario("hospital"),
+      generatedAt: new Date("2026-12-26T09:30:00"),
+    });
+    expect(html).toContain("官方办理路径");
+    expect(html).toContain("银行存款与存单");
+    expect(html).toContain("社保、医保与养老金");
+    expect(html).toContain("住房公积金");
+    expect(html).toContain("不推荐商业“一条龙”");
+    expect(html).toContain("官方电话");
+    expect(html).toContain("核对日期");
+    expect(html.toLowerCase().split("<script").length - 1).toBe(0);
   });
 
   it("names the sheet by scenario and sanitizes unknown values", () => {

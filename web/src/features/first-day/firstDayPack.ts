@@ -1,4 +1,5 @@
 import type { FirstDayPlan, FirstDayScenario } from "./model";
+import type { ProcedureCard } from "@/features/procedures/catalog";
 
 const SCENARIO_ZH: Record<FirstDayScenario, string> = {
   phone_unreachable: "联系不上爸妈",
@@ -37,6 +38,7 @@ function formatDate(date: Date): string {
 export interface FirstDayPackInput {
   plan: FirstDayPlan;
   todaySteps: string[];
+  procedures?: ProcedureCard[];
   generatedAt?: Date;
 }
 
@@ -46,7 +48,7 @@ export function firstDayPackFileName(scenario: FirstDayScenario, date = new Date
 }
 
 export function buildFirstDayPackHtml(input: FirstDayPackInput): string {
-  const { plan, todaySteps } = input;
+  const { plan, todaySteps, procedures = [] } = input;
   const now = input.generatedAt ?? new Date();
   const holder = plan.holderName || "你家的";
   const scenario = SCENARIO_ZH[plan.scenario] ?? SCENARIO_ZH.hospital;
@@ -102,6 +104,28 @@ export function buildFirstDayPackHtml(input: FirstDayPackInput): string {
     ? todaySteps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")
     : "<li>打开交接包，先联系主要执行人。</li>";
 
+  const procedureRows = procedures
+    .map((proc, index) => {
+      const sourceLinks = proc.sources
+        .map((source) => safeUrl(source.url))
+        .filter(Boolean)
+        .map((url) => `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`)
+        .join(" · ");
+      const procSteps = proc.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("");
+      return `<li class="procedure">
+  <div class="row-head"><span class="rank">${String(index + 1).padStart(2, "0")}</span><strong>${escapeHtml(proc.title)}</strong><span class="tag">${escapeHtml(PROVENANCE_ZH[proc.provenance] ?? PROVENANCE_ZH.unverified)}</span></div>
+  <div class="proc-summary">${escapeHtml(proc.summary)}</div>
+  <ol class="proc-steps">${procSteps}</ol>
+  <div class="meta"><strong>可能需要带：</strong>${escapeHtml(proc.materials)}</div>
+  <div class="meta"><strong>去哪办：</strong>${escapeHtml(proc.officialEntry)}</div>
+  <div class="meta"><strong>官方电话：</strong>${escapeHtml(proc.hotline)}</div>
+  <div class="meta"><strong>核对日期：</strong>${escapeHtml(proc.verifiedAt)}</div>
+  <div class="meta">${escapeHtml(proc.regionNote)}</div>
+  ${sourceLinks ? `<div class="meta"><strong>官方来源：</strong>${sourceLinks}</div>` : ""}
+</li>`;
+    })
+    .join("");
+
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -129,6 +153,9 @@ li, .policy{border:1px solid var(--line);border-radius:10px;padding:12px 14px;ba
 .policy-head{font-weight:700;color:var(--ink);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .muted{color:var(--muted)}
 ol{padding-left:22px;margin:0;display:grid;gap:8px;font-size:15px}
+.procedure{margin-top:10px;background:#fff}
+.proc-summary{font-size:14px;margin:4px 0 8px;color:var(--ink)}
+.proc-steps{font-size:13px;gap:5px;padding-left:20px;color:var(--ink-soft);margin-bottom:8px}
 footer{margin-top:24px;border-top:1px solid var(--line);padding-top:12px;color:var(--muted);font-size:12px}
 a{color:var(--accent);word-break:break-all}
 @media print{body{background:#fff}main{padding:0;max-width:none}li{break-inside:avoid}}
@@ -148,7 +175,8 @@ a{color:var(--accent);word-break:break-all}
 <ul>${assetRows}</ul>
 <h2>今天先做这几件事</h2>
 <ol>${steps}</ol>
-<footer>只保存这份文件，不保存密码、验证码或私钥；政策库条目请以官方客服最新要求为准。</footer>
+${procedureRows ? `<h2>官方办理路径</h2><p class="sub">只列官方渠道与来源，不推荐商业“一条龙”，不做收费代办；政策会变，办理前先拨官方电话确认。</p><ul>${procedureRows}</ul>` : ""}
+<footer>只保存这份文件，不保存密码、验证码或私钥；政策库与官方路径请以官方客服最新要求为准。</footer>
 </main>
 </body>
 </html>`;
