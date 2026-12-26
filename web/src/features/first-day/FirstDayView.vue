@@ -10,6 +10,7 @@ import SkeletonBlock from "@/shared/ui/SkeletonBlock.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import { assetKindLabel } from "@/features/assets/model";
 import { platformClient } from "@/platform/client";
+import { saveText } from "@/platform/download";
 import { useI18n } from "@/platform/i18n";
 import type { Asset, Heir, Locale, Policy } from "@/platform/types";
 import {
@@ -156,15 +157,7 @@ async function load() {
 }
 
 function downloadHtml(html: string, fileName: string) {
-  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  saveText(html, fileName);
 }
 
 function downloadSheet() {

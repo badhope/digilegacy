@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.0.48] - 2026-12-26
+
+### Added
+
+- **Real Windows portable package.** `packages/digilegacy-0.0.48-windows-x86_64.zip` contains cross-compiled `digilegacy-server.exe`, `digilegacy-cli.exe` and `digilegacy-mcp.exe` (PE32+ x86_64, no bundled MinGW runtime DLLs — only Windows system DLLs including UCRT), the full built Web console, content, operations docs, and `Start-DigiLegacy.cmd` / `Stop-DigiLegacy.cmd` plus PowerShell scripts. The launcher keeps data under `%LOCALAPPDATA%\DigiLegacy` (override with `DIGILEGACY_HOME`), generates a random write token in `etc\config.json`, binds `127.0.0.1:8787` (next free port up to 8810), starts the real server, polls `/api/v1/health`, then opens `http://127.0.0.1:<port>/#token=<token>`. `tools/package/build_windows.sh` rebuilds the zip and SHA-256 sidecar.
+- **Real Android APK with embedded server.** `packages/digilegacy-0.0.48-android-arm64.apk` (7.1 MB, `com.badhope.digilegacy`, versionCode 48, minSdk 24, targetSdk 34, arm64-v8a, v2/v3 signed with a local keystore kept out of git) bundles the real arm64 `libdigilegacy_server.so` and Web console. `MainActivity` is a dependency-free Java shell: **本机模式** starts the embedded server on a random loopback port with a random write token and opens the real console in a WebView; **服务器模式** connects to a Windows/Linux LAN or HTTPS server; family receive links (`/family/<token>` or full URL) open directly; Downloads are saved to `下载/DigiLegacy/`; back navigates WebView history; external links open in the system browser. Only `INTERNET` permission is requested. `platforms/android/` holds the manifest, resources, Java source and `tools/package/build_android.sh`.
+- **Web → Android download bridge.** New `web/src/platform/download.ts` prefers `window.DigiLegacyAndroid.saveBase64(name, mime, base64)` when present and falls back to the normal anchor download in browsers. First-day action sheets, quick-check emergency card/full pack, JSON backups and asset attachments now go through `saveBlob` / `saveText`, so the Android WebView receives real file bytes instead of ignoring blob downloads. `web/src/platform/download.test.ts` adds 3 unit tests for base64 conversion, Android priority and fallback.
+- **Operations docs.** `docs/operations/DESKTOP-ANDROID.md` documents usage, security boundaries, launcher behavior and build commands for both packages.
+
+### Changed
+
+- Version 0.0.48; contracts unchanged (67 commands / 23 tools / 87 schemas / 21 error codes); schema v22 / 34 tables unchanged.
+- Bundle budget unchanged within limits: JS gzip 189.65/190 KB, CSS gzip 36.37/38 KB, total 226.03/228 KB (new lazy `download` chunk).
+- `tools/verify.sh` covers the new Web download tests automatically; no new Python files required compilation.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **242 Rust + 143 Web tests** (26 Web files; new `download.test.ts` 3 pass), fmt/clippy/typecheck/build clean; budgets OK — entry 133.79/134 KB, vendor 101.83/130 KB, max route 41.33/44 KB (FirstDayView), JS gzip 189.65/190 KB, CSS 36.37/38 KB, total 226.03/228 KB.
+- **Android build artifacts:** `build_android.sh` exit 0; `aapt2 dump badging` confirms package `com.badhope.digilegacy`, versionCode 48 / versionName 0.0.48, minSdk 24, targetSdk 34, only `INTERNET` permission, native-code `arm64-v8a`; `apksigner verify` reports v2 and v3 valid; APK contains `classes.dex` (35 KB), `lib/arm64-v8a/libdigilegacy_server.so` (ELF AArch64 PIE, 19 MB, interpreter `/system/bin/linker64`, NEEDED only `libdl/liblog/libm/libc`), Web index/assets, and the `DigiLegacyAndroid` bridge chunk; `packages/digilegacy-0.0.48-android-arm64.apk.sha256` records the digest.
+- **Windows real execution (Wine 8.0.2, not a re-implementation):** the actual `.exe` binaries ran with the built Web console: `digilegacy-server.exe` served `/api/v1/health` returning `version 0.0.48`, schema 22, 34 tables, 67 contracts; real Chromium live smoke **24/24 PASS** (`docs/operations/measurements/windows-wine-live-0.0.48-2026-12-26.json`); real quick-check write flow PASS with no console errors (`docs/operations/measurements/windows-wine-quick-check-0.0.48-2026-12-26.json`); `digilegacy-cli.exe health` printed `ok · schema 22 · 34 tables`; `digilegacy-mcp.exe` answered JSON-RPC `initialize` with serverInfo `digilegacy-mcp` version `0.0.48`. PowerShell launcher syntax passed under pwsh 7 and its start/health/stop logic was exercised earlier with the same env contract; Windows-only `cmd`/PowerShell double-click path is not executed in this Linux environment (see Boundary).
+- **Android static verification:** APK built and signed; no Android device/emulator (no `/dev/kvm`) was available, so on-device install/launch/WebView file-save are not claimed.
+
+### Boundary
+
+- Android APK is arm64-v8a only and locally signed; it was not installed on a physical phone or emulator in this environment, so the embedded server startup and WebView bridge are verified by build artifacts, unit tests and host-side equivalents, not by a device run. Release signing for an app store still requires the owner's own keystore.
+- Windows executables are not commercially code-signed (SmartScreen may warn), target Windows 10/11 x64 (UCRT), and were executed under Wine 8 rather than on a native Windows desktop; native `.cmd`/PowerShell double-click, Windows Defender and browser default-open behavior still need one manual pass on a real Windows PC.
+- Windows default bind remains loopback only; public family links still need an HTTPS reverse proxy and `publicUrl`.
+- Browser/desktop/Android packages contain no telemetry or ad SDKs; data stays local unless the user configures a server/public URL.
+
 ## [0.0.47] - 2026-12-26
 
 ### Added

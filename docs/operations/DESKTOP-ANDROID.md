@@ -1,0 +1,78 @@
+# Windows 与 Android 安装包（0.0.48）
+
+这两个包是真实的客户端/服务端构建，不是 mock 演示站：
+
+- **Windows 便携包**（`digilegacy-<ver>-windows-x86_64.zip`）：包含 `digilegacy-server.exe`、`digilegacy-cli.exe`、`digilegacy-mcp.exe`、完整 Web 控制台与一键启动脚本；在本机启动真实 API、真实加密库，并用默认浏览器打开。
+- **Android APK**（`digilegacy-<ver>-android-arm64.apk`）：内置真实 `digilegacy-server`（arm64-v8a，作为 native lib 打包）与 WebView 外壳；首次可「一键开始（本机离线使用）」，在手机上启动本地服务并打开真实 Web 控制台；也可以「连接电脑/服务器」或「打开家人领取链接」。
+
+## Windows 使用
+
+1. 解压 zip，保持目录完整。要求 Windows 10/11 x64（可执行文件只依赖系统 DLL 与 UCRT，不捆绑 MinGW 运行库）。
+2. 双击 `Start-DigiLegacy.cmd`。PowerShell 脚本会：
+   - 在 `%LOCALAPPDATA%\DigiLegacy`（可用 `DIGILEGACY_HOME` 覆盖）创建 `data`、`etc`、`logs`、`run`；
+   - 首次生成 32 字节随机写令牌与 `etc\config.json`；
+   - 默认绑定 `127.0.0.1:8787`，若端口被占用则顺延到 8810；
+   - 启动 `bin\digilegacy-server.exe`，轮询 `/api/v1/health`，就绪后打开 `http://127.0.0.1:<port>/#token=<token>`。
+3. `Stop-DigiLegacy.cmd` 按 PID 文件停止服务，数据保留。
+4. 需要异地家人领取时，自行配置 HTTPS 反代并在 `etc\config.json` 填 `publicUrl`；默认只监听回环地址。
+
+安全边界：
+- 未做商业代码签名，Windows Defender SmartScreen 可能提示「仍要运行」。
+- 写令牌在 `etc\config.json` 明文保存（用户目录、仅本机）；不要截图或转发带 `#token` 的地址。
+- 数据目录不自动备份；卸载/换机前在「设置 → 安全与数据」下载检查点/备份 JSON，或保留整个 `%LOCALAPPDATA%\DigiLegacy`。
+
+构建：
+```bash
+# 需要 llvm-mingw（x86_64 Windows GNU target）与 Rust target x86_64-pc-windows-gnu
+cargo build --release --target x86_64-pc-windows-gnu -p digilegacy-server -p digilegacy-cli -p digilegacy-mcp
+(cd web && npm run build)
+./tools/package/build_windows.sh
+```
+
+## Android 使用
+
+### 本机模式（默认推荐，离线可用）
+1. 首次打开点「一键开始（本机离线使用）」。
+2. App 把内置的 `libdigilegacy_server.so` 作为本地服务启动在 `127.0.0.1:<随机空闲端口>`，数据库与密钥放在应用私有目录，首次约 2–5 秒、之后约 1–2 秒。
+3. 之后即可使用完整控制台：2 分钟体检、资产、家人演练、第一天路径、14 条官方路径、离线家庭交接包等。
+4. 下载的离线家庭交接包、第一天行动单、2 分钟体检应急行动卡、备份 JSON 与附件会保存到 **下载/DigiLegacy/**（Android 10+）；Android 7–9 保存在应用外部下载目录。
+5. 本机模式的自动触发/签到只在本应用运行时有效；需要长期在线或发家人领取链接，请用 Windows/Linux 服务器模式，或导出离线家庭交接包当面/加密交付。
+
+### 服务器模式
+- 填入 Windows/Linux 上的 DigiLegacy 地址（如 `http://192.168.1.10:8787` 或 HTTPS 域名），可选填本机写令牌。
+- 同一局域网可用 `http://`（App 已允许 cleartext）；公网请用 HTTPS 反代。
+- 家人可直接粘贴 `/family/<token>` 或完整领取链接打开；不需要写令牌。
+
+### 边界与构建
+- APK 只有 `arm64-v8a`（绝大多数 2017 年后的 Android 手机）；`minSdkVersion 24`、`targetSdkVersion 34`。
+- 本机服务随 App 进程退出而停止；卸载 App 会删除本机数据，请先导出离线包。
+- APK 使用本地自签名密钥（`build/android-signing/`，不入库），不是应用商店发布签名。
+- 无统计/广告 SDK；只申请 `INTERNET` 权限；WebView 禁止 file/content 访问；外部链接用系统浏览器打开。
+- 构建：
+```bash
+# 需要 Android SDK build-tools 35.0.0 + platform android-35、JDK 17、Android NDK r27c、Rust target aarch64-linux-android
+cargo build --release --target aarch64-linux-android -p digilegacy-server
+(cd web && npm run build)
+./tools/package/build_android.sh
+```
+
+## 验证记录（0.0.48，2026-12-26）
+
+**Android APK**
+
+- 产物：`packages/digilegacy-0.0.48-android-arm64.apk`（7.1 MB），SHA-256 `2c2b1d0e786aeb7a37e67920b23aa7083ae381754ba1867f6e7d3ab2c6e56653`（以同名 `.sha256` 为准）。
+- `aapt2 dump badging`：`com.badhope.digilegacy`，versionCode 48 / versionName 0.0.48，minSdk 24，targetSdk 34，仅 `android.permission.INTERNET`，`native-code: arm64-v8a`。
+- `apksigner verify`：v2、v3 签名均通过；签名证书 `CN=DigiLegacy Local Build, O=badhope, C=CN`，SHA-256 `bcf6886baed332177d08df69a310c4e1d511065ce56e9062c7403cc3c2aceb00`（本地签名，非商店正式签名）。
+- APK 内含：`classes.dex`（35,100 字节）、`lib/arm64-v8a/libdigilegacy_server.so`（19 MB，ELF AArch64 PIE，interpreter `/system/bin/linker64`，仅依赖 `libdl.so/liblog.so/libm.so/libc.so`）、`assets/web/index.html` 及构建好的 JS/CSS chunk（含 `DigiLegacyAndroid` 桥的懒加载 `download` chunk）。
+- 宿主侧验证：`download.test.ts` 3 条通过（base64 分块转换、优先 Android 桥、无桥回退 anchor），`npm run typecheck` / `npm run build` / `web-budget` 通过。
+- **未验证：**当前 Linux 环境没有 Android 设备、模拟器或 `/dev/kvm`，因此尚未做真机安装、内嵌服务启动、WebView 下载保存与返回键实测；这些必须在真机上补一次验收。
+
+**Windows 便携包**
+
+- 产物：`packages/digilegacy-0.0.48-windows-x86_64.zip`（23 MB），SHA-256 见同名 `.sha256` 文件。
+- 交叉编译产物（llvm-mingw，PE32+ x86_64）：`digilegacy-server.exe`（22 MB）、`digilegacy-cli.exe`（20 MB）、`digilegacy-mcp.exe`（19 MB）；`llvm-objdump -p` 显示只导入 Windows 系统 DLL（`kernel32/advapi32/bcrypt/crypt32/ncrypt/ntdll/secur32/USER32/USERENV/ws2_32` 与 `api-ms-win-crt-*`），无 `libgcc`/`libwinpthread` 等额外运行库。
+- Wine 8.0.2 真实执行（不是 mock 服务）：解压后的 `bin/digilegacy-server.exe` 通过环境变量指向包内 `web/`，`/api/v1/health` 返回 `version 0.0.48`、`schemaVersion 22`、`tables 34`、`contracts 67`，`/` 返回控制台标题、`/procedures` 返回 200；真实 Chromium 冒烟 **24/24 PASS**（`docs/operations/measurements/windows-wine-live-0.0.48-2026-12-26.json`）；真实 2 分钟体检写库与导出流程通过（`docs/operations/measurements/windows-wine-quick-check-0.0.48-2026-12-26.json`）；`digilegacy-cli.exe health` 输出 `ok · schema 22 · 34 tables`；`digilegacy-mcp.exe` 对 JSON-RPC `initialize` 返回 serverInfo `digilegacy-mcp` / version `0.0.48`。
+- PowerShell 7 语法检查通过；`Start-DigiLegacy.ps1` / `Stop-DigiLegacy.ps1` 的启动、健康轮询与 PID 停止逻辑用 Linux pwsh 7 + 同环境变量契约的 Linux 服务跑通。
+- **未验证：**未在原生 Windows 10/11 桌面上双击 `Start-DigiLegacy.cmd`、未测试默认浏览器自动打开、SmartScreen/Defender 提示和系统休眠后的行为；可执行文件未做商业代码签名，公开分发时用户可能看到 SmartScreen 提示。
+
+**测试用兼容层说明：**Wine 6/8 不提供 `bcryptprimitives.dll`（Windows 10+ 系统自带），Wine 实测时临时在解压目录放入一个仅转发 `ProcessPrng` 到 `advapi32!SystemFunction036` 的本地 shim DLL（不进入 zip/APK/仓库）并已删除；真实 Windows 使用系统自带 DLL，不需要该文件。

@@ -102,3 +102,7 @@ __pycache__/
 # ---- Release build outputs (archives delivered separately) ----
 /build/
 /packages/
+
+# Cross-compiled desktop/mobile build trees
+target-win/
+target-android/

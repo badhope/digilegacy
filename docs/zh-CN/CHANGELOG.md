@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.0.48] - 2026-12-26
+
+### 新增
+
+- **真实 Windows 便携包。** `packages/digilegacy-0.0.48-windows-x86_64.zip` 包含交叉编译的真实 `digilegacy-server.exe`、`digilegacy-cli.exe`、`digilegacy-mcp.exe`（PE32+ x86_64，不捆绑 MinGW 运行库，只依赖 Windows 系统 DLL/UCRT）、完整 Web 控制台、内容库、运维文档，以及 `Start-DigiLegacy.cmd` / `Stop-DigiLegacy.cmd` 和 PowerShell 脚本。启动器把数据放在 `%LOCALAPPDATA%\DigiLegacy`（可用 `DIGILEGACY_HOME` 覆盖），首次生成随机写令牌存入 `etc\config.json`，默认绑定 `127.0.0.1:8787`（占用则顺延到 8810），启动真实服务、轮询 `/api/v1/health`，就绪后用默认浏览器打开 `http://127.0.0.1:<port>/#token=<token>`。`tools/package/build_windows.sh` 可重新生成 zip 与 SHA-256。
+- **真实 Android APK（内嵌服务端）。** `packages/digilegacy-0.0.48-android-arm64.apk`（7.1 MB，`com.badhope.digilegacy`，versionCode 48，minSdk 24，targetSdk 34，arm64-v8a，本地密钥 v2/v3 签名且密钥不入库）打包真实 arm64 `libdigilegacy_server.so` 与 Web 控制台。`MainActivity` 是零第三方依赖的 Java 外壳：**本机模式**在随机回环端口启动内嵌服务并生成随机写令牌，用 WebView 打开真实控制台；**服务器模式**连接 Windows/Linux 局域网或 HTTPS 服务；可直接打开家人领取链接（`/family/<token>` 或完整 URL）；下载文件保存到 `下载/DigiLegacy/`；返回键先走 WebView 历史；外部链接用系统浏览器打开。只申请 `INTERNET` 权限。源码在 `platforms/android/`，构建脚本 `tools/package/build_android.sh`。
+- **Web → Android 下载桥。** 新增 `web/src/platform/download.ts`：存在 `window.DigiLegacyAndroid.saveBase64(name, mime, base64)` 时优先走 Android 桥，否则回退到浏览器普通 anchor 下载。第一天行动单、2 分钟体检应急行动卡/完整离线包、JSON 备份和资产附件统一走 `saveBlob` / `saveText`，Android WebView 能拿到真实文件字节。`web/src/platform/download.test.ts` 新增 3 条单元测试。
+- **运维文档。** 新增 `docs/operations/DESKTOP-ANDROID.md`，写清 Windows/Android 使用方式、安全边界、启动器行为与构建命令。
+
+### 变更
+
+- 版本 0.0.48；契约不变（67 命令 / 23 工具 / 87 schema / 21 错误码）；schema v22 / 34 表不变。
+- 体积预算仍在限额内：JS gzip 189.65/190 KB、CSS gzip 36.37/38 KB、总计 226.03/228 KB（新增懒加载 `download` chunk）。
+
+### 验证
+
+- `./tools/verify.sh` 退出码 0：**242 Rust + 143 Web 测试**（26 个 Web 文件，新增 `download.test.ts` 3 条通过），fmt/clippy/typecheck/build 通过；预算 OK — 入口 133.79/134 KB、vendor 101.83/130 KB、最大路由 41.33/44 KB（FirstDayView）、JS gzip 189.65/190 KB、CSS 36.37/38 KB、总计 226.03/228 KB。
+- **Android 构建产物：** `build_android.sh` 退出码 0；`aapt2 dump badging` 确认包名 `com.badhope.digilegacy`、versionCode 48 / versionName 0.0.48、minSdk 24、targetSdk 34、仅 `INTERNET` 权限、native-code `arm64-v8a`；`apksigner verify` 通过 v2/v3；APK 内含 `classes.dex`（35 KB）、`lib/arm64-v8a/libdigilegacy_server.so`（ELF AArch64 PIE，19 MB，解释器 `/system/bin/linker64`，仅依赖 `libdl/liblog/libm/libc`）、Web 入口与资源、含 `DigiLegacyAndroid` 桥的 chunk；摘要见 `packages/digilegacy-0.0.48-android-arm64.apk.sha256`。
+- **Windows 真实执行（Wine 8.0.2，不是重写 mock）：** 实际 `.exe` 与构建出的 Web 控制台一起运行：`digilegacy-server.exe` 的 `/api/v1/health` 返回 `version 0.0.48`、schema 22、34 表、67 契约；真实 Chromium 冒烟 **24/24 PASS**（`docs/operations/measurements/windows-wine-live-0.0.48-2026-12-26.json`）；真实 2 分钟体检写库流程 PASS、无控制台错误（`docs/operations/measurements/windows-wine-quick-check-0.0.48-2026-12-26.json`）；`digilegacy-cli.exe health` 输出 `ok · schema 22 · 34 tables`；`digilegacy-mcp.exe` 对 JSON-RPC `initialize` 返回 serverInfo `digilegacy-mcp` 版本 `0.0.48`。PowerShell 启动器已通过 pwsh 7 语法检查，并用同一套环境变量契约完成过启动/健康检查/停止逻辑测试；本次 Linux 环境未执行 Windows 原生双击路径（见边界）。
+- **Android 静态验证：** APK 已构建并签名；当前环境没有 Android 设备/模拟器（无 `/dev/kvm`），不声称已完成真机安装、启动与 WebView 保存文件验证。
+
+### 边界
+
+- Android APK 仅 arm64-v8a，使用本地密钥签名；当前环境未在真机或模拟器安装，所以内嵌服务启动与 WebView 桥由构建产物、单元测试和主机侧等价验证支撑，不是设备实测。上架应用商店仍需自有正式签名密钥。
+- Windows 可执行文件未做商业代码签名（SmartScreen 可能提示），面向 Windows 10/11 x64（UCRT），本次在 Wine 8 中真实执行而非原生 Windows 桌面；原生 `.cmd`/PowerShell 双击、Windows Defender 与默认浏览器打开行为仍需在一台真实 Windows 电脑上手动过一遍。
+- Windows 默认仍只监听回环地址；公网家人领取链接仍需 HTTPS 反向代理并配置 `publicUrl`。
+- 桌面与 Android 包不含统计或广告 SDK；不配置服务器/公网地址时数据只在本机。
+
 ## [0.0.47] - 2026-12-26
 
 ### 新增

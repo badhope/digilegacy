@@ -1,0 +1,116 @@
+{
+  "version": "0.0.48",
+  "capturedAt": "2026-12-26T06:46:08.913393+00:00",
+  "artifacts": {
+    "android_apk": {
+      "file": "packages/digilegacy-0.0.48-android-arm64.apk",
+      "bytes": 7440696,
+      "sha256": "2c2b1d0e786aeb7a37e67920b23aa7083ae381754ba1867f6e7d3ab2c6e56653",
+      "package": "com.badhope.digilegacy",
+      "versionCode": 48,
+      "versionName": "0.0.48",
+      "minSdk": 24,
+      "targetSdk": 34,
+      "abis": [
+        "arm64-v8a"
+      ],
+      "permissions": [
+        "android.permission.INTERNET"
+      ],
+      "signatureSchemes": [
+        "v2",
+        "v3"
+      ],
+      "signerSha256": "bcf6886baed332177d08df69a310c4e1d511065ce56e9062c7403cc3c2aceb00",
+      "embeddedServer": {
+        "path": "lib/arm64-v8a/libdigilegacy_server.so",
+        "bytes": 19207160,
+        "format": "ELF 64-bit LSB pie executable ARM aarch64",
+        "interpreter": "/system/bin/linker64",
+        "needed": [
+          "libdl.so",
+          "liblog.so",
+          "libm.so",
+          "libc.so"
+        ]
+      },
+      "webAssets": {
+        "index": "assets/web/index.html",
+        "bridgeChunk": "assets/web/assets/download-NCUMTca8.js",
+        "bridgeSymbol": "DigiLegacyAndroid"
+      },
+      "classesDexBytes": 35100,
+      "buildScript": "tools/package/build_android.sh",
+      "deviceRun": "not_performed",
+      "deviceRunReason": "no Android device/emulator and no /dev/kvm in this Linux environment"
+    },
+    "windows_zip": {
+      "file": "packages/digilegacy-0.0.48-windows-x86_64.zip",
+      "bytes": 23708717,
+      "sha256": "e47f0c6590d2abacd1551beb845db2339045b349bade8a8c1430bf9bce1660a7",
+      "executables": {
+        "digilegacy-server.exe": {
+          "bytes": 23031808
+        },
+        "digilegacy-cli.exe": {
+          "bytes": 20494336
+        },
+        "digilegacy-mcp.exe": {
+          "bytes": 19223040
+        }
+      },
+      "format": "PE32+ x86_64",
+      "runtimeDependencies": "Windows system DLLs only (UCRT api-ms-win-crt-*, kernel32, advapi32, bcrypt, crypt32, ncrypt, ntdll, secur32, USER32, USERENV, ws2_32); no libgcc/libwinpthread",
+      "launcher": {
+        "start": [
+          "Start-DigiLegacy.cmd",
+          "Start-DigiLegacy.ps1"
+        ],
+        "stop": [
+          "Stop-DigiLegacy.cmd",
+          "Stop-DigiLegacy.ps1"
+        ],
+        "defaultBind": "127.0.0.1:8787",
+        "dataDir": "%LOCALAPPDATA%\\DigiLegacy",
+        "token": "random 32-byte hex in etc/config.json"
+      },
+      "wineExecution": {
+        "wineVersion": "8.0.2",
+        "note": "Wine lacks bcryptprimitives.dll; a temporary local shim DLL forwarding ProcessPrng to advapi32!SystemFunction036 was used only during Wine tests and is not included in the zip",
+        "serverHealth": {
+          "http": 200,
+          "version": "0.0.48",
+          "schemaVersion": 22,
+          "tables": 34,
+          "contracts": 67,
+          "store": "Ready",
+          "mode": "m2"
+        },
+        "packagedZipServerHealth": "verified from unzipped package (version 0.0.48, schema 22, tables 34, contracts 67); / and /procedures return 200",
+        "liveSmoke": "24/24 PASS (real Chromium; evidence docs/operations/measurements/windows-wine-live-0.0.48-2026-12-26.json)",
+        "quickCheck": "pass=true (real write flow; evidence docs/operations/measurements/windows-wine-quick-check-0.0.48-2026-12-26.json)",
+        "cliHealth": "ok · schema 22 · 34 tables",
+        "mcpInitialize": "serverInfo name=digilegacy-mcp version=0.0.48, protocolVersion=2025-06-18"
+      },
+      "nativeWindowsDesktopRun": "not_performed",
+      "nativeWindowsDesktopReason": "no native Windows host; Wine 8 was used; native double-click, default browser open, SmartScreen/Defender still need one manual pass"
+    },
+    "linux_archive": {
+      "file": "packages/digilegacy-0.0.48-linux-x86_64.tar.gz",
+      "bytes": 19670220,
+      "sha256": "528395f6f22bd4e67de1325bb8b83e33c48bb3335946d926b3390e84dbd104bd"
+    }
+  },
+  "web": {
+    "downloadTests": "3 pass (web/src/platform/download.test.ts)",
+    "typecheck": "pass",
+    "build": "pass",
+    "budget": "JS gzip 189.65/190 KB, CSS 36.37/38 KB, total 226.03/228 KB",
+    "verify": "./tools/verify.sh exit 0: 242 Rust + 143 Web tests (26 files), fmt/clippy/typecheck/build clean; budget entry 133.79/134 KB, vendor 101.83/130 KB, max route 41.33/44 KB, JS gzip 189.65/190 KB, CSS 36.37/38 KB, total 226.03/228 KB"
+  },
+  "boundaries": [
+    "Android APK arm64-v8a only, locally signed; not installed on a device/emulator in this environment",
+    "Windows exe not code-signed; executed under Wine 8, not native Windows 10/11",
+    "Public family receive links still need HTTPS reverse proxy and publicUrl"
+  ]
+}

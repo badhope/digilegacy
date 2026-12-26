@@ -7,6 +7,7 @@ import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
 import { formatDateTime } from "@/shared/format";
 import { platformClient } from "@/platform/client";
+import { saveBlob } from "@/platform/download";
 import { useResource } from "@/platform/useResource";
 import type { Attachment } from "@/platform/types";
 
@@ -118,14 +119,7 @@ async function download(item: Attachment) {
     }
     const bytes = fromBase64(envelope.data.contentBase64);
     const blob = new Blob([bytes as BlobPart], { type: envelope.data.mime || "application/octet-stream" });
-    const href = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = href;
-    link.download = envelope.data.name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(href);
+    saveBlob(blob, envelope.data.name);
     notice.value = t("attachment.downloaded", { name: envelope.data.name });
   } catch (cause) {
     actionError.value = cause instanceof Error ? cause.message : t("attachment.failed");

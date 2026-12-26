@@ -6,6 +6,7 @@ import AppIcon from "@/shared/icons/AppIcon.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
 import ProgressRing from "@/shared/ui/ProgressRing.vue";
 import { platformClient } from "@/platform/client";
+import { saveBlob, saveText } from "@/platform/download";
 import { useI18n } from "@/platform/i18n";
 import type { AssetMutationInput, JobDetail } from "@/platform/types";
 import { EMPTY_QUICK_ANSWERS, evaluateQuickCheck, presenceLabel, credentialLabel, contactLabel, drillLabel, type QuickAnswers } from "./model";
@@ -148,15 +149,7 @@ function restart() {
 }
 
 function downloadHtml(html: string, fileName: string) {
-  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  saveText(html, fileName);
 }
 
 function downloadFirstDayPack() {
@@ -276,12 +269,10 @@ async function saveAndGenerate() {
       result = { ...result, ...(job.result as Partial<typeof result>) };
     }
     if (!result.downloadUrl) throw new Error("离线交接包没有返回下载地址，请到交付页查看。");
-    const anchor = document.createElement("a");
-    anchor.href = platformClient.exportUrl(result.downloadUrl);
-    anchor.download = result.fileName || "digilegacy-handoff.html";
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
+    const response = await fetch(platformClient.exportUrl(result.downloadUrl));
+    if (!response.ok) throw new Error("下载离线交接包失败，请稍后重试。");
+    const blob = await response.blob();
+    saveBlob(blob, result.fileName || "digilegacy-handoff.html");
     saveState.value = "saved";
     saveMessage.value = "已保存到你的交接计划，并生成完整离线家庭交接包；触发链可在规划页继续开启。";
   } catch (cause) {

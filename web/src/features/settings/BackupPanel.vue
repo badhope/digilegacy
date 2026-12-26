@@ -7,6 +7,7 @@ import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
 import { formatDateTime } from "@/shared/format";
 import { platformClient } from "@/platform/client";
+import { saveBlob } from "@/platform/download";
 import { useResource } from "@/platform/useResource";
 import type { Checkpoint, CheckpointRestore } from "@/platform/types";
 import { loadCheckpoints } from "./api";
@@ -100,14 +101,7 @@ async function exportCheckpoint(item: Checkpoint) {
       return;
     }
     const blob = new Blob([JSON.stringify(envelope.data, null, 2)], { type: "application/json" });
-    const href = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = href;
-    link.download = envelope.data.fileName || `digilegacy-${item.id}.backup.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(href);
+    saveBlob(blob, envelope.data.fileName || `digilegacy-${item.id}.backup.json`);
     notice.value = t("backup.exported", { name: envelope.data.fileName });
   } catch (cause) {
     actionError.value = cause instanceof Error ? cause.message : t("backup.failed");
