@@ -149,7 +149,7 @@ async function remove(item: Attachment) {
 </script>
 
 <template>
-  <SectionCard :title="t('attachment.title')" :subtitle="t('attachment.subtitle')">
+  <SectionCard id="asset-attachments" :title="t('attachment.title')" :subtitle="t('attachment.subtitle')">
     <template #action>
       <StatusPill tone="ready" :label="t('attachment.count', { count })" />
     </template>

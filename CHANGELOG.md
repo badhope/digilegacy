@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.0.49] - 2026-12-26
+
+### Added
+
+- **Official platform entries + authorization boundary (assets).** Asset cards now show an **Official** chip for recognised platforms; asset detail shows a panel with a direct official-site link, what to do there, and an expandable boundary note explaining why one-tap auto-read of balances/chats/deposits is not possible. The asset editor shows an inline official-entry hint when a known platform is typed, and `/assets/discover` suggestion cards get their own official link without changing selection. The directory covers 7 high-frequency platforms (WeChat, Alipay, Bank of China, iCloud, Alibaba Cloud, National Social Insurance Public Service Platform, QQ Mail) with minimal alias matching; mixed values such as `微信 / 支付宝 / 运营商` deliberately resolve to no single link. Links open in a new tab (`rel="noopener noreferrer"`) and Android WebView now enables multiple-window handling that routes `target="_blank"` official links to the system browser. Guide steps and panel copy load from same-origin `/platform-guides.json`, keeping the JS chunk at 1.6 KB gzip. `platformLinks.test.ts` adds 4 tests (matching, mixed/unknown refusals, HTTPS/unique ids, normalization).
+- **No proxy login, no scraping by design.** WeChat/Alipay OAuth (where available) returns only identity/nickname/avatar, not wallet, bills, chats or deposits; banks, carriers and social insurance expose no general personal-asset API to individual developers. DigiLegacy never asks for platform passwords, SMS codes or cookies; users check/export on the official platform and may upload the official export encrypted under Attachments.
+- **Responsive overflow fixes across 320–1440 px.** Hidden the redundant topbar breadcrumb on ≤520 px (it was clipped to a few pixels on phones); wrapped the `/procedures` notice count; removed fixed-width form overflow in `/automation/runs/new`; fixed the `/settings` grid track to `minmax(0, 1fr)`; anchored the asset add menu to the button's left edge on phones; made run-detail JSON/step cards wrap and constrain width; rebuilt the tools directory toolbar/cards for narrow screens; constrained asset card grids and long unbroken names/platforms; allowed the security "last backup" row timestamp to wrap; added `overflow-wrap: anywhere` for headings and prose.
+- **0.0.49 responsive evidence:** 112 route×width checks (16 routes × 7 widths), 234 interactive states (overlays, editors, wizard steps, scenarios, filters, forms, generated previews, run detail), 40 extra states (policies detail, all five deliverable previews, checkpoint list, settings forms) and 12 long-content checks — all zero page overflow and zero clipped/off-screen elements. Family handoff page checked at 320/390/1280 px (no page overflow; the six-column contact table scrolls inside its `.table-wrap`). Evidence: `docs/operations/measurements/responsive-platform-0.0.49-2026-12-26.json`.
+
+### Changed
+
+- Version 0.0.49; contracts unchanged (67 commands / 23 tools / 87 schemas / 21 error codes); schema v22 / 34 tables unchanged.
+- Budgets adjusted for the real platform-entry feature: JS gzip total 190→193 KB and total gzip 228→231 KB (`platformLinks` lazy chunk 1.57 KB + asset detail panel; guide content lives in a 5.5 KB same-origin JSON file). Current: entry 133.83/134 KB, vendor 101.83/130 KB, max route 41.33/44 KB (FirstDayView), JS gzip 192.41/193 KB, CSS 37.68/38 KB, total 230.08/231 KB.
+- `platforms/android/AndroidManifest.xml` and `tools/package/build_android.sh` bump to versionCode 49 / versionName 0.0.49; Android `MainActivity` adds `onCreateWindow` external-browser routing for official platform links.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **242 Rust + 147 Web tests** (27 Web files; new `platformLinks.test.ts` 4 pass), fmt/clippy/typecheck/build clean; budgets OK (numbers above).
+- Real Chromium responsive audit against the built 0.0.49 console at 320/360/390/414/768/1280/1440 px: 112 initial route checks + 234 interactive state checks + 40 extra checks + 12 long-content checks all clean; platform e2e: card body opens asset detail, Official chip opens an external popup while staying on page, discover chip does not alter selection, detail panel expands the boundary note and the attachments anchor scrolls to the encrypted attachment card.
+- Rebuilt 0.0.49 packages: Linux tar.gz, Windows portable zip (real `x86_64-pc-windows-gnu` exes), Android APK (arm64-v8a, embedded real arm64 server, versionCode 49 / versionName 0.0.49, v2/v3 signed, only `INTERNET` permission, contains `platform-guides.json`). Hashes are listed in each `.sha256` sidecar.
+- **Windows 0.0.49 real execution:** the unzipped 0.0.49 `digilegacy-server.exe` ran under Wine 8 and `/api/v1/health` returned `version 0.0.49`, schema 22, 34 tables, 67 contracts; real Chromium smoke **24/24 PASS** (`docs/operations/measurements/windows049-wine-live-2026-12-26.json`); `digilegacy-cli.exe health` printed `ok · schema 22 · 34 tables`; `digilegacy-mcp.exe` answered `initialize` with serverInfo `digilegacy-mcp` version `0.0.49`. (Wine lacks `bcryptprimitives.dll`; a temporary local shim outside the zip was used for Wine only.)
+
+### Boundary
+
+- Platform auto-fetch is intentionally not implemented: official OAuth on these consumer platforms only returns identity, and banks/carriers/social insurance have no personal asset API for individuals. Asset values and credential locations remain user-entered; the official entry reduces lookup friction, it does not replace official authorization.
+- Android APK was rebuilt and statically verified but still not installed on a physical device/emulator in this environment (no `/dev/kvm`); the new external-browser routing and embedded server need one real-device pass.
+- Windows executables are not commercially code-signed; 0.0.49 ran under Wine 8, but a native Windows 10/11 double-click/default-browser/SmartScreen pass is still required; macOS native package remains unavailable.
+
 ## [0.0.48] - 2026-12-26
 
 ### Added

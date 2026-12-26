@@ -11,10 +11,12 @@ import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
 import { useResource } from "@/platform/useResource";
 import { platformClient } from "@/platform/client";
+import { platformEntry, platformJump, platformText } from "./platformLinks";
 import type { BulkCreateResult, DiscoveryCategory, DiscoverySuggestion } from "@/platform/types";
 
 const router = useRouter();
 const { t, locale, isEnglish } = useI18n();
+const pj = computed(() => platformJump(locale.value));
 const activeCategory = ref("");
 const query = ref("");
 const selected = ref<DiscoverySuggestion[]>([]);
@@ -194,21 +196,37 @@ function backToAssets() {
           <div v-for="index in 6" :key="index" class="suggestion-skeleton"><SkeletonBlock width="65%" height="16px" /><SkeletonBlock width="90%" height="12px" /></div>
         </div>
         <div v-else-if="suggestions.length" class="suggestion-grid">
-          <button
+          <div
             v-for="suggestion in suggestions"
             :key="suggestion.id"
-            type="button"
             class="suggestion-card"
             :class="{ picked: isSelected(suggestion.id), exists: suggestion.exists }"
-            :disabled="suggestion.exists"
-            @click="toggleSuggestion(suggestion)"
           >
-            <span class="check-mark"><AppIcon v-if="isSelected(suggestion.id)" name="check" :size="14" /><AppIcon v-else-if="suggestion.exists" name="lock" :size="13" /></span>
-            <strong>{{ suggestion.name }}</strong>
-            <small class="suggestion-platform">{{ suggestion.platform }} · {{ t(`asset.kind.${suggestion.kind}`) }}</small>
-            <span class="suggestion-reason">{{ suggestionReason(suggestion) }}</span>
-            <span v-if="suggestion.exists" class="exists-label">{{ t("assets.discover.exists") }}</span>
-          </button>
+            <button
+              type="button"
+              class="suggestion-pick"
+              :disabled="suggestion.exists"
+              @click="toggleSuggestion(suggestion)"
+            >
+              <span class="check-mark"><AppIcon v-if="isSelected(suggestion.id)" name="check" :size="14" /><AppIcon v-else-if="suggestion.exists" name="lock" :size="13" /></span>
+              <strong>{{ suggestion.name }}</strong>
+              <small class="suggestion-platform">{{ suggestion.platform }} · {{ t(`asset.kind.${suggestion.kind}`) }}</small>
+              <span class="suggestion-reason">{{ suggestionReason(suggestion) }}</span>
+              <span v-if="suggestion.exists" class="exists-label">{{ t("assets.discover.exists") }}</span>
+            </button>
+            <a
+              v-if="platformEntry(suggestion.platform)"
+              class="suggestion-jump"
+              :href="platformEntry(suggestion.platform)!.officialUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="pj.title"
+              :aria-label="platformText(pj.aria, platformEntry(suggestion.platform)!.label)"
+            >
+              <AppIcon name="external" :size="11" />
+              {{ pj.jump }}
+            </a>
+          </div>
         </div>
         <div v-else class="empty-panel">
           <p>{{ t("assets.discover.empty") }}</p>
@@ -254,13 +272,16 @@ function backToAssets() {
 .search-field { display: flex; align-items: center; gap: 9px; flex: 1; max-width: 420px; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); color: var(--muted); }
 .search-field input { width: 100%; height: 42px; border: 0; background: transparent; color: var(--ink); outline: none; font-size: 14.5px; }
 .suggestion-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
-.suggestion-card { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 16px 16px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); text-align: left; cursor: pointer; position: relative; }
-.suggestion-card:hover:not(:disabled) { border-color: var(--accent); background: var(--surface); }
+.suggestion-card { position: relative; display: flex; flex-direction: column; align-items: stretch; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); text-align: left; }
+.suggestion-card:hover:not(.exists) { border-color: var(--accent); background: var(--surface); }
 .suggestion-card.picked { border-color: var(--accent); background: var(--accent-soft); }
-.suggestion-card.exists { opacity: .58; cursor: default; }
+.suggestion-pick { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 100%; min-width: 0; padding: 16px 16px 10px; border-radius: inherit; background: transparent; text-align: left; cursor: pointer; }
+.suggestion-card.exists .suggestion-pick { opacity: .62; cursor: default; }
 .suggestion-card strong { padding-right: 22px; font-size: 16px; font-weight: 600; line-height: 1.35; }
 .suggestion-platform { color: var(--muted); font-size: 12.5px; }
 .suggestion-reason { color: var(--muted-strong); font-size: 13.5px; line-height: 1.55; }
+.suggestion-jump { display: inline-flex; align-items: center; align-self: flex-start; gap: 3px; min-height: 28px; margin: 0 12px 10px 16px; padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 999px; background: var(--surface); color: var(--accent-strong); font-size: 11.5px; font-weight: 600; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+.suggestion-jump:hover { border-color: var(--accent); background: var(--accent-soft); }
 .check-mark { position: absolute; top: 13px; right: 13px; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; color: var(--accent); background: var(--surface); }
 .suggestion-card.picked .check-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
 .exists-label { color: var(--muted); font-size: 12.5px; }

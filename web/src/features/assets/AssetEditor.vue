@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
+import AppIcon from "@/shared/icons/AppIcon.vue";
 import { useI18n } from "@/platform/i18n";
 import type { Asset, AssetValueStatus } from "@/platform/types";
 import {
@@ -15,6 +16,7 @@ import {
   type AssetDraft,
 } from "./model";
 import { clearAssetDraft, readAssetDraft, writeAssetDraft } from "./draftStorage";
+import { platformEntry, platformJump, platformText } from "./platformLinks";
 
 const props = withDefaults(
   defineProps<{
@@ -39,6 +41,8 @@ const restored = ref(false);
 const moreOpen = ref(false);
 
 const dirty = computed(() => restored.value || JSON.stringify(draft.value) !== baseline.value);
+const platformGuide = computed(() => platformEntry(draft.value.platform));
+const pj = computed(() => platformJump(locale.value));
 
 onMounted(() => {
   if (props.mode !== "create") {
@@ -210,6 +214,17 @@ function submit(keepGoing: boolean) {
       </label>
     </div>
 
+    <div v-if="platformGuide" class="platform-inline-hint">
+      <span>
+        <AppIcon name="shield" :size="14" />
+        {{ platformText(pj.hint, platformGuide.label) }}
+      </span>
+      <a :href="platformGuide.officialUrl" target="_blank" rel="noopener noreferrer" :aria-label="platformText(pj.aria, platformGuide.label)">
+        {{ pj.open }}
+        <AppIcon name="external" :size="13" />
+      </a>
+    </div>
+
     <button type="button" class="more-toggle" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">
       {{ moreOpen ? t("assets.create.moreCollapse") : t("assets.create.moreExpand") }}
     </button>
@@ -293,6 +308,10 @@ function submit(keepGoing: boolean) {
 .editor-grid input, .editor-grid select, .editor-note textarea { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink); font: inherit; font-size: 12px; }
 .editor-grid input:disabled { opacity: .55; }
 .more-toggle { margin-top: 10px; border: 0; background: transparent; padding: 2px 0; color: var(--accent-strong); font: inherit; font-size: 11px; cursor: pointer; }
+.platform-inline-hint { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 12px; margin-top: 10px; padding: 8px 10px; border: 1px dashed color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); color: var(--muted-strong); font-size: 12px; line-height: 1.5; }
+.platform-inline-hint > span { display: inline-flex; align-items: flex-start; gap: 6px; min-width: 0; flex: 1 1 220px; }
+.platform-inline-hint :deep(svg) { flex: 0 0 auto; margin-top: 1px; }
+.platform-inline-hint a { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; min-height: 28px; color: var(--accent-strong); font-weight: 600; text-decoration: underline; }
 .more-toggle::before { content: "+"; margin-right: 4px; }
 .more-toggle[aria-expanded="true"]::before { content: "−"; }
 .more-fields { margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }

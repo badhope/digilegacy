@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.0.49] - 2026-12-26
+
+### 新增
+
+- **资产平台官方入口与授权边界。** 资产卡片在识别到平台后显示「官方入口」小按钮；资产详情新增官方入口面板：直达平台官网、到官方平台做什么、以及可展开的边界说明（为什么不能一键自动读余额/聊天记录/存单）。资产编辑时输入已知平台会提示官方入口；`/assets/discover` 每张建议卡也有独立官方入口且不影响勾选。首批收录 7 个高频平台（微信、支付宝、中国银行、iCloud、阿里云、国家社会保险公共服务平台、腾讯QQ邮箱），使用最小别名匹配；`微信 / 支付宝 / 运营商` 这类混合值故意不跳任意一个平台。链接在新窗口打开（`rel="noopener noreferrer"`），Android WebView 增加多窗口处理，把 `target="_blank"` 官方链接交给系统浏览器。入口步骤与面板文案从同源 `/platform-guides.json` 加载，JS chunk 仅 1.57 KB gzip。`platformLinks.test.ts` 新增 4 条测试。
+- **不代登录、不抓取。** 微信/支付宝开放平台授权通常只返回用户标识/昵称/头像，不提供钱包、账单、聊天记录或存单；银行、运营商、社保没有面向个人开发者的通用资产查询 API。本系统不收集平台密码、验证码或 Cookie；用户在官方平台核对/导出后，可把官方导出文件加密上传到「凭证附件」。
+- **320–1440px 全站响应式溢出修复。** ≤520px 隐藏顶栏重复面包屑（此前被挤成几像素）；`/procedures` 说明计数换行；`/automation/runs/new` 表单移除固定宽度溢出；`/settings` 栅格改为 `minmax(0,1fr)`；资产「添加」下拉在手机上改为左对齐；运行详情 JSON/步骤卡自动换行并约束宽度；工具目录工具栏与卡片重排；资产卡片栅格与超长名称/平台约束；安全页“最近备份”时间戳可换行；全局标题与正文增加 `overflow-wrap:anywhere`。
+- **0.0.49 响应式证据：** 112 个路由×宽度检查（16 路由 × 7 宽度）、234 个交互状态（抽屉、编辑器、向导步骤、场景、筛选、表单、生成预览、运行详情）、40 个补充状态（政策详情、5 种交付物预览、检查点列表、设置表单）和 12 个超长内容检查全部零页面溢出、零离屏/截断元素；家人领取页在 320/390/1280px 无页面溢出（6 列联系人表在 `.table-wrap` 内横向滚动）。证据：`docs/operations/measurements/responsive-platform-0.0.49-2026-12-26.json`。
+
+### 变更
+
+- 版本 0.0.49；契约不变（67 命令 / 23 工具 / 87 schema / 21 错误码）；schema v22 / 34 表不变。
+- 为真实平台入口功能调整预算：JS gzip 总计 190→193 KB、总 gzip 228→231 KB（懒加载 `platformLinks` 1.57 KB + 资产详情面板；步骤/文案放 5.5 KB 同源 JSON）。当前：入口 133.83/134 KB、vendor 101.83/130 KB、最大路由 41.33/44 KB（FirstDayView）、JS gzip 192.41/193 KB、CSS 37.68/38 KB、总 230.08/231 KB。
+- `platforms/android/AndroidManifest.xml` 与 `tools/package/build_android.sh` 升到 versionCode 49 / versionName 0.0.49；`MainActivity` 新增 `onCreateWindow` 将官方平台链接交给系统浏览器。
+
+### 验证
+
+- `./tools/verify.sh` 退出码 0：**242 Rust + 147 Web 测试**（27 个 Web 文件，新增 `platformLinks.test.ts` 4 条通过），fmt/clippy/typecheck/build 通过；预算 OK。
+- 真实 Chromium 在 320/360/390/414/768/1280/1440px 对构建后的 0.0.49 控制台做响应式审计：112 路由 + 234 交互状态 + 40 补充状态 + 12 超长内容全部通过；平台入口端到端验证：点卡片主体进入详情、点「官方入口」开外部弹窗且当前页不跳转、目录页点官方入口不改变勾选、详情展开边界说明、附件锚点滚动到加密凭证附件区。
+- 重新构建 0.0.49 Linux 包、Windows 便携包（真实 `x86_64-pc-windows-gnu` exe）和 Android APK（arm64-v8a、内嵌真实 arm64 服务端、versionCode 49 / versionName 0.0.49、v2/v3 签名、仅 `INTERNET` 权限、内含 `platform-guides.json`）。哈希见各 `.sha256` 文件。
+- **Windows 0.0.49 真实执行：** 解压后的 0.0.49 `digilegacy-server.exe` 在 Wine 8 中运行，`/api/v1/health` 返回 `version 0.0.49` / schema 22 / 34 表 / 67 契约；真实 Chromium 冒烟 **24/24 PASS**（`docs/operations/measurements/windows049-wine-live-2026-12-26.json`）；`digilegacy-cli.exe health` 输出 `ok · schema 22 · 34 tables`；`digilegacy-mcp.exe` 对 `initialize` 返回 serverInfo `digilegacy-mcp` 版本 `0.0.49`（Wine 缺 `bcryptprimitives.dll`，仅在测试目录临时放 shim，不随包分发）。
+
+### 边界
+
+- 平台自动取数有意不做：这些消费级平台的官方 OAuth 只返回身份信息，银行/运营商/社保没有个人资产接口；资产金额、凭证位置仍由用户确认后填写，官方入口只是减少查入口的麻烦，不替代官方授权。
+- Android APK 已重建并通过静态校验，但当前环境仍无真机/模拟器（无 `/dev/kvm`）；外部浏览器跳转与内嵌服务端仍需真机过一遍。
+- Windows exe 未做商业代码签名；0.0.49 已在 Wine 8 真实执行，但仍需在原生 Windows 10/11 上手动验证双击、默认浏览器打开与 SmartScreen；macOS 原生包仍未提供。
+
 ## [0.0.48] - 2026-12-26
 
 ### 新增

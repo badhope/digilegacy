@@ -165,9 +165,13 @@ function printPage() {
 }
 
 .proc-notice-count {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   color: var(--muted-strong);
   font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .proc-toolbar {

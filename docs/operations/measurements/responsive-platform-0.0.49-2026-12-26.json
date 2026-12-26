@@ -1,0 +1,208 @@
+{
+  "version": "0.0.49",
+  "capturedAt": "2026-12-26T09:41:52.882754+00:00",
+  "web": {
+    "verify": "./tools/verify.sh exit 0",
+    "rustTests": 242,
+    "webTests": 147,
+    "webTestFiles": 27,
+    "newTests": "web/src/features/assets/platformLinks.test.ts (4 tests)",
+    "budgets": {
+      "entry": "133.83/134 KB",
+      "vendor": "101.83/130 KB",
+      "maxRoute": "41.33/44 KB (FirstDayView)",
+      "jsGzip": "192.41/193 KB",
+      "cssGzip": "37.68/38 KB",
+      "totalGzip": "230.08/231 KB",
+      "note": "0.0.49 raised JS total 190→193 and total 228→231 for the real platform-entry feature; recorded in tools/bench/budgets.json"
+    }
+  },
+  "audits": {
+    "routeResponsive": {
+      "widths": [
+        320,
+        360,
+        390,
+        414,
+        768,
+        1280,
+        1440
+      ],
+      "routes": 16,
+      "checks": 112,
+      "findings": 0
+    },
+    "interactive": {
+      "widths": [
+        320,
+        360,
+        390,
+        768,
+        1280
+      ],
+      "states": 234,
+      "findings": 0,
+      "coverage": [
+        "sidebar",
+        "command palette",
+        "agent drawer",
+        "asset add menu",
+        "asset create/edit + more fields",
+        "asset platform hint",
+        "asset discover select",
+        "quick-check 8 steps + report",
+        "first-day 3 scenarios",
+        "procedures filters",
+        "planning profile/heirs edit",
+        "deliverables generate + drill start",
+        "automation tabs",
+        "run-start submit + run-detail",
+        "settings 5 connection forms + security checkpoint + harness",
+        "policies search"
+      ]
+    },
+    "extra": {
+      "widths": [
+        320,
+        360,
+        390,
+        768,
+        1280
+      ],
+      "states": 40,
+      "findings": 0,
+      "coverage": [
+        "policies search + detail",
+        "all 5 deliverables previews",
+        "settings checkpoint list",
+        "long-content assets"
+      ]
+    },
+    "longContent": {
+      "widths": [
+        320,
+        390,
+        768
+      ],
+      "routes": 4,
+      "checks": 12,
+      "findings": 0,
+      "fixture": "very long unbroken asset name (108 chars), long platform name, long URL in note"
+    },
+    "familyPage": {
+      "widths": [
+        320,
+        390,
+        1280
+      ],
+      "pageOverflow": 0,
+      "note": "contact table (6 columns) scrolls inside .table-wrap; document scrollWidth equals viewport width"
+    }
+  },
+  "platformEntry": {
+    "directory": [
+      "wechat",
+      "alipay",
+      "boc",
+      "icloud",
+      "aliyun",
+      "si",
+      "qqmail"
+    ],
+    "officialUrls": {
+      "wechat": "https://weixin.qq.com",
+      "alipay": "https://www.alipay.com",
+      "boc": "https://www.boc.cn",
+      "icloud": "https://www.icloud.com",
+      "aliyun": "https://www.aliyun.com",
+      "si": "https://si.12333.gov.cn",
+      "qqmail": "https://mail.qq.com"
+    },
+    "entryPoints": [
+      "asset card Official chip",
+      "asset detail platform panel",
+      "asset editor inline hint",
+      "bulk discover suggestion chip"
+    ],
+    "security": "target=_blank rel=noopener noreferrer; Android WebView setSupportMultipleWindows + onCreateWindow -> system browser; no proxy login, no password/code/cookie collection, no scraping; mixed platform text resolves to no single link",
+    "boundary": "WeChat/Alipay OAuth returns identity only; banks/carriers/social insurance expose no general personal-asset API to individual developers; guide content loaded from same-origin /platform-guides.json (5.5 KB)",
+    "e2e": {
+      "assetCardOpensDetail": true,
+      "officialChipOpensExternalPopupWithoutNavigating": true,
+      "discoverChipDoesNotChangeSelection": true,
+      "detailPanelExpandsBoundary": true,
+      "attachmentAnchorScrolls": true,
+      "jumpLinks": 7
+    }
+  },
+  "fixedResponsiveIssues": [
+    "AppShell: hide redundant topbar breadcrumb ≤520px (was clipped to 4px)",
+    "ProceduresView: notice count wraps instead of overflowing at 320px",
+    "RunStartView: form controls min-width:0/max-width:100%; actions wrap (was fixed 370px)",
+    "SettingsView: settings-shell minmax(0,1fr), tabs/content min-width:0; last-backup timestamp wraps",
+    "AssetsView: add-menu left-anchored on phones; card main grid minmax(0,1fr); long names/platforms constrained",
+    "RunDetailView: step cards min-width:0; JSON blocks pre-wrap + anywhere",
+    "ToolsView: toolbar wraps, cards/headers/schemas shrink at 320–390px",
+    "base.css: overflow-wrap:anywhere for headings/prose/labels",
+    "AssetAttachments: anchor id for official-export upload link"
+  ],
+  "artifacts": {
+    "android_apk": {
+      "file": "packages/digilegacy-0.0.49-android-arm64.apk",
+      "bytes": 7449054,
+      "sha256": "616a502465318b19e97e6334a32790350c2c1847f24f230eb0975c5d041a2bcd",
+      "package": "com.badhope.digilegacy",
+      "versionCode": 49,
+      "versionName": "0.0.49",
+      "minSdk": 24,
+      "targetSdk": 34,
+      "abis": [
+        "arm64-v8a"
+      ],
+      "permissions": [
+        "android.permission.INTERNET"
+      ],
+      "signatureSchemes": [
+        "v2",
+        "v3"
+      ],
+      "contains": [
+        "classes.dex (onCreateWindow external-browser handler)",
+        "lib/arm64-v8a/libdigilegacy_server.so (0.0.49, arm64 ELF PIE)",
+        "assets/web/ (0.0.49 console + platform-guides.json)"
+      ],
+      "deviceRun": "not_performed (no Android device/emulator/KVM)"
+    },
+    "windows_zip": {
+      "file": "packages/digilegacy-0.0.49-windows-x86_64.zip",
+      "hash": "see sidecar .sha256",
+      "bytes": 23722623,
+      "sha256": "9a94fe345b1e969f5b1c2cbfe8973c5321bb380aa92928aa671fa37c41d42015",
+      "wineExecution": {
+        "wineVersion": "8.0.2",
+        "health": {
+          "version": "0.0.49",
+          "schemaVersion": 22,
+          "tables": 34,
+          "contracts": 67
+        },
+        "chromiumSmoke": "24/24 PASS (windows049-wine-live-2026-12-26.json)",
+        "cliHealth": "ok · schema 22 · 34 tables",
+        "mcpInitialize": "digilegacy-mcp 0.0.49",
+        "note": "Wine lacks bcryptprimitives.dll; a temporary local shim outside the zip was used only for Wine tests"
+      }
+    },
+    "linux_archive": {
+      "file": "packages/digilegacy-0.0.49-linux-x86_64.tar.gz",
+      "hash": "see sidecar .sha256",
+      "bytes": 19683895,
+      "sha256": "b9c955d0ff58c624c75deb70b74a3cf5f9c5bc6188ef393fd0bb3697ecd410fd"
+    }
+  },
+  "boundaries": [
+    "Platform values and credential locations still require user confirmation/input; official entries do not replace official authorization or asset APIs.",
+    "Android 0.0.49 APK not installed on a physical device/emulator in this environment.",
+    "Windows 0.0.49 exe rebuilt but not runtime-tested on native Windows; not code-signed.",
+    "macOS native package remains unavailable."
+  ]
+}

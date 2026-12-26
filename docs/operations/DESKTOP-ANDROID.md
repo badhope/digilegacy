@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.48）
+# Windows 与 Android 安装包（0.0.49）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -56,7 +56,14 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 ./tools/package/build_android.sh
 ```
 
-## 验证记录（0.0.48，2026-12-26）
+## 验证记录（0.0.49，2026-12-26）
+
+- 产物：`packages/digilegacy-0.0.49-windows-x86_64.zip`、`packages/digilegacy-0.0.49-android-arm64.apk`、`packages/digilegacy-0.0.49-linux-x86_64.tar.gz`；SHA-256 以各自 `.sha256` 为准。
+- Android：versionCode 49 / versionName 0.0.49，minSdk 24 / targetSdk 34，仅 `arm64-v8a` 与 `INTERNET` 权限，v2/v3 签名通过；APK 内含真实 arm64 `libdigilegacy_server.so`（0.0.49）、`classes.dex`、Web 控制台与 `platform-guides.json`。`MainActivity` 新增 `onCreateWindow`，把资产页 `target="_blank"` 的官方平台链接交给系统浏览器打开；WebView 本机模式/服务器模式/家人链接逻辑不变。**仍未真机安装验证**（环境无设备/模拟器、无 `/dev/kvm`）。
+- Windows：0.0.49 PE32+ x86_64 `digilegacy-server.exe` / `cli.exe` / `mcp.exe` 已重新交叉编译并打进便携 zip；解压后的 0.0.49 `server.exe` 在 Wine 8 中运行，`/api/v1/health` 返回 `version 0.0.49` / schema 22 / 34 表 / 67 契约，真实 Chromium 24/24 PASS（`docs/operations/measurements/windows049-wine-live-2026-12-26.json`），CLI `health` 为 `ok · schema 22 · 34 tables`，MCP `initialize` 返回 `digilegacy-mcp 0.0.49`；未做商业代码签名，原生 Windows 桌面双击/SmartScreen 仍需手动过一遍。
+- 详见 `CHANGELOG.md` 0.0.49 与 `docs/operations/measurements/responsive-platform-0.0.49-2026-12-26.json`。
+
+## 验证记录（0.0.48，2026-12-26，历史）
 
 **Android APK**
 

@@ -20,9 +20,11 @@ import type { AssetKind } from "@/platform/types";
 import { loadAssets } from "./api";
 import { platformClient } from "@/platform/client";
 import { readAssetDraft, clearAssetDraft } from "./draftStorage";
+import { platformEntry, platformJump, platformText } from "./platformLinks";
 
 const router = useRouter();
 const { t, locale } = useI18n();
+const pj = computed(() => platformJump(locale.value));
 const query = ref("");
 const status = ref<"all" | "active" | "archived">("all");
 const kind = ref("");
@@ -283,10 +285,9 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
       </div>
 
       <div v-if="items.length" class="asset-grid">
-        <RouterLink
+        <article
           v-for="asset in items"
           :key="asset.id"
-          :to="`/assets/${asset.id}`"
           class="asset-card"
         >
           <div class="asset-card-top">
@@ -300,8 +301,24 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
           </div>
           <div class="asset-card-main">
             <span class="asset-kind">{{ assetKindLabel(asset.kind, locale) }}</span>
-            <h3>{{ asset.name }}</h3>
-            <p class="asset-platform">{{ asset.platform || "—" }}</p>
+            <RouterLink :to="`/assets/${asset.id}`" class="asset-card-link">
+              <h3>{{ asset.name }}</h3>
+            </RouterLink>
+            <p class="asset-platform">
+              <span class="asset-platform-name">{{ asset.platform || "—" }}</span>
+              <a
+                v-if="platformEntry(asset.platform)"
+                class="platform-jump"
+                :href="platformEntry(asset.platform)!.officialUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="pj.title"
+                :aria-label="platformText(pj.aria, platformEntry(asset.platform)!.label)"
+              >
+                <AppIcon name="external" :size="11" />
+                {{ pj.jump }}
+              </a>
+            </p>
           </div>
           <div class="asset-card-foot">
             <div class="asset-value">
@@ -313,7 +330,7 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
             <span class="asset-date">{{ formatDate(asset.updatedAt, locale) }}</span>
             <AppIcon name="arrow-right" :size="16" />
           </div>
-        </RouterLink>
+        </article>
       </div>
 
       <div v-if="nextCursor" class="load-more">
@@ -349,6 +366,15 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
 
 .add-menu-wrap {
   position: relative;
+}
+
+@media (max-width: 700px) {
+  /* The actions row stacks at the left on phones; anchor the dropdown to the
+     button's left edge so it cannot slide off the left of the viewport. */
+  .add-menu {
+    left: 0;
+    right: auto;
+  }
 }
 
 .add-menu {
@@ -518,6 +544,7 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
 }
 
 .asset-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -573,7 +600,10 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
 
 .asset-card-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .asset-kind {
@@ -589,15 +619,77 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.asset-card-link {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: inherit;
+}
+
+.asset-card-link::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  content: "";
+}
+
+.asset-card-link:focus-visible {
+  outline: none;
+}
+
+.asset-card-link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .asset-platform {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 28px;
   margin: 0;
-  overflow: hidden;
   color: var(--muted-strong);
   font-size: 14px;
+}
+
+.asset-platform-name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.platform-jump {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  color: var(--accent-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.platform-jump:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .asset-card-foot {

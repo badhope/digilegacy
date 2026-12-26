@@ -732,17 +732,21 @@ function go(section: Section) {
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
+  min-width: 0;
 }
 
 .settings-tabs {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
 }
+
+.settings-content { min-width: 0; }
 
 .settings-tab {
   min-height: 42px;
@@ -768,14 +772,22 @@ function go(section: Section) {
 
 .setting-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
+  gap: 6px 18px;
   padding: 15px 0;
   border-top: 1px solid var(--line);
   color: var(--ink-soft);
   font-size: 14.5px;
   line-height: 1.5;
+}
+
+.setting-row strong {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .setting-row:first-child {
@@ -879,7 +891,7 @@ function go(section: Section) {
 }
 @media (max-width: 900px) {
   .settings-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .settings-tabs {

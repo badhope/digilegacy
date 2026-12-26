@@ -92,24 +92,33 @@ function tone(value: string): "ready" | "planned" | "degraded" | "danger" | "neu
 <style scoped>
 .tool-note { margin: 0 0 14px; color: var(--muted-strong); font-size: 14px; line-height: 1.55; }
 .back-arrow { transform: rotate(180deg); }
-.tools-page { max-width: var(--content-max); margin: 0 auto; }
+.tools-page { max-width: var(--content-max); margin: 0 auto; min-width: 0; }
 .tools-page.embedded { max-width: none; }
-.tool-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-.tool-toolbar input, .tool-toolbar select { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
-.tool-toolbar input { flex: 1; }
-.count { color: var(--muted); font-size: 13px; white-space: nowrap; }
-.tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.tool-card { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.tool-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.tool-name { color: var(--muted); font-size: 12.5px; }
+.tool-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; min-width: 0; }
+.tool-toolbar input, .tool-toolbar select { min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
+.tool-toolbar input { flex: 1 1 180px; width: 100%; }
+.tool-toolbar select { flex: 0 1 auto; max-width: 100%; }
+.count { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.tool-card { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.tool-card header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
+.tool-card header > div { min-width: 0; }
+.tool-name { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .tool-card h2 { margin: 4px 0 0; font-size: 18px; }
-.tool-desc { min-height: 40px; margin: 10px 0; color: var(--ink-soft); font-size: 14px; line-height: 1.55; }
-.tool-meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); }
+.tool-desc { min-height: 40px; margin: 10px 0; color: var(--ink-soft); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.tool-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); }
 .tool-meta div { min-width: 0; }
 .tool-meta dt { color: var(--muted); font-size: 12px; }
 .tool-meta dd { margin: 3px 0 0; font-size: 13px; overflow-wrap: anywhere; }
-.tool-schemas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
-.tool-access { display: flex; gap: 6px; margin-top: 10px; }
+.tool-schemas { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
+.tool-schemas span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.tool-access { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .scope { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted-strong); font-size: 12px; }
-@media (max-width: 720px) { .tool-grid { grid-template-columns: 1fr; } .tool-meta { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 720px) {
+  .tool-toolbar { align-items: stretch; }
+  .tool-toolbar input { flex-basis: 100%; }
+  .tool-toolbar select { flex: 1 1 120px; }
+  .tool-grid { grid-template-columns: minmax(0, 1fr); }
+  .tool-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>

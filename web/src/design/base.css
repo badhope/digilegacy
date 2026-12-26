@@ -52,6 +52,15 @@ h4 {
   font-family: var(--font-display);
   font-weight: 500;
   letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+p,
+li,
+label,
+dd,
+dt {
+  overflow-wrap: anywhere;
 }
 
 p,

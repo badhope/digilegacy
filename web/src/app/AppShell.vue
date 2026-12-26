@@ -683,17 +683,30 @@ kbd {
     padding: 0;
   }
 
-  .breadcrumb .mono,
-  .breadcrumb-slash {
-    display: none;
-  }
-
   .topbar {
     gap: 8px;
   }
 
   .tool-divider {
     display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .topbar-left {
+    flex: 0 0 auto;
+    gap: 0;
+  }
+
+  /* On narrow phones the page heading only a few pixels beside the menu looks
+     broken; the page renders the same title in its own header right below. */
+  .breadcrumb {
+    display: none;
+  }
+
+  .topbar-tools {
+    gap: 2px;
+    min-width: 0;
   }
 }
 </style>

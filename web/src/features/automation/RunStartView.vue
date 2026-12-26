@@ -142,14 +142,14 @@ async function submit() {
 
 <style scoped>
 .back-arrow { transform: rotate(180deg); }
-.run-start-page { max-width: 760px; margin: 0 auto; }
-.run-form { display: grid; gap: 14px; }
-.run-form label { display: grid; gap: 7px; }
+.run-start-page { max-width: 760px; margin: 0 auto; min-width: 0; }
+.run-form { display: grid; gap: 14px; min-width: 0; }
+.run-form label { display: grid; gap: 7px; min-width: 0; }
 .run-form label > span { color: var(--muted-strong); font-size: 13.5px; font-weight: 600; }
-.run-form input, .run-form textarea { width: 100%; min-height: 46px; padding: 11px 13px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink); font: inherit; font-size: 14.5px; line-height: 1.6; }
+.run-form input, .run-form textarea { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; min-height: 46px; padding: 11px 13px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink); font: inherit; font-size: 14.5px; line-height: 1.6; }
 .run-form textarea { resize: vertical; font-family: var(--font-mono); line-height: 1.55; }
 .run-hint { margin: 0; color: var(--muted-strong); font-size: 13.5px; line-height: 1.6; }
-.run-plan-model { margin: 0; color: var(--muted); font-size: 12.5px; }
-.run-error { padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--danger, #b42318); font-size: 14px; }
-.run-actions { display: flex; gap: 9px; }
+.run-plan-model { margin: 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.run-error { padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--danger, #b42318); font-size: 14px; overflow-wrap: anywhere; }
+.run-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 </style>

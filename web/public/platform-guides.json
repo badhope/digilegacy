@@ -1,0 +1,104 @@
+{
+  "wechat": [
+    {
+      "zh": "我 → 设置 → 账号与安全：核对手机号、声音锁与应急联系人。",
+      "en": "Me → Settings → Account & Security: check phone, voice lock and emergency contacts."
+    },
+    {
+      "zh": "我 → 服务 → 钱包 → 账单：查看零钱/零钱通并申请导出账单；聊天记录用官方备份。",
+      "en": "Me → Services → Wallet → Bills: review balance and export statements; use official chat backup."
+    }
+  ],
+  "alipay": [
+    {
+      "zh": "我的 → 账单：查看余额、余额宝与流水，按页面指引申请交易流水证明。",
+      "en": "Me → Bills: review balance, Yu'ebao and transactions; request a statement."
+    },
+    {
+      "zh": "我的 → 设置 → 账号与安全：核对手机号、登录设备与支付设置。",
+      "en": "Me → Settings → Account & Security: check phone, devices and payment settings."
+    }
+  ],
+  "boc": [
+    {
+      "zh": "手机银行/网银 → 账户管理 → 明细与资产，可申请存款或流水证明。",
+      "en": "Mobile/online banking → Accounts → Transactions and Assets; request a deposit or statement certificate."
+    },
+    {
+      "zh": "存款、理财、外币账户分开核对；只记凭证位置，不写密码。",
+      "en": "Check deposits, wealth and FX accounts separately; record credential location, never passwords."
+    }
+  ],
+  "icloud": [
+    {
+      "zh": "在 iCloud 网页或设备设置查看照片、文件与备份占用。",
+      "en": "Open iCloud web or settings to review photos, files and backup usage."
+    },
+    {
+      "zh": "需要带走数据时，到 privacy.apple.com 申请数据副本，再加密存为附件。",
+      "en": "To take a copy, request your data at privacy.apple.com and store it encrypted."
+    }
+  ],
+  "aliyun": [
+    {
+      "zh": "控制台 → 费用与成本看账单/发票；域名控制台看域名与到期时间。",
+      "en": "Console → Billing: check bills and invoices; Domain console shows domains and expiry."
+    },
+    {
+      "zh": "确认主账号可找回、MFA 已开启；不要在本系统保存 AccessKey 或主账号密码。",
+      "en": "Keep the root account recoverable and MFA on; never store AccessKeys or root passwords here."
+    }
+  ],
+  "si": [
+    {
+      "zh": "平台或掌上12333 App 登录后，查看参保记录、待遇与个人权益记录单。",
+      "en": "Sign in on the national platform or 12333 app to view contribution records and statements."
+    },
+    {
+      "zh": "各地材料不同，以参保地官方说明为准；记录单可加密存为附件。",
+      "en": "Local rules vary; confirm with the local office and store exports encrypted."
+    }
+  ],
+  "qqmail": [
+    {
+      "zh": "网页版 QQ 邮箱 → 设置 → 账户：核对登录保护、授权码与独立密码。",
+      "en": "QQ Mail web → Settings → Account: check login protection and authorization codes."
+    },
+    {
+      "zh": "重要邮件用官方“导出邮件”下载，再加密存到凭证附件。",
+      "en": "Export important mail with the official feature, then store it encrypted."
+    }
+  ],
+  "_copy": {
+    "zh": {
+      "panelAria": "{platform} 官方入口",
+      "kicker": "官方入口 · 不代登录",
+      "title": "去{platform}官方查看/导出",
+      "note": "你本人在官方 App/官网登录；我们不接收密码、验证码或 Cookie。",
+      "open": "打开{platform}官方入口",
+      "stepsTitle": "到官方平台可以做什么",
+      "whyTitle": "为什么不能一键读取余额或聊天记录？",
+      "why1": "微信/支付宝 OAuth 通常只返回用户标识、昵称、头像，不含钱包、账单或聊天。",
+      "why2": "银行、社保等无面向个人开发者的通用资产 API，只有持牌或经审批合作方可接入。",
+      "why3": "“代登录/抓包”要交出密码或 Cookie，违规且高风险，本项目不做。",
+      "foot": "官方导出的账单、证明或截图可在下方「凭证附件」加密保存；密码、验证码不要写进来。",
+      "upload": "去上传官方导出文件",
+      "unknown": "未收录“{platform}”的官方入口；请从官方 App 或已知官网进入，勿在广告页输入密码。"
+    },
+    "en": {
+      "panelAria": "{platform} official entry",
+      "kicker": "Official entry · no proxy login",
+      "title": "Check or export on {platform} official site",
+      "note": "Sign in yourself on the official site; we never receive your password, code or cookie.",
+      "open": "Open {platform} official entry",
+      "stepsTitle": "What you can do on the official platform",
+      "whyTitle": "Why can't one tap read balances or chats?",
+      "why1": "WeChat/Alipay OAuth usually returns only an ID, nickname and avatar — not wallet, bills or chats.",
+      "why2": "Banks/social insurance have no general personal-asset API for individual developers; only licensed partners can connect.",
+      "why3": "Proxy login or scraping needs your password or cookie, breaks rules and is high-risk. We do not do it.",
+      "foot": "Official exports or screenshots can be stored encrypted under Attachments below. Never write passwords or codes here.",
+      "upload": "Upload an official export",
+      "unknown": "No official entry for “{platform}”. Open the official app or a known site; never enter a password on ads."
+    }
+  }
+}

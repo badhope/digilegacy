@@ -13,6 +13,7 @@ import { formatDate } from "@/shared/format";
 import { useResource } from "@/platform/useResource";
 import AssetEditor from "./AssetEditor.vue";
 import AssetAttachments from "./AssetAttachments.vue";
+import PlatformAccessPanel from "./PlatformAccessPanel.vue";
 import { assetKindLabel, assetValueStatusLabel, formatAssetValue, type AssetDraft } from "./model";
 import { loadAsset } from "./api";
 import { platformClient } from "@/platform/client";
@@ -193,6 +194,8 @@ async function removeAsset() {
         @submit="saveEdit"
         @cancel="editing = false"
       />
+
+      <PlatformAccessPanel v-if="!editing" :platform="data.platform" />
 
       <div class="detail-grid">
         <SectionCard :title="t('asset.detail.basic')" :subtitle="t('asset.detail.basic.note')">

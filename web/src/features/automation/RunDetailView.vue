@@ -240,25 +240,26 @@ function pretty(value: unknown): string {
 
 <style scoped>
 .back-arrow { transform: rotate(180deg); }
-.run-detail-page { max-width: var(--content-max); margin: 0 auto; }
+.run-detail-page { max-width: var(--content-max); margin: 0 auto; min-width: 0; }
 .run-loading { padding: 10px 0; }
 .run-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--line); }
-.run-summary > div { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; background: var(--surface); }
+.run-summary > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px 16px; background: var(--surface); }
 .run-summary span { color: var(--muted); font-size: 12.5px; }
-.run-summary strong { font-size: 15px; font-weight: 600; line-height: 1.4; }
-.run-error-banner { margin-bottom: 12px; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--danger, #b42318); font-size: 12px; }
+.run-summary strong { font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.run-error-banner { margin-bottom: 12px; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--danger, #b42318); font-size: 12px; overflow-wrap: anywhere; }
 .run-live { margin: -6px 0 12px; color: var(--muted-strong); font-size: 12.5px; }
-.run-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 14px; }
-.step-list { display: grid; gap: 10px; }
-.step-card { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.step-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.step-title { display: flex; align-items: center; gap: 10px; }
+.run-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 14px; }
+.step-list { display: grid; gap: 10px; min-width: 0; }
+.step-card { min-width: 0; max-width: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.step-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; }
+.step-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+.step-title strong { overflow-wrap: anywhere; }
 .step-index { color: var(--muted); font-size: 12.5px; }
 .step-title strong { font-size: 16px; }
 .step-time { margin-top: 8px; color: var(--muted); font-size: 12.5px; }
-.step-block { max-height: 260px; overflow: auto; margin: 10px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 13px; line-height: 1.6; }
+.step-block { max-width: 100%; max-height: 260px; overflow: auto; margin: 10px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--ink-soft); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .step-block.arg { color: var(--muted); }
-.step-error { margin: 10px 0 0; color: var(--danger, #b42318); font-size: 13.5px; }
+.step-error { margin: 10px 0 0; color: var(--danger, #b42318); font-size: 13.5px; overflow-wrap: anywhere; }
 .run-empty { margin-top: 16px; }
 .run-final { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .run-final span { color: var(--muted); font-size: 12.5px; }
