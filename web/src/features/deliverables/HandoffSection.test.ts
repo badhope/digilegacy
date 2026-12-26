@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
-import type { Envelope, HandoffRevokeResult, HandoffStatus } from "@/platform/types";
+import type { Envelope, HandoffPasscodeResult, HandoffRevokeResult, HandoffStatus } from "@/platform/types";
 import { platformClient } from "@/platform/client";
 import { clearQueryCache } from "@/platform/queryCache";
 import HandoffSection from "./HandoffSection.vue";
@@ -26,6 +26,7 @@ function status(overrides: Partial<HandoffStatus> = {}): HandoffStatus {
     heirsWithEmail: 0,
     channelConfigured: false,
     publicBaseUrl: "",
+    passcodeEnabled: false,
     links: [],
     ...overrides,
   };
@@ -110,6 +111,39 @@ describe("HandoffSection", () => {
     expect(wrapper.text()).toContain("已撤销 1 条链接");
     expect(wrapper.text()).toContain("已撤销");
     expect(wrapper.find(".handoff-revoke").exists()).toBe(false);
+  });
+
+  it("sets and clears the family access passcode", async () => {
+    vi.spyOn(platformClient, "handoffStatus").mockResolvedValue(envelope(status()));
+    const setPasscode = vi
+      .spyOn(platformClient, "setHandoffPasscode")
+      .mockResolvedValueOnce(envelope<HandoffPasscodeResult>({ passcodeEnabled: true, updatedAt: "2026-12-27T09:30:00+08:00" }))
+      .mockResolvedValueOnce(envelope<HandoffPasscodeResult>({ passcodeEnabled: false, updatedAt: "2026-12-27T09:31:00+08:00" }));
+    const wrapper = mountSection();
+    await flushPromises();
+
+    expect(wrapper.find(".handoff-passcode").exists()).toBe(true);
+    expect(wrapper.text()).toContain("家人领取口令");
+    expect(wrapper.text()).toContain("当前未设置");
+
+    await wrapper.find("#handoff-passcode-input").setValue("123");
+    await wrapper.find(".handoff-passcode-form button").trigger("click");
+    expect(setPasscode).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("请输入 6–12 位数字口令");
+
+    await wrapper.find("#handoff-passcode-input").setValue("246810");
+    await wrapper.find(".handoff-passcode-form button").trigger("click");
+    await flushPromises();
+    expect(setPasscode).toHaveBeenCalledWith("246810");
+    expect(wrapper.text()).toContain("已开启");
+    expect(wrapper.text()).toContain("口令已设置");
+
+    const buttons = wrapper.findAll(".handoff-passcode-form button");
+    await buttons[1].trigger("click");
+    await flushPromises();
+    expect(setPasscode).toHaveBeenLastCalledWith("");
+    expect(wrapper.text()).toContain("当前未设置");
+    expect(wrapper.text()).toContain("口令已关闭");
   });
 
   it("warns when no heir has an email or no channel is configured after release", async () => {

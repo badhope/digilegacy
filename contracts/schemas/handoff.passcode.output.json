@@ -1,0 +1,18 @@
+{
+  "title": "HandoffPasscodeResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "passcodeEnabled",
+    "updatedAt"
+  ],
+  "properties": {
+    "passcodeEnabled": {
+      "type": "boolean"
+    },
+    "updatedAt": {
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

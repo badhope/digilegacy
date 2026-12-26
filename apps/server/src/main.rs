@@ -9,7 +9,7 @@ mod generated;
 mod local_models;
 
 use axum::{
-    body::Body,
+    body::{Body, Bytes},
     extract::{DefaultBodyLimit, Json, Path, Query, Request, State},
     http::{header, HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri},
     middleware::{self, Next},
@@ -262,12 +262,16 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/deliverables/export", post(deliver_export))
         .route("/api/v1/handoff", get(handoff_list))
         .route("/api/v1/handoff/revoke", post(handoff_revoke))
+        .route("/api/v1/handoff/passcode", post(handoff_passcode))
         .route("/api/v1/checkup", get(handoff_checkup))
         .route("/api/v1/demo", get(demo_status))
         .route("/api/v1/demo/load", post(demo_load))
         .route("/api/v1/demo/reset", post(demo_reset))
         .route("/api/v1/demo/trigger", post(demo_trigger))
-        .route("/family/{token}", get(family_handoff))
+        .route(
+            "/family/{token}",
+            get(family_handoff).post(family_handoff_submit),
+        )
         .route("/api/v1/diagnostics/export", post(diagnostics_export))
         .route("/api/v1/exports/{job_id}", get(download_export))
         .route("/api/v1/jobs/{id}", get(job_detail))
@@ -791,6 +795,14 @@ async fn handoff_revoke(State(state): State<AppState>, headers: HeaderMap) -> im
     dispatch(&state, "deliver.handoff.revoke", json!({}), Some(&headers))
 }
 
+async fn handoff_passcode(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<Value>,
+) -> impl IntoResponse {
+    dispatch(&state, "deliver.handoff.passcode", input, Some(&headers))
+}
+
 async fn handoff_checkup(State(state): State<AppState>) -> impl IntoResponse {
     dispatch(&state, "handoff.checkup", json!({}), None)
 }
@@ -812,25 +824,78 @@ async fn demo_trigger(State(state): State<AppState>, headers: HeaderMap) -> impl
 }
 
 /// Public read-only family handoff page. The bearer token is the credential;
-/// every response is HTML, never JSON, and is marked no-store/no-referrer/noindex.
+/// an optional passcode set by the owner adds a second, zero-script form gate.
+/// Every response is HTML, never JSON, and is marked no-store/no-referrer/noindex.
 async fn family_handoff(State(state): State<AppState>, Path(token): Path<String>) -> Response {
     match state.app.family_handoff(&token) {
         Ok(html) => family_html_response(StatusCode::OK, html),
-        Err(error) => {
-            let status = StatusCode::from_u16(error.http_status)
-                .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-            let (title, message) = match error.code.as_str() {
-                "NOT_FOUND" => ("领取链接无效或已撤销", error.message.clone()),
-                "CONFLICT" => ("领取页暂未开放", error.message.clone()),
-                "VAULT_LOCKED" => ("领取页暂时关闭", error.message.clone()),
-                _ => (
-                    "领取页暂时无法打开",
-                    "系统暂时无法打开领取页，请稍后再试。".to_string(),
-                ),
-            };
-            family_html_response(status, family_message_page(title, &message))
+        Err(error) => family_error_response(&token, &error),
+    }
+}
+
+async fn family_handoff_submit(
+    State(state): State<AppState>,
+    Path(token): Path<String>,
+    body: Bytes,
+) -> Response {
+    let raw = String::from_utf8_lossy(&body[..body.len().min(1024)]);
+    let mut code = "";
+    for pair in raw.split('&') {
+        if let Some(value) = pair.strip_prefix("code=") {
+            code = value;
+            break;
         }
     }
+    let code = code.trim();
+    match state.app.family_handoff_verify(&token, code) {
+        Ok(html) => family_html_response(StatusCode::OK, html),
+        Err(error) => family_error_response(&token, &error),
+    }
+}
+
+fn family_error_response(token: &str, error: &PlatformError) -> Response {
+    if error.code == "AUTH_REQUIRED" {
+        let message = if error.message.contains("不正确") {
+            "口令不正确，请重新输入。"
+        } else {
+            ""
+        };
+        return family_html_response(
+            StatusCode::UNAUTHORIZED,
+            family_passcode_page(token, message),
+        );
+    }
+    let status =
+        StatusCode::from_u16(error.http_status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    let (title, message) = match error.code.as_str() {
+        "NOT_FOUND" => ("领取链接无效或已撤销", error.message.clone()),
+        "CONFLICT" => ("领取页暂未开放", error.message.clone()),
+        "VAULT_LOCKED" => ("领取页暂时关闭", error.message.clone()),
+        _ => (
+            "领取页暂时无法打开",
+            "系统暂时无法打开领取页，请稍后再试。".to_string(),
+        ),
+    };
+    family_html_response(status, family_message_page(title, &message))
+}
+
+/// Zero-script passcode gate: a plain POST form to the same link, protected
+/// by the existing CSP (`form-action 'self'`), no-store and no-referrer.
+fn family_passcode_page(token: &str, error: &str) -> String {
+    let action = escape_family_text(&format!("/family/{token}"));
+    let error_html = if error.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<p class=\"gate-error\" role=\"alert\">{}</p>",
+            escape_family_text(error)
+        )
+    };
+    format!(
+        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"referrer\" content=\"no-referrer\"><title>请输入家人领取口令</title><style>body{{margin:0;background:#f2f4f1;color:#182330;font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;line-height:1.75}}.box{{max-width:480px;margin:12vh auto 0;padding:0 20px}}.eyebrow{{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#5a6775}}h1{{font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:26px;font-weight:800;letter-spacing:-.03em;margin:0 0 10px}}p{{margin:0 0 12px;color:#344054}}.card{{margin-top:18px;padding:22px 22px 20px;border:1px solid #e3e7e2;border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(32,37,31,.04),0 10px 28px rgba(32,37,31,.05)}}label{{display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:#182330}}input{{box-sizing:border-box;width:100%;height:46px;padding:0 14px;border:1px solid #cfd6cf;border-radius:10px;font:inherit;font-size:20px;letter-spacing:.18em;color:#182330;background:#fff}}input:focus{{outline:2px solid #24415f;outline-offset:2px;border-color:#24415f}}button{{margin-top:14px;width:100%;height:44px;border:0;border-radius:10px;background:#24415f;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}}button:hover{{background:#1c344e}}.hint{{margin:12px 0 0;font-size:12.5px;color:#5a6775}}.gate-error{{margin:0 0 12px;padding:10px 12px;border:1px solid #e6c9c1;border-radius:10px;background:#fbf1ee;color:#8b3a2a;font-size:13.5px}}.foot{{margin-top:16px;font-size:12.5px;color:#5a6775}}a{{color:#24415f;font-weight:600}}</style></head><body><main class=\"box\"><p class=\"eyebrow\">DigiLegacy · 家人领取页</p><h1>请输入家人领取口令</h1><p>持有人为这份交接内容设置了口令。请向持有人索取口令后继续，链接本身不足以查看内容。</p><div class=\"card\">{error}<form method=\"post\" action=\"{action}\"><label for=\"family-code\">6–12 位数字口令</label><input id=\"family-code\" name=\"code\" type=\"password\" inputmode=\"numeric\" pattern=\"[0-9]{{6,12}}\" minlength=\"6\" maxlength=\"12\" autocomplete=\"off\" required autofocus><button type=\"submit\">查看交接内容</button></form><p class=\"hint\">口令由持有人单独告知；忘记口令请联系持有人重新确认。口令是二次确认，不替代平台官方身份核验。</p></div><p class=\"foot\"><a href=\"/\">返回 DigiLegacy 首页</a></p></main></body></html>",
+        error = error_html,
+        action = action,
+    )
 }
 
 fn escape_family_text(value: &str) -> String {
@@ -852,7 +917,7 @@ fn family_html_response(status: StatusCode, html: String) -> Response {
         .header("x-frame-options", "DENY")
         .header(
             "content-security-policy",
-            "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+            "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         )
         .body(Body::from(html))
         .unwrap_or_else(|error| {
@@ -2091,6 +2156,176 @@ mod tests {
             .unwrap();
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["data"]["revoked"], 0);
+    }
+
+    #[tokio::test]
+    async fn family_passcode_gate_is_zero_script_and_never_leaks_content_before_verify() {
+        let state = test_app_with_token(Some("test-token"));
+        let token = "B".repeat(43);
+        let digest: String = {
+            use sha2::{Digest, Sha256};
+            Sha256::digest(token.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect()
+        };
+        state
+            .app
+            .store()
+            .write(|conn| {
+                conn.execute(
+                    "INSERT INTO heirs (name,email,is_executor,created_at,updated_at)
+                     VALUES ('林若岚','sister@example.com',1,'now','now')",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT INTO handoff_links (token_hash, trigger_event_id, created_at)
+                     VALUES (?1, 1, '2026-12-25T10:00:00+08:00')",
+                    [&digest],
+                )?;
+                conn.execute(
+                    "UPDATE dms_config SET enabled=1, trigger_stage=4 WHERE id=1",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+
+        let unauthorized = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/handoff/passcode")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(r#"{"passcode":"246810"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(unauthorized.status(), StatusCode::UNAUTHORIZED);
+
+        let bad_format = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/handoff/passcode")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .header(header::AUTHORIZATION, "Bearer test-token")
+                    .body(Body::from(r#"{"passcode":"123"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad_format.status(), StatusCode::BAD_REQUEST);
+
+        let saved = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/handoff/passcode")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .header(header::AUTHORIZATION, "Bearer test-token")
+                    .body(Body::from(r#"{"passcode":"246810"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(saved.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(saved.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["data"]["passcodeEnabled"], true);
+
+        let gate = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/family/{token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(gate.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            gate.headers().get("content-security-policy").unwrap(),
+            "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        );
+        let bytes = axum::body::to_bytes(gate.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("请输入家人领取口令"));
+        assert!(html.contains("<form"));
+        assert!(!html.contains("<script"));
+        assert!(!html.contains("林若岚"));
+        assert!(!html.contains("sister@example.com"));
+
+        let wrong = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/family/{token}"))
+                    .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .body(Body::from("code=000000"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
+        let bytes = axum::body::to_bytes(wrong.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("口令不正确"));
+        assert!(!html.contains("林若岚"));
+
+        let passed = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/family/{token}"))
+                    .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .body(Body::from("code=246810"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(passed.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(passed.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("林若岚"));
+        assert!(!html.contains("<script"));
+        let status = state.app.handoff_status(json!({})).unwrap();
+        assert_eq!(status["passcodeEnabled"], true);
+        assert_eq!(status["links"][0]["useCount"], 1);
+
+        // Removing the passcode restores plain link access.
+        let cleared = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/handoff/passcode")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .header(header::AUTHORIZATION, "Bearer test-token")
+                    .body(Body::from(r#"{"passcode":""}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(cleared.status(), StatusCode::OK);
+        let open = router(state)
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/family/{token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(open.status(), StatusCode::OK);
     }
 
     #[tokio::test]

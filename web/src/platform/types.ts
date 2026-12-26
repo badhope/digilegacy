@@ -111,12 +111,18 @@ export interface HandoffStatus {
   heirsWithEmail: number;
   channelConfigured: boolean;
   publicBaseUrl: string;
+  passcodeEnabled: boolean;
   links: HandoffLink[];
 }
 
 export interface HandoffRevokeResult {
   revoked: number;
   revokedAt: string;
+}
+
+export interface HandoffPasscodeResult {
+  passcodeEnabled: boolean;
+  updatedAt: string;
 }
 
 export type AssetKind =

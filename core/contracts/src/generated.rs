@@ -188,6 +188,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         audit: true,
     },
     CommandSpec {
+        name: "deliver.handoff.passcode",
+        domain: "deliver",
+        permission: "write",
+        http: "POST /api/v1/handoff/passcode",
+        requires_unlock: true,
+        audit: true,
+    },
+    CommandSpec {
         name: "agent.runs.list",
         domain: "agent",
         permission: "read",

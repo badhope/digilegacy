@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DigiLegacy Platform API",
-    "version": "0.0.51",
+    "version": "0.0.52",
     "description": "Generated from contracts/commands.json. Platform API for web, CLI, MCP and agents."
   },
   "servers": [
@@ -1364,6 +1364,70 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/schemas/empty.input"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/handoff/passcode": {
+      "post": {
+        "operationId": "deliver.handoff.passcode",
+        "summary": "设置或关闭家人领取口令（6–12 位数字；空字符串关闭）",
+        "tags": [
+          "deliver"
+        ],
+        "x-command": "deliver.handoff.passcode",
+        "x-permission": "write",
+        "x-requires-unlock": true,
+        "x-audit": true,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/handoff.passcode.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/schemas/handoff.passcode.input"
               }
             }
           }
@@ -6286,6 +6350,7 @@
           "heirsWithEmail",
           "channelConfigured",
           "publicBaseUrl",
+          "passcodeEnabled",
           "links"
         ],
         "properties": {
@@ -6304,6 +6369,9 @@
           },
           "publicBaseUrl": {
             "type": "string"
+          },
+          "passcodeEnabled": {
+            "type": "boolean"
           },
           "links": {
             "type": "array",
@@ -6340,6 +6408,40 @@
                 }
               }
             }
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "handoff.passcode.input": {
+        "title": "HandoffPasscodeInput",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "passcode"
+        ],
+        "properties": {
+          "passcode": {
+            "type": "string",
+            "pattern": "^([0-9]{6,12})?$",
+            "description": "6–12 位数字；空字符串表示关闭口令"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "handoff.passcode.output": {
+        "title": "HandoffPasscodeResult",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "passcodeEnabled",
+          "updatedAt"
+        ],
+        "properties": {
+          "passcodeEnabled": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"

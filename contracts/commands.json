@@ -549,6 +549,31 @@
       ]
     },
     {
+      "name": "deliver.handoff.passcode",
+      "domain": "deliver",
+      "summary": "设置或关闭家人领取口令（6–12 位数字；空字符串关闭）",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/handoff.passcode.input.json",
+      "output": "schemas/handoff.passcode.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke deliver.handoff.passcode",
+        "http": "POST /api/v1/handoff/passcode",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
       "name": "agent.runs.list",
       "domain": "agent",
       "summary": "列出 Agent 运行记录",

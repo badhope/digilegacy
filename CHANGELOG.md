@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.0.52] - 2026-12-27
+
+### Added
+
+- **Optional family access passcode.** The Deliverables handoff section can set, update or turn off a 6–12 digit passcode. While enabled, opening a family link returns a zero-script HTML form and reveals nothing about the family or assets; the normal zero-script handoff page renders only after the correct passcode is submitted. The passcode is stored as a salted SHA-256 digest in `app_settings` (never plaintext, never logged), applies to existing and future links immediately, and leaves schema v22 / 34 tables unchanged.
+- **New contract command `deliver.handoff.passcode`** (`POST /api/v1/handoff/passcode`, write token + vault unlock + audit, Agent approval required, no MCP/Agent exposure). `deliver.handoff.list` now returns `passcodeEnabled`. Contract counts become 69 commands / 23 tools / 91 schemas / 21 errors.
+- **Family gate page hardening.** The gate uses a plain HTML `POST` form to the same link, keeps no-store/no-referrer/noindex, and tightens the family-page CSP from `form-action 'none'` to `form-action 'self'`. Failed attempts audit `handoff.passcode_failed` without storing the code. Deliverables privacy copy and both locales updated.
+- **Visual regression baseline refreshed.** `tools/visual/baseline/` now captures the 0.0.51 calm-modern UI; `tools/visual/regress.py` sets the mock setup-skip flag so the nine shots show the real pages instead of the first-run vault modal, and passes 9/9 at 0.000% changed.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **248 Rust + 151 Web tests (27 files)**. Budgets OK — entry 151.03/152 KB, JS gzip 202.34/204 KB, CSS gzip 40.83/42 KB, total gzip 243.17/245 KB.
+- Real 0.0.52 server + Chromium (`tools/visual/passcode_052.py`): invalid 123 blocked client-side; 246810 saved; GET family link → 401 gate with 0 `<script>` and no leak of 林建国 or the heir email; wrong 000000 → "口令不正确"; 246810 → full family page; 390 px gate and owner card 0 overflow; clearing restores 200 plain access. Evidence `docs/operations/measurements/passcode-0.0.52-2026-12-27.json`, screenshots `docs/assets/screenshots/0.0.52/`.
+- Live browser smoke against the production bundle: **24/24 routes PASS**, axe WCAG A/AA/2.2 AA 0 violations (`docs/operations/measurements/live-browser-0.0.52-2026-12-27.json`).
+- Visual regression: 9/9 shots 0.000% changed against the refreshed baseline.
+- Packages rebuilt for 0.0.52: Linux tar.gz (`e9e22086bc2494fba11bc3b274184278f6b5b53a820fe50ba5d716b9f7f09d2c`), Windows portable zip (`a96d04dbbd21d1d34738b1c25476793cf813fd783a83c3b8b8b9eb4fe19273bb`), Android APK versionCode 52 (`70d2cda220422c669513d30f7252fada7381d30bb471b0eb610fcc049513147b`). Windows 0.0.52 exe ran in Wine 12.0-rc2: health 0.0.52 / 69 contracts / schema 22 / 34 tables, `security.init` OK, Chromium live smoke 24/24 PASS with 0 axe violations, and the full passcode browser flow PASS (`windows052-wine-live-2026-12-27.json`, `windows052-wine-passcode-2026-12-27.json`); CLI/MCP console output was not re-verified under Wine 12 this round. Android APK v2/v3 signatures verified and embeds `index-V7csGEDP.js` / `index-IjOyq6vc.css` plus rebuilt arm64 server.
+
+### Boundary
+
+- The passcode is a soft second confirmation step (for example against casual link forwarding); it has no per-link lockout or rate limiting and is not a replacement for platform identity checks or a family account system. Keep the passcode on a separate channel from the link.
+
 ## [0.0.51] - 2026-12-26
 
 ### Changed

@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.0.52] - 2026-12-27
+
+### 新增
+
+- **可选的家人领取口令。** 交付页的家人领取区可以设置、更新或关闭 6–12 位数字口令。开启后，打开家人领取链接只会看到零脚本的 HTML 口令表单，不返回任何家人或资产信息；输入正确口令后才渲染正常的零脚本领取页。口令以加盐 SHA-256 摘要保存在 `app_settings`（不存明文、不写日志），对已签发和之后签发的链接立即生效，schema v22 / 34 表不变。
+- **新契约命令 `deliver.handoff.passcode`**（`POST /api/v1/handoff/passcode`，需写令牌 + 保险库解锁 + 审计，需人审，不暴露给 MCP/Agent）。`deliver.handoff.list` 新增 `passcodeEnabled`。契约数量变为 69 命令 / 23 工具 / 91 schema / 21 错误码。
+- **领取口径页加固。** 口令页使用纯 HTML `POST` 表单提交到同一链接，保持 no-store/no-referrer/noindex，并把家人页 CSP 从 `form-action 'none'` 收紧为 `form-action 'self'`。失败尝试写 `handoff.passcode_failed` 审计，不记录口令。交付页隐私说明与中英文文案同步更新。
+- **视觉回归基线刷新。** `tools/visual/baseline/` 更新为 0.0.51 现代克制版界面；`tools/visual/regress.py` 在 mock 模式设置跳过首次设置标志，让 9 张基线真正覆盖页面而不是首次设置弹层，9/9 检查 0.000% 差异通过。
+
+### 验证
+
+- `./tools/verify.sh` 退出码 0：**248 Rust + 151 Web 测试（27 文件）**；预算 OK — 入口 151.03/152 KB，JS gzip 202.34/204 KB，CSS gzip 40.83/42 KB，总 gzip 243.17/245 KB。
+- 真实 0.0.52 服务端 + Chromium（`tools/visual/passcode_052.py`）：客户端拦截非法 123；保存 246810；GET 家人链接 → 401 口令页，0 个 `<script>`，不泄露林建国或继承人邮箱；错误 000000 → “口令不正确”；246810 → 完整家人领取页；390px 口令页与交付页口令卡 0 溢出；关闭口令后恢复 200 直达。证据 `docs/operations/measurements/passcode-0.0.52-2026-12-27.json`，截图 `docs/assets/screenshots/0.0.52/`。
+- 真实生产包浏览器冒烟：**24/24 路由 PASS**，axe WCAG A/AA/2.2 AA 0 违规（`docs/operations/measurements/live-browser-0.0.52-2026-12-27.json`）。
+- 视觉回归：9/9 张基线 0.000% 差异通过。
+- 重建 0.0.52 三端包：Linux tar.gz（`e9e22086bc2494fba11bc3b274184278f6b5b53a820fe50ba5d716b9f7f09d2c`）、Windows 便携 zip（`a96d04dbbd21d1d34738b1c25476793cf813fd783a83c3b8b8b9eb4fe19273bb`）、Android APK versionCode 52（`70d2cda220422c669513d30f7252fada7381d30bb471b0eb610fcc049513147b`）。Windows 0.0.52 exe 在 Wine 12.0-rc2 真实运行：health 0.0.52 / 69 契约 / schema 22 / 34 表，`security.init` 成功，Chromium 冒烟 24/24 PASS、axe 0，领取口令完整浏览器流程 PASS（`windows052-wine-live-2026-12-27.json`、`windows052-wine-passcode-2026-12-27.json`）；本轮 Wine 12 下未复验 CLI/MCP 控制台输出。Android APK v2/v3 签名通过，内嵌 `index-V7csGEDP.js` / `index-IjOyq6vc.css` 与重编 arm64 服务端。
+
+### 边界
+
+- 领取口令是“二次确认”的软门槛（例如防止链接被随手转发），没有按链接的失败锁定/限速，不替代平台官方身份核验，也不是家属账号体系；请让口令与链接分开渠道传递。
+
 ## [0.0.51] - 2026-12-26
 
 ### 变更

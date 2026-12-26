@@ -21,6 +21,12 @@ const revokedNote = ref("");
 const offlineBusy = ref(false);
 const offlineError = ref("");
 const offlineUrl = ref("");
+const passcodeInput = ref("");
+const passcodeBusy = ref(false);
+const passcodeError = ref("");
+const passcodeNote = ref("");
+
+const passcodeEnabled = computed(() => Boolean(status.value?.passcodeEnabled));
 
 const activeLinks = computed(() => (status.value?.links ?? []).filter((link) => !link.revokedAt));
 const localOnly = computed(() => Boolean(status.value) && !status.value?.publicBaseUrl.trim());
@@ -159,6 +165,37 @@ async function revoke() {
   }
 }
 
+async function savePasscode(clear: boolean) {
+  if (passcodeBusy.value) return;
+  const value = clear ? "" : passcodeInput.value.trim();
+  if (!clear && !/^[0-9]{6,12}$/.test(value)) {
+    passcodeError.value = t("handoff.passcode.invalid");
+    passcodeNote.value = "";
+    return;
+  }
+  passcodeBusy.value = true;
+  passcodeError.value = "";
+  passcodeNote.value = "";
+  try {
+    const envelope = await platformClient.setHandoffPasscode(value);
+    if (!envelope.success || !envelope.data) {
+      passcodeError.value = envelope.message || envelope.code;
+      return;
+    }
+    if (status.value) {
+      status.value = { ...status.value, passcodeEnabled: envelope.data.passcodeEnabled };
+    }
+    passcodeInput.value = "";
+    passcodeNote.value = envelope.data.passcodeEnabled
+      ? t("handoff.passcode.saved")
+      : t("handoff.passcode.cleared");
+  } catch (cause) {
+    passcodeError.value = cause instanceof Error ? cause.message : t("deliverables.error");
+  } finally {
+    passcodeBusy.value = false;
+  }
+}
+
 onMounted(() => {
   void load();
 });
@@ -202,6 +239,48 @@ onMounted(() => {
         </AppButton>
         <p v-if="offlineError" class="handoff-error" role="alert">{{ offlineError }}</p>
         <a v-if="offlineUrl" class="handoff-offline-link" :href="offlineUrl">{{ t("handoff.offline.ready") }}</a>
+      </div>
+
+      <div class="handoff-passcode">
+        <div class="handoff-passcode-copy">
+          <span class="eyebrow">{{ t("handoff.passcode.eyebrow") }}</span>
+          <strong>{{ t("handoff.passcode.title") }}</strong>
+          <p>{{ passcodeEnabled ? t("handoff.passcode.onBody") : t("handoff.passcode.offBody") }}</p>
+        </div>
+        <div class="handoff-passcode-form">
+          <label class="sr-only" for="handoff-passcode-input">{{ t("handoff.passcode.label") }}</label>
+          <input
+            id="handoff-passcode-input"
+            v-model="passcodeInput"
+            class="handoff-passcode-input"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="12"
+            :placeholder="t('handoff.passcode.placeholder')"
+            :aria-invalid="Boolean(passcodeError)"
+          />
+          <AppButton
+            variant="primary"
+            size="sm"
+            :disabled="passcodeBusy"
+            @click="savePasscode(false)"
+          >
+            {{
+              passcodeBusy
+                ? t("handoff.passcode.saving")
+                : passcodeEnabled
+                  ? t("handoff.passcode.update")
+                  : t("handoff.passcode.save")
+            }}
+          </AppButton>
+          <AppButton v-if="passcodeEnabled" size="sm" :disabled="passcodeBusy" @click="savePasscode(true)">
+            {{ t("handoff.passcode.clear") }}
+          </AppButton>
+        </div>
+        <p v-if="passcodeError" class="handoff-error" role="alert">{{ passcodeError }}</p>
+        <p v-if="passcodeNote" class="handoff-done" role="status">{{ passcodeNote }}</p>
+        <p class="handoff-passcode-hint">{{ t("handoff.passcode.hint") }}</p>
       </div>
 
       <div v-if="!status.released" class="handoff-ready">
@@ -788,5 +867,77 @@ onMounted(() => {
   color: var(--accent-strong);
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+.handoff-passcode {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: 14px 24px;
+  align-items: center;
+  margin-top: 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-strong);
+}
+
+.handoff-passcode-copy strong {
+  display: block;
+  margin: 4px 0 2px;
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.handoff-passcode-copy p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.handoff-passcode-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.handoff-passcode-input {
+  flex: 1 1 150px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+
+.handoff-passcode-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.handoff-passcode .handoff-error,
+.handoff-passcode .handoff-done,
+.handoff-passcode-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.handoff-passcode-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+  .handoff-passcode {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
 }
 </style>

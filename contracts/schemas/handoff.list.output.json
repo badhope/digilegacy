@@ -8,6 +8,7 @@
     "heirsWithEmail",
     "channelConfigured",
     "publicBaseUrl",
+    "passcodeEnabled",
     "links"
   ],
   "properties": {
@@ -26,6 +27,9 @@
     },
     "publicBaseUrl": {
       "type": "string"
+    },
+    "passcodeEnabled": {
+      "type": "boolean"
     },
     "links": {
       "type": "array",

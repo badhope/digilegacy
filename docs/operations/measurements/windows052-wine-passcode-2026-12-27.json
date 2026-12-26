@@ -1,0 +1,57 @@
+{
+  "version": "0.0.52",
+  "capturedAt": "2026-12-26T18:45:40.511940+00:00",
+  "base": "http://127.0.0.1:8872",
+  "before": {
+    "status": 200,
+    "hasScript": false,
+    "showsFamily": true
+  },
+  "owner": {
+    "invalidMessage": "请输入 6–12 位数字口令",
+    "passcodeEnabled": true,
+    "showsOn": true,
+    "showsSaved": true,
+    "overflow": false,
+    "screens": [
+      "01-deliverables-passcode-off.png",
+      "02-deliverables-passcode-on.png"
+    ]
+  },
+  "gate": {
+    "httpStatus": 401,
+    "leaksBeforeCode": false,
+    "hasScript": 0,
+    "hasForm": true,
+    "rawStatus": 401,
+    "rawHasScript": false,
+    "rawLeaksBeforeCode": false
+  },
+  "unlock": {
+    "wrongMessage": "口令不正确，请重新输入。",
+    "showsFamily": true,
+    "hasScript": 0,
+    "overflow": false
+  },
+  "mobileGate": {
+    "httpStatus": 401,
+    "overflow": false,
+    "hasScript": 0,
+    "width": 390
+  },
+  "after": {
+    "status": 200,
+    "showsFamily": true,
+    "hasScript": false,
+    "uiOff": true,
+    "showsCleared": true,
+    "apiEnabled": false
+  },
+  "mobileOwner": {
+    "overflow": false,
+    "cardPresent": true
+  },
+  "errors": [],
+  "pass": true,
+  "screenshots": []
+}

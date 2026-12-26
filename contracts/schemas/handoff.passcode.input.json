@@ -1,0 +1,16 @@
+{
+  "title": "HandoffPasscodeInput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "passcode"
+  ],
+  "properties": {
+    "passcode": {
+      "type": "string",
+      "pattern": "^([0-9]{6,12})?$",
+      "description": "6–12 位数字；空字符串表示关闭口令"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

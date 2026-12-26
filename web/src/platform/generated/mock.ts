@@ -736,11 +736,16 @@ const MOCK_DATA: Record<string, unknown> = {
     "heirsWithEmail": 2,
     "channelConfigured": true,
     "publicBaseUrl": "https://legacy.example.com",
-    "links": []
+    "links": [],
+    "passcodeEnabled": false
   },
   "deliver.handoff.revoke": {
     "revoked": 1,
     "revokedAt": "2026-12-25T17:30:00+08:00"
+  },
+  "deliver.handoff.passcode": {
+    "passcodeEnabled": true,
+    "updatedAt": "2026-12-27T09:30:00+08:00"
   },
   "agent.runs.list": {
     "items": [

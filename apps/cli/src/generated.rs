@@ -23,6 +23,7 @@ pub const COMMAND_LINES: &[&str] = &[
     "deliver export",
     "invoke deliver.handoff.list",
     "invoke deliver.handoff.revoke",
+    "invoke deliver.handoff.passcode",
     "runs list",
     "runs get",
     "runs start",

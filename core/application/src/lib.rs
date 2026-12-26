@@ -327,6 +327,7 @@ impl Application {
             "deliver.export" => self.deliver_export(args),
             "deliver.handoff.list" => self.handoff_status(args),
             "deliver.handoff.revoke" => self.handoff_revoke(args),
+            "deliver.handoff.passcode" => self.handoff_set_passcode(args),
             "handoff.checkup" => self.handoff_checkup(),
             "demo.status" => demo::status(self).map(|data| json!(data)),
             "demo.load" => demo::load(self).map(|data| json!(data)),

@@ -23,6 +23,12 @@ pub const TOKEN_LEN: usize = 43;
 pub const FIRST_OPEN_WINDOW_DAYS: i64 = 90;
 /// Once the family has opened the page, it expires after 30 days without another visit.
 pub const ACTIVE_WINDOW_DAYS: i64 = 30;
+/// Optional second-step passcode for family links, stored in `app_settings`
+/// as a salted SHA-256 digest. It is a soft gate against casual link
+/// forwarding, not a replacement for platform identity checks.
+pub const PASSCODE_KEY: &str = "handoff.passcode";
+pub const PASSCODE_MIN_LEN: usize = 6;
+pub const PASSCODE_MAX_LEN: usize = 12;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -42,6 +48,7 @@ pub struct HandoffView {
     pub released: bool,
     pub trigger_enabled: bool,
     pub heirs_with_email: i64,
+    pub passcode_enabled: bool,
     pub links: Vec<HandoffLink>,
 }
 
@@ -63,6 +70,91 @@ pub fn generate_token() -> String {
 pub fn hash_token(token: &str) -> String {
     let digest = Sha256::digest(token.as_bytes());
     digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn passcode_hash(salt: &str, code: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(salt.as_bytes());
+    hasher.update(b":");
+    hasher.update(code.as_bytes());
+    hex(&hasher.finalize())
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    left.iter()
+        .zip(right.iter())
+        .fold(0u8, |acc, (a, b)| acc | (a ^ b))
+        == 0
+}
+
+/// Whether the owner has set a family access passcode.
+pub fn passcode_enabled(conn: &Connection) -> rusqlite::Result<bool> {
+    Ok(conn
+        .query_row(
+            "SELECT 1 FROM app_settings WHERE key=?1",
+            [PASSCODE_KEY],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Set or clear (empty / None) the family access passcode. Returns whether a
+/// passcode is now configured. The plaintext code is never stored or logged.
+pub fn set_passcode(conn: &Connection, code: Option<&str>, at: &str) -> rusqlite::Result<bool> {
+    match code.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(code) => {
+            let mut raw = [0u8; 16];
+            rand::rng().fill_bytes(&mut raw);
+            let salt = hex(&raw);
+            let value = serde_json::json!({
+                "salt": salt,
+                "hash": passcode_hash(&salt, code),
+            })
+            .to_string();
+            conn.execute(
+                "INSERT INTO app_settings (key,value,updated_at) VALUES (?1,?2,?3)
+                 ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                params![PASSCODE_KEY, value, at],
+            )?;
+            Ok(true)
+        }
+        None => {
+            conn.execute("DELETE FROM app_settings WHERE key=?1", [PASSCODE_KEY])?;
+            Ok(false)
+        }
+    }
+}
+
+/// Verify a submitted passcode against the stored salted digest. When no
+/// passcode is configured this returns true so the caller can keep the
+/// existing link-only behavior.
+pub fn verify_passcode(conn: &Connection, code: &str) -> rusqlite::Result<bool> {
+    let value: Option<String> = conn
+        .query_row(
+            "SELECT value FROM app_settings WHERE key=?1",
+            [PASSCODE_KEY],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(value) = value else {
+        return Ok(true);
+    };
+    let parsed: serde_json::Value = serde_json::from_str(&value).unwrap_or(serde_json::Value::Null);
+    let (Some(salt), Some(hash)) = (parsed["salt"].as_str(), parsed["hash"].as_str()) else {
+        return Ok(false);
+    };
+    Ok(constant_time_eq(
+        passcode_hash(salt, code.trim()).as_bytes(),
+        hash.as_bytes(),
+    ))
 }
 
 pub fn valid_token(token: &str) -> bool {
@@ -176,6 +268,7 @@ pub fn status(store: &Store) -> Result<HandoffView, DomainError> {
                 released: stage >= 4,
                 trigger_enabled: enabled > 0,
                 heirs_with_email,
+                passcode_enabled: passcode_enabled(conn)?,
                 links: link_rows(conn)?,
             })
         })
@@ -494,5 +587,45 @@ mod tests {
             family_url("https://legacy.example.com/", &token),
             format!("https://legacy.example.com/family/{token}")
         );
+    }
+
+    #[test]
+    fn passcode_is_salted_hashed_and_verifiable() {
+        let store = store();
+        let set = store
+            .write(|conn| {
+                Ok(set_passcode(
+                    conn,
+                    Some("246810"),
+                    "2026-12-27T09:00:00+08:00",
+                )?)
+            })
+            .unwrap();
+        assert!(set);
+        let stored: String = store
+            .read(|conn| {
+                conn.query_row(
+                    "SELECT value FROM app_settings WHERE key=?1",
+                    [PASSCODE_KEY],
+                    |row| row.get(0),
+                )
+            })
+            .unwrap();
+        assert!(!stored.contains("246810"));
+        assert!(store.read(|conn| verify_passcode(conn, "246810")).unwrap());
+        assert!(!store.read(|conn| verify_passcode(conn, "000000")).unwrap());
+        assert!(store.read(passcode_enabled).unwrap());
+        let cleared = store
+            .write(|conn| {
+                Ok(set_passcode(
+                    conn,
+                    Some("   "),
+                    "2026-12-27T09:01:00+08:00",
+                )?)
+            })
+            .unwrap();
+        assert!(!cleared);
+        assert!(!store.read(passcode_enabled).unwrap());
+        assert!(store.read(|conn| verify_passcode(conn, "wrong")).unwrap());
     }
 }

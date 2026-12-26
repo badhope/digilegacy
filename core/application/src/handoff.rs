@@ -4,10 +4,14 @@
 use chrono::Utc;
 use serde_json::{json, Value};
 
-use digilegacy_domains::handoff;
+use digilegacy_domains::{handoff, DomainError};
 use digilegacy_foundation::PlatformError;
 
 use crate::{deliver, map_domain, Application};
+
+fn map_store(error: digilegacy_store::StoreError) -> PlatformError {
+    map_domain(DomainError::Store(error))
+}
 
 impl Application {
     pub fn handoff_status(&self, _args: Value) -> Result<Value, PlatformError> {
@@ -19,6 +23,7 @@ impl Application {
             "heirsWithEmail": view.heirs_with_email,
             "channelConfigured": channel_configured,
             "publicBaseUrl": handoff::public_base_url(),
+            "passcodeEnabled": view.passcode_enabled,
             "links": view.links,
         }))
     }
@@ -33,9 +38,30 @@ impl Application {
         Ok(json!({ "revoked": revoked, "revokedAt": at }))
     }
 
-    /// Render the read-only family page for a bearer token. Not routed through
-    /// `dispatch`: the token itself is the credential, and the response is HTML.
-    pub fn family_handoff(&self, token: &str) -> Result<String, PlatformError> {
+    /// Set or clear the optional family-link passcode. Empty means clear.
+    pub fn handoff_set_passcode(&self, args: Value) -> Result<Value, PlatformError> {
+        let raw = args.get("passcode").and_then(Value::as_str).unwrap_or("");
+        let code = raw.trim();
+        if !code.is_empty()
+            && (!(handoff::PASSCODE_MIN_LEN..=handoff::PASSCODE_MAX_LEN).contains(&code.len())
+                || !code.bytes().all(|b| b.is_ascii_digit()))
+        {
+            return Err(PlatformError::new(
+                "INVALID_ARGS",
+                "领取口令需为 6–12 位数字；留空或传空字符串可关闭口令",
+            ));
+        }
+        let at = Utc::now().to_rfc3339();
+        let value = if code.is_empty() { None } else { Some(code) };
+        let enabled = self
+            .store()
+            .write(|conn| Ok(handoff::set_passcode(conn, value, &at)?))
+            .map_err(map_store)?;
+        self.audit("deliver.handoff.passcode", &format!("enabled={enabled}"))?;
+        Ok(json!({ "passcodeEnabled": enabled, "updatedAt": at }))
+    }
+
+    fn family_resolve(&self, token: &str) -> Result<handoff::Resolved, PlatformError> {
         let status = self.security_status()?;
         if status["locked"].as_bool() == Some(true) {
             return Err(PlatformError::new(
@@ -43,7 +69,10 @@ impl Application {
                 "保险库已锁定，领取页暂时关闭",
             ));
         }
-        let resolved = handoff::resolve(self.store(), token).map_err(map_domain)?;
+        handoff::resolve(self.store(), token).map_err(map_domain)
+    }
+
+    fn family_render(&self, resolved: &handoff::Resolved) -> Result<String, PlatformError> {
         let html = deliver::handoff_page(self.store(), &resolved.created_at)?;
         let at = Utc::now().to_rfc3339();
         let count = handoff::record_access(self.store(), resolved.id, &at).map_err(map_domain)?;
@@ -52,6 +81,38 @@ impl Application {
             &format!("link={};count={count}", resolved.id),
         );
         Ok(html)
+    }
+
+    /// Render the read-only family page for a bearer token. When a passcode is
+    /// configured the page is withheld (`AUTH_REQUIRED`) until
+    /// `family_handoff_verify` succeeds. Not routed through `dispatch`.
+    pub fn family_handoff(&self, token: &str) -> Result<String, PlatformError> {
+        let resolved = self.family_resolve(token)?;
+        let has_passcode = self
+            .store()
+            .read(handoff::passcode_enabled)
+            .map_err(map_store)?;
+        if has_passcode {
+            return Err(PlatformError::new("AUTH_REQUIRED", "请输入家人领取口令"));
+        }
+        self.family_render(&resolved)
+    }
+
+    /// Verify the optional family passcode and render the page on success.
+    pub fn family_handoff_verify(&self, token: &str, code: &str) -> Result<String, PlatformError> {
+        let resolved = self.family_resolve(token)?;
+        let ok = self
+            .store()
+            .read(|conn| handoff::verify_passcode(conn, code))
+            .map_err(map_store)?;
+        if !ok {
+            let _ = self.audit("handoff.passcode_failed", &format!("link={}", resolved.id));
+            return Err(PlatformError::new(
+                "AUTH_REQUIRED",
+                "口令不正确，请重新输入",
+            ));
+        }
+        self.family_render(&resolved)
     }
 }
 
@@ -151,6 +212,43 @@ mod tests {
         let error = app.family_handoff(&token).unwrap_err();
         assert_eq!(error.code, "CONFLICT");
         assert_eq!(error.http_status, 409);
+    }
+
+    #[test]
+    fn passcode_gates_family_page_until_verified() {
+        let app = app();
+        enable(&app);
+        let token = issue(&app);
+        let set = app
+            .handoff_set_passcode(json!({ "passcode": "246810" }))
+            .unwrap();
+        assert_eq!(set["passcodeEnabled"], true);
+        let status = app.handoff_status(json!({})).unwrap();
+        assert_eq!(status["passcodeEnabled"], true);
+
+        let error = app.family_handoff(&token).unwrap_err();
+        assert_eq!(error.code, "AUTH_REQUIRED");
+        let error = app.family_handoff_verify(&token, "000000").unwrap_err();
+        assert_eq!(error.code, "AUTH_REQUIRED");
+        let status = app.handoff_status(json!({})).unwrap();
+        assert_eq!(status["links"][0]["useCount"], 0);
+
+        let html = app.family_handoff_verify(&token, "246810").unwrap();
+        assert!(html.contains("林若岚"));
+        let status = app.handoff_status(json!({})).unwrap();
+        assert_eq!(status["links"][0]["useCount"], 1);
+
+        let error = app
+            .handoff_set_passcode(json!({ "passcode": "123" }))
+            .unwrap_err();
+        assert_eq!(error.code, "INVALID_ARGS");
+        let cleared = app.handoff_set_passcode(json!({ "passcode": "" })).unwrap();
+        assert_eq!(cleared["passcodeEnabled"], false);
+        assert!(app.family_handoff(&token).is_ok());
+        let audit = app.audit_list(json!({})).unwrap().to_string();
+        assert!(audit.contains("deliver.handoff.passcode"));
+        assert!(audit.contains("handoff.passcode_failed"));
+        assert!(!audit.contains("246810"));
     }
 
     #[test]

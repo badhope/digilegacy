@@ -1034,7 +1034,8 @@
       "heirsWithEmail": 2,
       "channelConfigured": true,
       "publicBaseUrl": "https://legacy.example.com",
-      "links": []
+      "links": [],
+      "passcodeEnabled": false
     },
     "deliver.handoff.revoke": {
       "revoked": 1,
@@ -1317,6 +1318,10 @@
       "databaseBase64": "ZGVtby1iYWNrdXA=",
       "size": 3584000,
       "sha256": "00"
+    },
+    "deliver.handoff.passcode": {
+      "passcodeEnabled": true,
+      "updatedAt": "2026-12-27T09:30:00+08:00"
     }
   }
 }

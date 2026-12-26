@@ -78,6 +78,7 @@ window.Date = FakeDate;
 try {{
   localStorage.setItem('digilegacy.locale', 'zh-CN');
   localStorage.setItem('digilegacy.theme', '{theme}');
+  sessionStorage.setItem('digilegacy.setupSkipped', '1');
 }} catch (error) {{
   // about:blank has no storage; the real page gets the same script again.
 }}
