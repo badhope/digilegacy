@@ -236,6 +236,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/connections/test", post(connections_test))
         .route("/api/v1/connections/{id}", delete(connections_delete))
         .route("/api/v1/local-models", get(local_models_list))
+        .route("/api/v1/local-models/discover", get(local_models_discover))
         .route(
             "/api/v1/local-models/{id}/download",
             post(local_model_download),
@@ -477,6 +478,13 @@ async fn trigger_evaluate(State(state): State<AppState>, headers: HeaderMap) -> 
 
 async fn local_models_list() -> Json<Envelope<Value>> {
     Json(Envelope::ok(local_models::Manager::global().status()))
+}
+
+async fn local_models_discover() -> Json<Envelope<Value>> {
+    let discovered = tokio::task::spawn_blocking(local_models::discover_local)
+        .await
+        .unwrap_or_else(|_| serde_json::json!({ "services": [] }));
+    Json(Envelope::ok(discovered))
 }
 
 async fn local_model_download(

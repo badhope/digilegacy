@@ -8,6 +8,8 @@
 
 ## 主要能力
 
+- **本地模型 / API 兼容与移动端布局修复（0.0.57）。** 设置 → 连接会自动发现本机 Ollama / LM Studio / llama.cpp / vLLM 等 OpenAI 兼容服务并列出真实模型，一键「设为规划模型」即可保存并测试连接；本地 LLM 连接无需 API Key，请求不带 `Authorization`，本机/局域网端点获得 180 秒超时，多个已保存配置时最近更新的生效；云端 OpenAI 兼容 API 用同一表单填写用户自己的 Key；内置 GGUF 目录保留为可选（需要 Python + llama-cpp-python）。新一轮 320–390px 实拍巡检修复了第一天路径统计卡、资产详情长邮箱断行、审计表格截断、批量发现页过长（改为双列紧凑卡）、Harness 指标卡与操作按钮、总览重复评级文字、320px 顶栏贴碰等布局问题。255 Rust + 159 Web 测试通过；浏览器门禁新增无 Key 本地模型端到端；121/121 多宽度检查通过；JS gzip 224.26/226 KB、CSS 46.60/47 KB。Linux、Windows、Android 0.0.57 三端包已重建；Windows exe 在 Wine 12 通过本地模型 E2E；干净机安装演练 14/14。
+
 - **口令防暴力尝试、JSON 备份一键导回与浏览器自动门禁（0.0.56）。** 家人领取链接 15 分钟内输错 5 次锁定 15 分钟，期间返回 HTTP 429（`Retry-After`）与零脚本页面且不泄露内容；持有人在控制台更新口令会重置限速。设置 → 安全与数据可导入导出的 JSON 备份（`security.checkpoint.import`，校验 Base64/大小/SHA-256/HMAC/schema，保存为检查点并安排重启后恢复）。新增接入 `tools/verify.sh` 的 `tools/visual/gate.py`（15 路由、WebGL/回退、备份导入与口令限流），105 项 320–1440 多宽度审计（`responsive_056.py`）与本地 SMTP 真实发信/签到 E2E（`smtp_trigger.py`）。250 Rust + 159 Web 测试通过，浏览器门禁 PASS，多宽度 105/105，契约 70 命令 / 23 工具 / 93 schema / 21 错误码。
 
 - **真实 WebGL2 PBR 3D 交接箱、全站动态晨雾背景与快捷功能（0.0.55）。** 总览首屏改为真实 WebGL2 Cook-Torrance PBR 3D 交接箱：奶油陶瓷箱体、暖铜绑带与锁扣、石板蓝提手/徽章/锁孔、悬挂纸签、铜钥匙与 5 张环绕文档卡，配合 5 套生成式 PBR 贴图（albedo/normal/roughness）、等距柱状清晨山峦环境反射、阴影、尘埃粒子与脉冲环。拖拽惯性、指针视差、点击/空格脉冲与方向键由确定性弹簧物理驱动；渲染器独立懒加载 chunk，离屏或隐藏时暂停，WebGL2 不可用或用户要求减少动效时回退到真实渲染静帧。全站新增晨雾全景环境背景：呼吸光斑、随视口缩放的尘埃连线、指针斥力与三条流动交接弧；5 张 3D 插画接入弹簧透视倾斜指令 `v-art-tilt`。命令面板新增「应急与查询」分组（`/quick-check`、`/first-day`、`/procedures`、`/policies`）；办理路径新增「复制材料清单」，第一天路径新增「复制联系方式」，均带剪贴板回退与“已复制”反馈。245 Rust + 159 Web 测试通过，24/24 路由 axe 0，亮/暗桌面与 390px 手机 48/48 路由检查零溢出零错误；WebGL 拖拽/脉冲/键盘、背景视差、复制、命令面板、减少动效与无 WebGL 回退均有真实浏览器证据。
@@ -36,6 +38,16 @@
 敏感字段在写入数据库前加密；保险库锁定时，导出文件不会被下载。
 
 ## 界面预览
+
+**本地模型兼容与移动端修整（0.0.57）**
+
+| 本机 Ollama 自动发现并设为规划模型 | LLM 表单：本机预设与可选 Key | 390px 总览 |
+| :---: | :---: | :---: |
+| ![手机端发现本机 Ollama 并一键设为规划模型](docs/assets/screenshots/0.0.57/01-local-model-mobile-390.png) | ![含 Ollama、LM Studio、llama.cpp、vLLM 预设的 LLM 表单](docs/assets/screenshots/0.0.57/02-llm-form-mobile-390.png) | ![390px 手机端紧凑总览首屏](docs/assets/screenshots/0.0.57/03-overview-mobile-390.png) |
+| 扫描本机回环端口，无 Key 保存并测试通过 | 本机模型 Key 可留空，云端 API 同一表单 | 首屏不再被底栏截断统计行 |
+| **双列批量发现** | **堆叠式审计记录** | **Harness 规划器来源** |
+| ![手机端双列紧凑资产发现卡片](docs/assets/screenshots/0.0.57/05-discover-mobile-390.png) | ![完整显示事件名与时间戳的移动端审计列表](docs/assets/screenshots/0.0.57/07-audit-mobile-390.png) | ![Harness 总览显示已保存本机模型与 180 秒超时](docs/assets/screenshots/0.0.57/08-harness-mobile-390.png) |
+| 390px 页面高度从 5240 降到 2876px | 不再把事件名截成半截 | 无 Key 本地连接显示已保存 · 127.0.0.1 · 180s |
 
 **生前应急 / 身后继承分开（0.0.47）**
 

@@ -2,7 +2,7 @@ import { WRITE_TOKEN_KEY } from "./bootstrapToken";
 import { COMMAND_PERMISSION, COMMANDS, INVOKE_PATH, type CommandName } from "./generated/ipc";
 import { mockInvoke } from "./generated/mock";
 import { cachedQuery, clearQueryCache, invalidateQuery, queryCacheKey } from "./queryCache";
-import type { CheckupFixStep, HandoffCheckup, DemoStatus, DemoTriggerResult, DrillPage, DrillRecordInput, DrillRun, HandoffPasscodeResult, HandoffRevokeResult, HandoffStatus, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, Attachment, AttachmentPage, AttachmentContent, AttachmentDeleteResult, Checkpoint, CheckpointPage, CheckpointVerify, CheckpointRestore, CheckpointExport, LocalModelsPayload, ConnectionKind,
+import type { CheckupFixStep, HandoffCheckup, DemoStatus, DemoTriggerResult, DrillPage, DrillRecordInput, DrillRun, HandoffPasscodeResult, HandoffRevokeResult, HandoffStatus, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, Attachment, AttachmentPage, AttachmentContent, AttachmentDeleteResult, Checkpoint, CheckpointPage, CheckpointVerify, CheckpointRestore, CheckpointExport, LocalModelsPayload, LocalModelDiscovery, ConnectionKind,
   ConnectionItem,
   ConnectionUpsertInput,
   ConnectionDeleteResult, ConnectionPage, ConnectionTestResult, DiscoveryResult, HarnessStatus, AgentSkillPage, AgentSkill, SkillUpsertInput, SkillDeleteResult, BulkCreateResult, AuditPage, CheckinResult, DeliverableExport, Envelope, JobDetail, NotificationPage, NotificationSendResult, Overview, Plan, PoliciesPage, Policy, PolicyCandidate, PolicyCandidatePage, PolicySyncResult, RunDetail, RunPlan, SecurityStatus, Trigger, TriggerEventPage } from "./types";
@@ -470,13 +470,25 @@ const MOCK_LOCAL_MODELS: LocalModelsPayload = {
   runtime: { running: false },
 };
 
+const MOCK_LOCAL_DISCOVERY: LocalModelDiscovery = {
+  services: [
+    {
+      id: "ollama",
+      name: "Ollama",
+      port: 11434,
+      baseUrl: "http://127.0.0.1:11434/v1",
+      models: ["qwen2.5:1.5b", "llama3.2:3b"],
+    },
+  ],
+};
+
 async function localModelRequest<T>(path: string, method: "GET" | "POST"): Promise<Envelope<T>> {
   if (USE_MOCK) {
     return {
       success: true,
       code: "OK",
       message: "mock",
-      data: MOCK_LOCAL_MODELS as T,
+      data: (path.endsWith("/discover") ? MOCK_LOCAL_DISCOVERY : MOCK_LOCAL_MODELS) as T,
       details: null,
       traceId: traceId(),
     };
@@ -595,6 +607,7 @@ export const platformClient = {
   cancelRun: (id: string) => write<RunDetail>(COMMANDS.agentRunsCancel, { id }, ["agent.runs", "overview", "agent.approvals"]),
   retryRun: (id: string) => write<RunDetail>(COMMANDS.agentRunsRetry, { id }, ["agent.runs", "overview", "agent.approvals"]),
   listLocalModels: () => localModelRequest<LocalModelsPayload>("/api/v1/local-models", "GET"),
+  discoverLocalModels: () => localModelRequest<LocalModelDiscovery>("/api/v1/local-models/discover", "GET"),
   downloadLocalModel: (id: string) => localModelRequest<Record<string, unknown>>(`/api/v1/local-models/${encodeURIComponent(id)}/download`, "POST"),
   activateLocalModel: (id: string) => localModelRequest<LocalModelsPayload>(`/api/v1/local-models/${encodeURIComponent(id)}/activate`, "POST"),
   stopLocalModel: () => localModelRequest<Record<string, unknown>>("/api/v1/local-models/stop", "POST"),

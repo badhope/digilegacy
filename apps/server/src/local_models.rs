@@ -549,44 +549,95 @@ impl Manager {
         let script = self
             .find_server_script()
             .map_err(|error| LocalModelError::new("PROVIDER_ERROR", error))?;
-        let python = std::env::var("DIGILEGACY_PYTHON").unwrap_or_else(|_| "python3".to_string());
         let port = self
             .free_port(DEFAULT_PORT)
             .map_err(|error| LocalModelError::new("INTERNAL", error))?;
         let log_path = self.root.join("runtime.log");
-        let log = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&log_path)
-            .map_err(|error| LocalModelError::new("IO", format!("打开运行时日志失败: {error}")))?;
-        let log_err = log
-            .try_clone()
-            .map_err(|error| LocalModelError::new("IO", format!("复制日志句柄失败: {error}")))?;
-        let mut child = Command::new(python)
-            .arg(script)
-            .arg("--model-path")
-            .arg(&path)
-            .arg("--model-id")
-            .arg(spec.model_id)
-            .arg("--port")
-            .arg(port.to_string())
-            .arg("--ctx")
-            .arg(runtime_context().to_string())
-            .stdout(Stdio::from(log))
-            .stderr(Stdio::from(log_err))
-            .spawn()
-            .map_err(|error| {
-                LocalModelError::new("PROVIDER_ERROR", format!("启动本地推理进程失败: {error}"))
+        let python_candidates: Vec<String> = match std::env::var("DIGILEGACY_PYTHON")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+        {
+            Some(explicit) => vec![explicit],
+            None => vec!["python3".to_string(), "python".to_string()],
+        };
+        let mut spawned: Option<Child> = None;
+        let mut last_spawn_error = String::new();
+        for python in &python_candidates {
+            let log = OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&log_path)
+                .map_err(|error| {
+                    LocalModelError::new("IO", format!("打开运行时日志失败: {error}"))
+                })?;
+            let log_err = log.try_clone().map_err(|error| {
+                LocalModelError::new("IO", format!("复制日志句柄失败: {error}"))
             })?;
+            match Command::new(python)
+                .arg(&script)
+                .arg("--model-path")
+                .arg(&path)
+                .arg("--model-id")
+                .arg(spec.model_id)
+                .arg("--port")
+                .arg(port.to_string())
+                .arg("--ctx")
+                .arg(runtime_context().to_string())
+                .stdout(Stdio::from(log))
+                .stderr(Stdio::from(log_err))
+                .spawn()
+            {
+                Ok(child) => {
+                    spawned = Some(child);
+                    break;
+                }
+                Err(error) => last_spawn_error = format!("{python}: {error}"),
+            }
+        }
+        let mut child = spawned.ok_or_else(|| {
+            LocalModelError::new(
+                "PROVIDER_ERROR",
+                format!(
+                    "启动本地推理进程失败（内置 GGUF 需要 Python 3 及 fastapi、uvicorn、jinja2、llama-cpp-python；也可改用本机 Ollama/LM Studio）：{last_spawn_error}"
+                ),
+            )
+        })?;
         let child_pid = child.id();
         let deadline = Instant::now() + Duration::from_secs(45);
         while Instant::now() < deadline {
             if let Ok(Some(status)) = child.try_wait() {
                 let code = status.code().unwrap_or(-1);
+                let log_text = fs::read_to_string(&log_path).unwrap_or_default();
+                let tail: String = log_text
+                    .lines()
+                    .rev()
+                    .filter(|line| !line.trim().is_empty())
+                    .take(2)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect::<Vec<_>>()
+                    .join(" | ");
+                let tail = if tail.chars().count() > 240 {
+                    tail.chars().take(240).collect::<String>() + "…"
+                } else {
+                    tail
+                };
+                let detail = if tail.is_empty() {
+                    String::new()
+                } else {
+                    format!("：{tail}")
+                };
+                let hint = if tail.contains("No module named") {
+                    "（先安装依赖：pip install fastapi uvicorn jinja2 llama-cpp-python，或改用本机 Ollama/LM Studio）"
+                } else {
+                    ""
+                };
                 return Err(LocalModelError::new(
                     "PROVIDER_ERROR",
                     format!(
-                        "本地推理进程提前退出（exit {code}）；查看 {}",
+                        "本地推理进程提前退出（exit {code}）{detail}{hint}；日志 {}",
                         log_path.display()
                     ),
                 ));
@@ -708,6 +759,7 @@ impl Manager {
         let mut candidates = vec![PathBuf::from("tools/local_model_server.py")];
         if let Ok(exe) = std::env::current_exe() {
             if let Some(parent) = exe.parent() {
+                candidates.push(parent.join("tools/local_model_server.py"));
                 candidates.push(parent.join("../tools/local_model_server.py"));
                 candidates.push(parent.join("../../tools/local_model_server.py"));
             }
@@ -721,9 +773,97 @@ impl Manager {
     }
 }
 
+/// Local OpenAI-compatible inference servers that are commonly started on a
+/// small personal computer. Discovery only talks to loopback addresses.
+const LOCAL_SERVICES: &[(&str, &str, u16)] = &[
+    ("ollama", "Ollama", 11434),
+    ("lm-studio", "LM Studio", 1234),
+    ("llama-cpp", "llama.cpp", 8080),
+    ("vllm", "vLLM", 8000),
+];
+
+fn probe_local_service(id: &str, name: &str, port: u16) -> Option<serde_json::Value> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_millis(1200))
+        .no_proxy()
+        .build()
+        .ok()?;
+    let response = client
+        .get(format!("http://127.0.0.1:{port}/v1/models"))
+        .send()
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let body: serde_json::Value = response.json().ok()?;
+    let mut models: Vec<String> = body
+        .get("data")
+        .and_then(|value| value.as_array())
+        .map(|rows| {
+            rows.iter()
+                .filter_map(|row| row.get("id").and_then(|id| id.as_str()))
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    models.sort();
+    models.dedup();
+    models.truncate(80);
+    Some(serde_json::json!({
+        "id": id,
+        "name": name,
+        "port": port,
+        "baseUrl": format!("http://127.0.0.1:{port}/v1"),
+        "models": models,
+    }))
+}
+
+fn discovery_targets() -> Vec<(String, String, u16)> {
+    if let Ok(raw) = std::env::var("DIGILEGACY_LOCAL_MODEL_PORTS") {
+        let custom: Vec<(String, String, u16)> = raw
+            .split(',')
+            .filter_map(|item| {
+                let mut parts = item.trim().splitn(3, ':');
+                let id = parts.next()?.trim();
+                let name = parts.next()?.trim();
+                let port = parts.next()?.trim().parse::<u16>().ok()?;
+                if id.is_empty() || name.is_empty() || port == 0 {
+                    return None;
+                }
+                Some((id.to_string(), name.to_string(), port))
+            })
+            .collect();
+        if !custom.is_empty() {
+            return custom;
+        }
+    }
+    LOCAL_SERVICES
+        .iter()
+        .map(|(id, name, port)| (id.to_string(), name.to_string(), *port))
+        .collect()
+}
+
+/// Probe loopback ports for OpenAI-compatible local model servers
+/// (Ollama / LM Studio / llama.cpp / vLLM). Runs probes in parallel so a
+/// closed port never delays the settings panel.
+pub fn discover_local() -> serde_json::Value {
+    let handles: Vec<_> = discovery_targets()
+        .into_iter()
+        .map(|(id, name, port)| std::thread::spawn(move || probe_local_service(&id, &name, port)))
+        .collect();
+    let mut services = Vec::new();
+    for handle in handles {
+        if let Ok(Some(service)) = handle.join() {
+            services.push(service);
+        }
+    }
+    serde_json::json!({ "services": services })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read, Write};
 
     fn test_spec() -> ModelSpec {
         ModelSpec {
@@ -827,5 +967,31 @@ mod tests {
         fs::write(manager.model_path(&spec), b"12345678").unwrap();
         assert!(manager.is_verified(&spec));
         let _ = fs::remove_dir_all(root);
+    }
+    #[test]
+    fn discovery_parses_openai_models_and_ignores_closed_port() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let worker = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 512];
+            let _ = stream.read(&mut buf);
+            let body = r#"{"data":[{"id":"qwen-local"},{"id":"llama-local"}]}"#;
+            let _ = stream.write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                )
+                .as_bytes(),
+            );
+        });
+        let service = probe_local_service("ollama", "Ollama", port).unwrap();
+        assert_eq!(service["baseUrl"], format!("http://127.0.0.1:{port}/v1"));
+        assert_eq!(service["models"][0], "llama-local");
+        assert_eq!(service["models"][1], "qwen-local");
+        worker.join().unwrap();
+        // Port 1 is closed/unbindable for a regular listener; discovery must skip it.
+        assert!(probe_local_service("closed", "Closed", 1).is_none());
     }
 }

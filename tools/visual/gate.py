@@ -22,10 +22,12 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from PIL import Image, ImageChops
@@ -209,6 +211,165 @@ def check_routes(browser, base: str, token: str, results: list[dict], shots_dir:
                 ok = False
         ctx.close()
     return ok
+
+
+def start_fake_local_model():
+    """A tiny OpenAI-compatible server used to prove the keyless local-model path."""
+    records: list[dict] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            return
+
+        def _send(self, code: int, payload: dict) -> None:
+            data = json.dumps(payload).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            records.append(
+                {
+                    "method": "GET",
+                    "path": self.path,
+                    "auth": self.headers.get("Authorization"),
+                }
+            )
+            if self.path == "/v1/models":
+                self._send(
+                    200,
+                    {
+                        "object": "list",
+                        "data": [{"id": "gate-local-model", "object": "model"}],
+                    },
+                )
+            else:
+                self._send(404, {"error": "not found"})
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0") or "0")
+            raw = self.rfile.read(length).decode("utf-8", "replace") if length else ""
+            records.append(
+                {
+                    "method": "POST",
+                    "path": self.path,
+                    "auth": self.headers.get("Authorization"),
+                }
+            )
+            if self.path == "/v1/chat/completions":
+                content = json.dumps(
+                    {"steps": [{"tool": "overview.get", "args": {}}]}
+                )
+                self._send(
+                    200,
+                    {
+                        "id": "chatcmpl-gate",
+                        "object": "chat.completion",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "message": {"role": "assistant", "content": content},
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "usage": {
+                            "prompt_tokens": 8,
+                            "completion_tokens": 4,
+                            "total_tokens": 12,
+                        },
+                    },
+                )
+            else:
+                self._send(404, {"error": "not found"})
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = int(server.server_address[1])
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, port, records
+
+
+def check_local_model(
+    base: str,
+    token: str,
+    chromium: str,
+    fake_port: int,
+    records: list[dict],
+    result: dict,
+) -> bool:
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            headless=True, executable_path=chromium, args=["--no-sandbox"]
+        )
+        ctx = browser.new_context(
+            viewport={"width": 390, "height": 844},
+            is_mobile=True,
+            has_touch=True,
+            device_scale_factor=1,
+        )
+        ctx.add_init_script(init_script(token))
+        page = ctx.new_page()
+        errors: list[str] = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        page.goto(base + "/settings/connections", wait_until="networkidle", timeout=30000)
+        card = page.locator(".local-service-card")
+        card.first.wait_for(timeout=12000)
+        card_text = card.first.inner_text()
+        card.locator("button.solid-mini").click()
+        page.wait_for_function(
+            "document.querySelector('.local-model-block .connection-notice')?.textContent?.includes('已设为规划模型')",
+            timeout=12000,
+        )
+        notice = (
+            page.locator(".local-model-block .connection-notice").first.inner_text()
+        )
+        browser.close()
+
+    _status, harness = http_json(base, "GET", "/api/v1/agent/harness", token)
+    planner = harness.get("data", {}).get("planner", {}) if isinstance(harness, dict) else {}
+    _status, plan = http_json(
+        base, "POST", "/api/v1/agent/plan", token, {"task": "读取概览", "maxSteps": 3}
+    )
+    plan_data = plan.get("data", {}) if isinstance(plan, dict) else {}
+    steps = plan_data.get("steps", [])
+    paths = [(item.get("method"), item.get("path")) for item in records]
+    auth_headers = [item.get("auth") for item in records]
+    result.update(
+        {
+            "serviceCard": "Ollama" in card_text and f"127.0.0.1:{fake_port}/v1" in card_text,
+            "savedNotice": notice,
+            "planner": {
+                "configured": planner.get("configured"),
+                "model": planner.get("model"),
+                "source": planner.get("source"),
+                "timeoutSecs": planner.get("timeoutSecs"),
+                "endpointHost": planner.get("endpointHost"),
+            },
+            "planModel": plan_data.get("model"),
+            "planTool": steps[0].get("tool") if steps else None,
+            "probeCalls": paths[:6],
+            "authHeaderOmitted": all(value in (None, "") for value in auth_headers),
+            "pageErrors": errors[:2],
+            "pass": bool(
+                "Ollama" in card_text
+                and f"127.0.0.1:{fake_port}/v1" in card_text
+                and planner.get("configured") is True
+                and planner.get("model") == "gate-local-model"
+                and planner.get("source") == "stored"
+                and planner.get("timeoutSecs") == 180
+                and plan_data.get("model") == "gate-local-model"
+                and steps
+                and steps[0].get("tool") == "overview.get"
+                and ("GET", "/v1/models") in paths
+                and ("POST", "/v1/chat/completions") in paths
+                and all(value in (None, "") for value in auth_headers)
+                and not errors
+            ),
+        }
+    )
+    return bool(result["pass"])
 
 
 def check_scene(browser, base: str, token: str, result: dict) -> bool:
@@ -422,6 +583,7 @@ def main() -> int:
     port = free_port()
     base = f"http://127.0.0.1:{port}"
     token = "dg-gate-token-0123456789abcdef0123456789"
+    fake_server, fake_port, fake_records = start_fake_local_model()
     env = os.environ.copy()
     env.update(
         {
@@ -431,6 +593,7 @@ def main() -> int:
             "DIGILEGACY_DB": str(temp_dir / "digilegacy.db"),
             "DIGILEGACY_CONFIG_KEY_FILE": str(temp_dir / "config.key"),
             "DIGILEGACY_DB_KEY_FILE": str(temp_dir / "db.key"),
+            "DIGILEGACY_LOCAL_MODEL_PORTS": f"ollama:Ollama:{fake_port}",
         }
     )
     log = open(temp_dir / "server.log", "w", encoding="utf-8")
@@ -438,7 +601,7 @@ def main() -> int:
         [str(server_bin)], cwd=str(ROOT), env=env, stdout=log, stderr=subprocess.STDOUT
     )
     report: dict = {
-        "version": "0.0.56",
+        "version": "0.0.57",
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "checks": {},
     }
@@ -450,7 +613,7 @@ def main() -> int:
             "POST",
             "/api/v1/security/init",
             token,
-            {"password": "DigiLegacy-gate-056"},
+            {"password": "DigiLegacy-gate-057"},
         )
         if status != 200:
             raise RuntimeError(f"security.init failed: {status} {init}")
@@ -489,13 +652,21 @@ def main() -> int:
         api_results: dict = {}
         api_ok = check_api(base, token, api_results)
         report["checks"].update(api_results)
-        report["pass"] = bool(routes_ok and scene_ok and fallback_ok and api_ok)
+        local_result: dict = {}
+        local_ok = check_local_model(
+            base, token, chromium, fake_port, fake_records, local_result
+        )
+        report["checks"]["localModel"] = local_result
+        report["pass"] = bool(
+            routes_ok and scene_ok and fallback_ok and api_ok and local_ok
+        )
         report["summary"] = {
             "routeChecks": len(route_results),
             "routeFailures": sum(1 for item in route_results if not item["pass"]),
             "webgl": scene_ok,
             "fallbacks": fallback_ok,
             "api": api_ok,
+            "localModel": local_ok,
             "pass": report["pass"],
         }
     except Exception as exc:  # noqa: BLE001
@@ -508,6 +679,8 @@ def main() -> int:
         except subprocess.TimeoutExpired:
             proc.kill()
         log.close()
+        fake_server.shutdown()
+        fake_server.server_close()
         shutil.rmtree(temp_dir, ignore_errors=True)
 
     if args.json_out:

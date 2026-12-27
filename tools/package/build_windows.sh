@@ -17,10 +17,11 @@ done
 [[ -f "$ROOT/web/dist/index.html" ]] || { echo "missing web/dist; run cd web && npm run build"; exit 1; }
 
 rm -rf "$STAGE"
-mkdir -p "$STAGE/bin" "$STAGE/web" "$STAGE/content" "$STAGE/docs" "$STAGE/licenses"
+mkdir -p "$STAGE/bin" "$STAGE/web" "$STAGE/content" "$STAGE/docs" "$STAGE/licenses" "$STAGE/tools"
 install -m 0644 "$BIN/digilegacy-server.exe" "$STAGE/bin/digilegacy-server.exe"
 install -m 0644 "$BIN/digilegacy-cli.exe" "$STAGE/bin/digilegacy-cli.exe"
 install -m 0644 "$BIN/digilegacy-mcp.exe" "$STAGE/bin/digilegacy-mcp.exe"
+install -m 0644 "$ROOT/tools/local_model_server.py" "$STAGE/tools/local_model_server.py"
 if [[ -d "$BIN" ]]; then
   # Include MinGW runtime DLLs when the cross linker produced dynamic deps.
   for dll in "$BIN"/*.dll; do

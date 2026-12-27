@@ -641,7 +641,7 @@ onMounted(() => {
                 <strong>{{ checkup.score }}</strong>
                 <small>/ 100</small>
               </div>
-              <h2 id="checkup-title">{{ gradeLabel }}</h2>
+              <span id="checkup-title" class="sr-only">{{ gradeLabel }}</span>
             </div>
             <p class="status-summary">{{ checkup.summary }}</p>
             <div class="score-bar" aria-hidden="true">
@@ -1382,7 +1382,7 @@ onMounted(() => {
 .status-score {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 12px;
   margin-top: 14px;
 }
@@ -2627,6 +2627,36 @@ onMounted(() => {
 }
 
 @media (max-width: 760px) {
+  .demo-panel {
+    gap: 9px;
+    margin-bottom: 16px;
+    padding: 13px 14px;
+  }
+
+  .demo-panel h2 {
+    margin: 6px 0 3px;
+    font-size: 18px;
+  }
+
+  .demo-panel p {
+    font-size: 12px;
+    line-height: 1.55;
+  }
+
+  .demo-head {
+    gap: 9px 14px;
+  }
+
+  .demo-steps {
+    gap: 5px 12px;
+    font-size: 12px;
+  }
+
+  .demo-step-node {
+    width: 20px;
+    height: 20px;
+  }
+
   .demo-result {
     align-items: flex-start;
     flex-direction: column;
@@ -2634,6 +2664,10 @@ onMounted(() => {
 
   .hero {
     padding-bottom: 22px;
+  }
+
+  .hero-meta {
+    display: none;
   }
 
   .hero h1 {

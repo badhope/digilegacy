@@ -1,0 +1,49 @@
+{
+  "version": "0.0.57",
+  "capturedAt": "2026-12-27T16:30:00+00:00",
+  "packages": {
+    "linux": {
+      "file": "packages/digilegacy-0.0.57-linux-x86_64.tar.gz",
+      "bytes": 21066953,
+      "sha256": "b5bcd468ecb17a16c09612d1415fd8758945c1c68408910e182021697364608b",
+      "installDrill": "docs/operations/measurements/install-0.0.57-2026-12-27.json",
+      "pass": true
+    },
+    "windows": {
+      "file": "packages/digilegacy-0.0.57-windows-x86_64.zip",
+      "bytes": 26147247,
+      "sha256": "262ac52721a2697151f0e2879b6cf428decbd6c4418c8fb5d592313aa93617a9",
+      "includes": [
+        "tools/local_model_server.py"
+      ],
+      "wineLive": "docs/operations/measurements/windows057-wine-live-2026-12-27.json",
+      "winePasscode": "docs/operations/measurements/windows057-wine-passcode-2026-12-27.json",
+      "wineLocalModel": "docs/operations/measurements/windows057-wine-local-model-2026-12-27.json",
+      "pass": true
+    },
+    "android": {
+      "file": "packages/digilegacy-0.0.57-android-arm64.apk",
+      "bytes": 8721487,
+      "sha256": "7e0ee2f0eda823df9f8d5838c05582d5a3569437de28c45e9ab0acf437abec89",
+      "versionCode": 57,
+      "versionName": "0.0.57",
+      "signatureSchemes": [
+        "v2",
+        "v3"
+      ],
+      "libServerSha256": "4e25b88244be7bc78ac53ae18876cf31f0e954933d337bac354cbcdb2b432411",
+      "indexHtmlSha256": "604ea4d6b6336946e65b01b71461271d478424932680348f60f4c611f0a3bd86",
+      "deviceTested": false
+    }
+  },
+  "verification": {
+    "verify": "pass",
+    "rustTests": 255,
+    "webTests": 159,
+    "webTestFiles": 30,
+    "responsiveChecks": 121,
+    "responsiveFailures": 0,
+    "gateRouteChecks": 15,
+    "gateLocalModel": true
+  }
+}

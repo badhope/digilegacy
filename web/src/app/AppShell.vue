@@ -928,4 +928,14 @@ kbd {
     margin-right: 0;
   }
 }
+
+@media (max-width: 340px) {
+  .topbar-inner {
+    padding: 0 12px;
+  }
+
+  .brand-word {
+    display: none;
+  }
+}
 </style>

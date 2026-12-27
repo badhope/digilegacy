@@ -645,6 +645,18 @@ export interface LocalModelsPayload {
   runtime: LocalModelRuntime;
 }
 
+export interface LocalModelService {
+  id: string;
+  name: string;
+  port: number;
+  baseUrl: string;
+  models: string[];
+}
+
+export interface LocalModelDiscovery {
+  services: LocalModelService[];
+}
+
 export type PlannerSource = "stored" | "env" | "local" | "none";
 
 export interface BuiltinMcpEntry {

@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.56）
+# Windows 与 Android 安装包（0.0.57）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -16,6 +16,11 @@
 3. 首次打开控制台会进入「首次设置保险库」：输入两次主密码（至少 8 位），保存只显示一次的恢复码；不需要运行 CLI。之后每次重启服务都需输入主密码解锁（忘记时用恢复码）。也可以跳过，稍后在「设置 → 安全与数据」设置。
 4. `Stop-DigiLegacy.cmd` 按 PID 文件停止服务，数据保留。
 4. 需要异地家人领取时，自行配置 HTTPS 反代并在 `etc\config.json` 填 `publicUrl`；默认只监听回环地址。
+
+本地模型（0.0.57）：
+- 最省事的方式不需要 Python：在本机安装 Ollama（或 LM Studio / llama.cpp / vLLM）并启动本地服务，然后在控制台「设置 → 连接 → 本地模型与 API 兼容」点「扫描本机服务」，选择模型后一键「设为规划模型」。本机回环服务不需要 API Key；云端 OpenAI 兼容 API 在同一页「新增连接 → LLM」填写你自己的地址、模型和 Key。
+- 内置 GGUF 目录是可选方案：需要本机已安装 Python 3 及 `fastapi uvicorn jinja2 llama-cpp-python`（不随包分发依赖）；Windows 包已附带 `tools/local_model_server.py`，可用 `DIGILEGACY_PYTHON` 指定 Python 路径。
+- 如果模型跑在局域网另一台电脑，请给服务进程设置 `DIGILEGACY_ALLOW_PRIVATE_NETWORK=1`；默认仅允许回环与公网地址。
 
 安全边界：
 - 未做商业代码签名，Windows Defender SmartScreen 可能提示「仍要运行」。
@@ -57,6 +62,15 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 (cd web && npm run build)
 ./tools/package/build_android.sh
 ```
+
+## 验证记录（0.0.57，2026-12-27）
+
+- 本地模型/API：设置→连接自动发现本机模型服务（Ollama :11434 / LM Studio :1234 / llama.cpp :8080 / vLLM :8000）并一键保存为本机 LLM 连接；无 API Key 请求不带 `Authorization`，本机/局域网端点 180 秒超时，多个已保存 LLM 配置时最近更新的生效；内置 GGUF 若缺少 Python 依赖，错误信息直接回显 `runtime.log` 尾部与安装提示。浏览器门禁用隔离的假 OpenAI 服务验证「发现→一键设为规划模型→连接测试→Harness 显示已保存本机模型→真实 `/api/v1/agent/plan` 返回步骤→请求头无 Authorization」（见 `browser-gate-0.0.57-2026-12-27.json`）。注意：这是协议/兼容性端到端，不是真实小电脑上的模型质量跑分；未接入任何真实云端 API Key。
+- 验证口径：`./tools/verify.sh` 通过 = **255 Rust + 159 Web（30 文件）** + 浏览器门禁（15 路由、WebGL/回退、备份导入、口令限流、本地模型 E2E）；`responsive_057.py` **121/121**（16 路由 × 320/360/390/414/768/1024/1440 + 暗色抽查，增加第一天统计卡/资产详情断行/审计堆叠/本地模型面板/发现双列布局断言）；截图见 `docs/assets/screenshots/0.0.57/`。
+- 产物：Linux `packages/digilegacy-0.0.57-linux-x86_64.tar.gz`（21,066,953 字节，SHA-256 `b5bcd468ecb17a16c09612d1415fd8758945c1c68408910e182021697364608b`；干净机 `clean_drill.py` **14/14 PASS**，`install-0.0.57-2026-12-27.json`）、Windows `packages/digilegacy-0.0.57-windows-x86_64.zip`（26,147,247 字节，SHA-256 `262ac52721a2697151f0e2879b6cf428decbd6c4418c8fb5d592313aa93617a9`；内含 `tools/local_model_server.py`）、Android `packages/digilegacy-0.0.57-android-arm64.apk`（8,721,487 字节，SHA-256 `7e0ee2f0eda823df9f8d5838c05582d5a3569437de28c45e9ab0acf437abec89`）；sidecar `.sha256` 一致，汇总见 `docs/operations/measurements/release-0.0.57-2026-12-27.json`。
+- Windows（Wine 12 实跑）：PE32+ x86_64 `digilegacy-server.exe` / `cli.exe` / `mcp.exe`；`health` 返回 `version 0.0.57` / 70 契约 / schema 22 / 34 表；live smoke **24/24 PASS** axe 0（`windows057-wine-live-2026-12-27.json`）、口令流程 PASS（`windows057-wine-passcode-2026-12-27.json`）、**无 Key 本地模型 E2E PASS**（发现 Ollama → 一键设为规划模型 → 连接测试通过 → Harness 已保存/127.0.0.1/180s → `/api/v1/agent/plan` 返回 `overview.get`，`windows057-wine-local-model-2026-12-27.json`）；未做原生双击/SmartScreen/商业签名。
+- Android：versionCode 57 / versionName 0.0.57，minSdk 24 / targetSdk 34，仅 `arm64-v8a` 与 `INTERNET` 权限，v2/v3 签名通过；内嵌 `libdigilegacy_server.so` SHA-256 `4e25b88244be7bc78ac53ae18876cf31f0e954933d337bac354cbcdb2b432411` 与 `target-android` 编译产物一致，内嵌 `web/index.html` SHA-256 `604ea4d6b6336946e65b01b71461271d478424932680348f60f4c611f0a3bd86` 与 `web/dist` 一致；仍无真机/模拟器安装条件，未做低端 Android WebGL FPS 基准。
+- 边界：本地服务发现只探测回环端口，局域网模型需 `DIGILEGACY_ALLOW_PRIVATE_NETWORK=1`；Android 内嵌服务没有局域网开关 UI，手机端本地模型或自备 API 需按文档自行配置；原生 Windows 双击/SmartScreen/商业签名与 Android 真机安装仍未做。
 
 ## 验证记录（0.0.56，2026-12-27）
 

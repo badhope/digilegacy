@@ -39,10 +39,6 @@ fn planner_source(app: &Application) -> Result<&'static str, PlatformError> {
         let config = app.load_connection_config(item)?.unwrap_or_default();
         if !config.endpoint.trim().is_empty()
             && config
-                .token
-                .as_deref()
-                .is_some_and(|value| !value.trim().is_empty())
-            && config
                 .model
                 .as_deref()
                 .is_some_and(|value| !value.trim().is_empty())

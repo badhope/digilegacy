@@ -512,7 +512,9 @@ function refreshAll() {
 .builtin-list { display: flex; flex-direction: column; gap: 8px; }
 .builtin-entry { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); }
 .builtin-entry summary { display: flex; justify-content: space-between; gap: 10px; cursor: pointer; }
-.builtin-entry summary span { color: var(--muted-strong); font-size: 13.5px; }
+.builtin-entry summary span { color: var(--muted-strong); font-size: 12.5px; white-space: nowrap; }
+.builtin-entry summary { align-items: center; gap: 8px; }
+.builtin-entry summary strong { min-width: 0; }
 .builtin-entry p { margin: 8px 0; color: var(--ink-soft); font-size: 14px; line-height: 1.6; }
 .builtin-entry code { display: block; margin-bottom: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); font-size: 12.5px; overflow-wrap: anywhere; }
 .harness-panel {
@@ -523,13 +525,29 @@ function refreshAll() {
 .harness-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
   margin-bottom: 12px;
+}
+.harness-toolbar .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 13px;
+  text-decoration: none;
+}
+.harness-toolbar .link-button:hover {
+  border-color: var(--accent);
+  color: var(--accent-strong);
 }
 .harness-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 .harness-card {
   display: flex;
@@ -542,12 +560,12 @@ function refreshAll() {
 }
 .harness-label {
   color: var(--ink-muted);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
-.harness-card strong { font-size: 18px; }
-.harness-card small { color: var(--muted-strong); font-size: 13px; }
+.harness-card strong { font-size: 18px; overflow-wrap: anywhere; }
+.harness-card small { color: var(--muted-strong); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 .harness-form {
   display: grid;
   gap: 10px;
@@ -588,5 +606,9 @@ function refreshAll() {
 @media (max-width: 720px) {
   .harness-row { align-items: flex-start; flex-direction: column; }
   .harness-row-actions { justify-content: flex-start; }
+}
+
+@media (max-width: 360px) {
+  .harness-card:first-child { grid-column: 1 / -1; }
 }
 </style>

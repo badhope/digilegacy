@@ -424,44 +424,81 @@ impl Application {
     }
 
     /// Resolve the planner target. Saved LLM rows win over environment rows;
-    /// only complete endpoint + credential + model entries are considered.
+    /// endpoint + model are required, while the credential is optional so
+    /// local Ollama / LM Studio / llama.cpp servers need no dummy API key.
     pub(crate) fn planner_config(
         &self,
     ) -> Result<digilegacy_agent::planner::PlannerConfig, PlatformError> {
         let page = connections::list(self.store()).map_err(map_domain)?;
-        for source in ["stored", "env"] {
-            for item in page
-                .items
-                .iter()
-                .filter(|item| item.kind == "llm" && item.enabled && item.source == source)
-            {
-                let config = self.load_connection_config(item)?.unwrap_or_default();
-                let endpoint = config.endpoint.trim().to_string();
-                let token = config
-                    .token
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|value| !value.is_empty())
-                    .map(str::to_string);
-                let model = config
-                    .model
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|value| !value.is_empty())
-                    .map(str::to_string);
-                let Some(token) = token else {
-                    continue;
-                };
-                let Some(model) = model else {
-                    continue;
-                };
-                if endpoint.is_empty() {
-                    continue;
-                }
-                return Ok(digilegacy_agent::planner::PlannerConfig::from_connection(
-                    endpoint, token, model,
-                ));
+        // Among saved LLM connections, the most recently updated one wins. That
+        // makes "use as planner model" (and editing a connection) deterministic
+        // even when several cloud/local LLM profiles exist.
+        let mut stored_candidates: Vec<(String, digilegacy_agent::planner::PlannerConfig)> =
+            Vec::new();
+        for item in page
+            .items
+            .iter()
+            .filter(|item| item.kind == "llm" && item.enabled && item.source == "stored")
+        {
+            let config = self.load_connection_config(item)?.unwrap_or_default();
+            let endpoint = config.endpoint.trim().to_string();
+            let token = config
+                .token
+                .as_deref()
+                .map(str::trim)
+                .unwrap_or("")
+                .to_string();
+            let model = config
+                .model
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string);
+            let Some(model) = model else {
+                continue;
+            };
+            if endpoint.is_empty() {
+                continue;
             }
+            stored_candidates.push((
+                item.updated_at.clone(),
+                digilegacy_agent::planner::PlannerConfig::from_connection(endpoint, token, model),
+            ));
+        }
+        if let Some((_, config)) = stored_candidates
+            .into_iter()
+            .max_by(|left, right| left.0.cmp(&right.0))
+        {
+            return Ok(config);
+        }
+        for item in page
+            .items
+            .iter()
+            .filter(|item| item.kind == "llm" && item.enabled && item.source == "env")
+        {
+            let config = self.load_connection_config(item)?.unwrap_or_default();
+            let endpoint = config.endpoint.trim().to_string();
+            let token = config
+                .token
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string);
+            let model = config
+                .model
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string);
+            let (Some(token), Some(model)) = (token, model) else {
+                continue;
+            };
+            if endpoint.is_empty() {
+                continue;
+            }
+            return Ok(digilegacy_agent::planner::PlannerConfig::from_connection(
+                endpoint, token, model,
+            ));
         }
         digilegacy_agent::planner::PlannerConfig::from_env()
             .map_err(|error| PlatformError::new(error.code(), error.message()))
@@ -721,6 +758,50 @@ mod tests {
         assert_eq!(planner.base_url, "https://apihub.agnes-ai.com/v1");
         assert_eq!(planner.model, "agnes-3.0-flash");
         assert_eq!(planner.api_key, "provider-secret");
+    }
+
+    #[test]
+    fn stored_keyless_local_llm_connection_drives_planner() {
+        let app = make_app(true);
+        let saved = app
+            .connections_upsert(json!({
+                "kind": "llm",
+                "label": "local-ollama",
+                "endpoint": "http://127.0.0.1:11434/v1",
+                "model": "qwen2.5:1.5b",
+                "enabled": true
+            }))
+            .unwrap();
+        assert_eq!(saved["model"], "qwen2.5:1.5b");
+        let planner = app.planner_config().unwrap();
+        assert_eq!(planner.base_url, "http://127.0.0.1:11434/v1");
+        assert_eq!(planner.model, "qwen2.5:1.5b");
+        assert!(planner.api_key.is_empty());
+        assert_eq!(planner.timeout.as_secs(), 180);
+    }
+
+    #[test]
+    fn latest_updated_llm_connection_wins_over_older_cloud_profile() {
+        let app = make_app(true);
+        app.connections_upsert(json!({
+            "kind": "llm",
+            "label": "agnes-cloud",
+            "endpoint": "https://apihub.agnes-ai.com/v1",
+            "token": "provider-secret",
+            "model": "agnes-3.0-flash"
+        }))
+        .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(8));
+        app.connections_upsert(json!({
+            "kind": "llm",
+            "label": "local-ollama",
+            "endpoint": "http://127.0.0.1:11434/v1",
+            "model": "qwen2.5:1.5b"
+        }))
+        .unwrap();
+        let planner = app.planner_config().unwrap();
+        assert_eq!(planner.base_url, "http://127.0.0.1:11434/v1");
+        assert_eq!(planner.model, "qwen2.5:1.5b");
     }
 
     #[test]

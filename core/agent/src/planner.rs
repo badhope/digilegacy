@@ -100,6 +100,34 @@ fn effective_timeout(seconds: Option<u64>, local_model: bool) -> u64 {
         .clamp(5, 300)
 }
 
+/// Loopback and private-network endpoints are typically models running on the
+/// same small computer (Ollama / LM Studio / llama.cpp) or on the home LAN.
+/// They need the longer local-inference timeout budget.
+fn is_local_endpoint(base_url: &str) -> bool {
+    let trimmed = base_url.trim();
+    let after_scheme = trimmed.split("://").nth(1).unwrap_or(trimmed);
+    let authority = after_scheme.split(['/', '?', '#']).next().unwrap_or("");
+    let host = if let Some(rest) = authority.strip_prefix('[') {
+        rest.split(']').next().unwrap_or("")
+    } else {
+        authority
+            .rsplit_once(':')
+            .filter(|(_, port)| port.chars().all(|value| value.is_ascii_digit()))
+            .map(|(host, _)| host)
+            .unwrap_or(authority)
+    };
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    if host == "localhost" || host.ends_with(".local") || host.ends_with(".localhost") {
+        return true;
+    }
+    host.parse::<std::net::IpAddr>()
+        .map(|ip| match ip {
+            std::net::IpAddr::V4(ip) => ip.is_loopback() || ip.is_private(),
+            std::net::IpAddr::V6(ip) => ip.is_loopback(),
+        })
+        .unwrap_or(false)
+}
+
 impl PlannerConfig {
     /// Build a config from a saved LLM connection. The endpoint and credential
     /// come from the encrypted connection row; timeout and pricing still follow
@@ -108,7 +136,7 @@ impl PlannerConfig {
         let requested_timeout = env::var("DIGILEGACY_LLM_TIMEOUT_SECS")
             .ok()
             .and_then(|value| value.parse::<u64>().ok());
-        let timeout = effective_timeout(requested_timeout, false);
+        let timeout = effective_timeout(requested_timeout, is_local_endpoint(&base_url));
         let input_cost_micros_per_million =
             env::var("DIGILEGACY_LLM_INPUT_COST_MICROS_PER_MILLION")
                 .ok()
@@ -178,7 +206,10 @@ impl PlannerConfig {
         let requested_timeout = env::var("DIGILEGACY_LLM_TIMEOUT_SECS")
             .ok()
             .and_then(|value| value.parse::<u64>().ok());
-        let timeout = effective_timeout(requested_timeout, active.is_some());
+        let timeout = effective_timeout(
+            requested_timeout,
+            active.is_some() || is_local_endpoint(&base_url),
+        );
         let input_cost_micros_per_million =
             env::var("DIGILEGACY_LLM_INPUT_COST_MICROS_PER_MILLION")
                 .ok()
@@ -350,22 +381,25 @@ pub fn plan_with_config_and_skills(
             { "role": "user", "content": task.trim() }
         ]
     });
-    let client = reqwest::blocking::Client::builder()
-        .timeout(config.timeout)
+    let mut builder = reqwest::blocking::Client::builder().timeout(config.timeout);
+    if is_local_endpoint(&config.base_url) {
+        // A system HTTP(S)_PROXY must never swallow loopback / home-LAN calls.
+        builder = builder.no_proxy();
+    }
+    let client = builder
         .build()
         .map_err(|e| PlannerError::Network(format!("创建规划器客户端失败: {e}")))?;
-    let response = client
-        .post(&url)
-        .bearer_auth(&config.api_key)
-        .json(&body)
-        .send()
-        .map_err(|e| {
-            if e.is_timeout() {
-                PlannerError::Timeout(format!("规划器请求超时: {e}"))
-            } else {
-                PlannerError::Network(format!("规划器请求失败: {e}"))
-            }
-        })?;
+    let mut request = client.post(&url).json(&body);
+    if !config.api_key.trim().is_empty() {
+        request = request.bearer_auth(config.api_key.trim());
+    }
+    let response = request.send().map_err(|e| {
+        if e.is_timeout() {
+            PlannerError::Timeout(format!("规划器请求超时: {e}"))
+        } else {
+            PlannerError::Network(format!("规划器请求失败: {e}"))
+        }
+    })?;
     let status = response.status();
     let text = response
         .text()
@@ -500,6 +534,69 @@ mod tests {
         assert_eq!(plan.usage.tokens_in, 10);
         assert_eq!(plan.usage.tokens_out, 5);
         assert!(!plan.usage.priced);
+    }
+
+    #[test]
+    fn local_endpoints_get_long_timeout_and_may_omit_api_key() {
+        assert!(is_local_endpoint("http://127.0.0.1:11434/v1"));
+        assert!(is_local_endpoint("http://localhost:1234/v1"));
+        assert!(is_local_endpoint("http://192.168.1.20:8080/v1"));
+        assert!(!is_local_endpoint("https://api.example.com/v1"));
+        let local = PlannerConfig::from_connection(
+            "http://127.0.0.1:11434/v1".into(),
+            String::new(),
+            "qwen2.5:1.5b".into(),
+        );
+        assert_eq!(local.timeout, Duration::from_secs(180));
+        assert!(local.api_key.is_empty());
+        let cloud = PlannerConfig::from_connection(
+            "https://api.example.com/v1".into(),
+            "k".into(),
+            "m".into(),
+        );
+        assert_eq!(cloud.timeout, Duration::from_secs(30));
+    }
+
+    #[test]
+    fn keyless_local_planner_request_has_no_authorization_header() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::sync::{Arc, Mutex};
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let captured = Arc::new(Mutex::new(String::new()));
+        let sink = captured.clone();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0u8; 4096];
+            let read = stream.read(&mut request).unwrap_or(0);
+            *sink.lock().unwrap() = String::from_utf8_lossy(&request[..read]).to_string();
+            let content = r#"{"steps":[{"tool":"overview.get","args":{}}]}"#;
+            let body = serde_json::json!({
+                "choices": [{ "message": { "role": "assistant", "content": content } }],
+                "usage": { "prompt_tokens": 3, "completion_tokens": 2 }
+            })
+            .to_string();
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = stream.write_all(response.as_bytes());
+        });
+        let config = PlannerConfig {
+            base_url: format!("http://{address}/v1"),
+            api_key: String::new(),
+            model: "qwen2.5:1.5b".to_string(),
+            timeout: Duration::from_secs(5),
+            input_cost_micros_per_million: 0,
+            output_cost_micros_per_million: 0,
+        };
+        let plan = plan_with_config(&config, "读取概览", 3).unwrap();
+        assert_eq!(plan.steps[0].tool, "overview.get");
+        let request = captured.lock().unwrap().to_ascii_lowercase();
+        assert!(request.contains("post /v1/chat/completions"));
+        assert!(!request.contains("authorization:"));
     }
 
     #[test]

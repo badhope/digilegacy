@@ -152,6 +152,15 @@ function backToAssets() {
     <template v-else>
       <div class="category-strip" role="group" :aria-label="t('assets.discover.step.category')">
         <button
+          type="button"
+          class="category-chip"
+          :class="{ active: activeCategory === '' }"
+          @click="chooseCategory('')"
+        >
+          <span>{{ t("assets.discover.allCategories") }}</span>
+          <small class="mono">{{ catalogTotal }}</small>
+        </button>
+        <button
           v-for="category in categories"
           :key="category.id"
           type="button"
@@ -161,15 +170,6 @@ function backToAssets() {
         >
           <span>{{ categoryLabel(category) }}</span>
           <small class="mono">{{ category.count }}</small>
-        </button>
-        <button
-          type="button"
-          class="category-chip"
-          :class="{ active: activeCategory === '' }"
-          @click="chooseCategory('')"
-        >
-          <span>{{ t("assets.discover.allCategories") }}</span>
-          <small class="mono">{{ catalogTotal }}</small>
         </button>
       </div>
 
@@ -306,8 +306,17 @@ function backToAssets() {
 .result-panel .panel-actions { justify-content: center; }
 @media (max-width: 640px) {
   .panel { padding: 16px 14px; }
+  .category-strip { flex-wrap: nowrap; overflow-x: auto; gap: 7px; margin: 0 -2px 14px; padding: 2px 2px 6px; scrollbar-width: thin; }
+  .category-chip { flex: 0 0 auto; min-height: 34px; padding: 6px 11px; font-size: 13px; }
   .discover-toolbar { flex-direction: column; align-items: stretch; }
   .search-field { max-width: none; }
-  .panel-head { flex-direction: column; }
+  .panel-head { flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .suggestion-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .suggestion-pick { gap: 3px; padding: 11px 11px 8px; }
+  .suggestion-card strong { padding-right: 20px; font-size: 14px; }
+  .suggestion-platform { font-size: 11.5px; }
+  .suggestion-reason { font-size: 12px; line-height: 1.45; }
+  .suggestion-jump { margin: 0 9px 8px 11px; min-height: 24px; padding: 1px 6px; font-size: 10.5px; }
+  .check-mark { top: 10px; right: 10px; width: 18px; height: 18px; }
 }
 </style>

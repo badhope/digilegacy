@@ -1646,13 +1646,24 @@ onBeforeUnmount(() => {
   }
 }
 
-@media (max-width: 980px) {
+@media (min-width: 821px) and (max-width: 980px) {
   .fd-summary {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .fd-summary-art {
     display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .fd-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fd-stat span {
+    font-size: 12.5px;
+    line-height: 1.4;
   }
 }
 

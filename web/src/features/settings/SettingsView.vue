@@ -72,14 +72,17 @@ const connectionCopy = computed(() =>
         kind: "类型",
         endpoint: "连接地址",
         endpointHint: "HTTP 类型填完整 URL；SMTP/IMAP 填 host:port。",
+        llmHint: "OpenAI 兼容地址，末尾通常带 /v1。本机模型直接填 http://127.0.0.1:端口/v1；局域网另一台电脑需在服务端设置 DIGILEGACY_ALLOW_PRIVATE_NETWORK=1。",
+        llmPresets: "本机预设",
         model: "模型",
-        modelHint: "OpenAI 兼容模型名，例如 agnes-3.0-flash；可先从地址拉取真实模型列表。",
+        modelHint: "OpenAI 兼容模型名（云端如 agnes-3.0-flash；本机如 qwen2.5:1.5b）；可先点“拉取真实模型”。",
         discoverModels: "拉取真实模型",
         discoveringModels: "拉取中…",
         modelsFound: "已发现 {n} 个模型，点下拉框选择",
         modelsEmpty: "没有发现模型；可手动填写模型名",
-        token: "凭据",
-        tokenHint: "可选；编辑时必须重新填写地址和凭据，旧值不会回显。",
+        token: "凭据 / API Key",
+        tokenHint: "云端 API 填你自己的 Key；本机 Ollama / LM Studio / llama.cpp 可留空。编辑时需重新填写地址与凭据，旧值不回显。",
+        tokenPlaceholder: "可留空（本机模型无需 Key）",
         username: "用户名",
         from: "发件人",
         security: "加密方式",
@@ -105,14 +108,17 @@ const connectionCopy = computed(() =>
         kind: "Kind",
         endpoint: "Endpoint",
         endpointHint: "HTTP kinds use a full URL; SMTP/IMAP use host:port.",
+        llmHint: "OpenAI-compatible endpoint, usually ending in /v1. Local models: http://127.0.0.1:PORT/v1. A model on another LAN computer needs DIGILEGACY_ALLOW_PRIVATE_NETWORK=1 on the server.",
+        llmPresets: "Local presets",
         model: "Model",
-        modelHint: "OpenAI-compatible model name, e.g. agnes-3.0-flash. Pull the real model list from the endpoint first.",
+        modelHint: "OpenAI-compatible model name (cloud: agnes-3.0-flash; local: qwen2.5:1.5b). Press Pull models first if available.",
         discoverModels: "Pull models",
         discoveringModels: "Pulling…",
         modelsFound: "{n} models found; choose from the dropdown",
         modelsEmpty: "No models returned; enter a model name manually",
-        token: "Credential",
-        tokenHint: "Optional; editing requires re-entering endpoint and credential. Old values are never echoed.",
+        token: "Credential / API key",
+        tokenHint: "Cloud APIs use your own key; local Ollama / LM Studio / llama.cpp may leave it blank. Editing requires re-entering the endpoint and credential; old values are never echoed.",
+        tokenPlaceholder: "Optional for local models",
         username: "Username",
         from: "From",
         security: "Security",
@@ -224,7 +230,7 @@ async function copyConnectionGuide() {
 
 需要准备：
 - SMTP：服务器地址 host:port、用户名、密码或授权码、发件人地址、加密方式（465 用 TLS，587 用 STARTTLS）
-- LLM：OpenAI 兼容地址、模型名（如 agnes-3.0-flash）、API Key
+- LLM：OpenAI 兼容地址、模型名（如 agnes-3.0-flash / qwen2.5:1.5b）、API Key（本机 Ollama / LM Studio 可留空）
 - Webhook：完整 URL、访问令牌（如服务商要求）
 - 飞书 / 企业微信：机器人 Webhook 完整 URL
 
@@ -241,7 +247,7 @@ For the filler: use your own account. Do not post passwords or tokens in chat; t
 
 Prepare:
 - SMTP: host:port, username, password or app password, From address, security (465 uses TLS, 587 uses STARTTLS)
-- LLM: OpenAI-compatible endpoint, model name (e.g. agnes-3.0-flash), API key
+- LLM: OpenAI-compatible endpoint, model name (e.g. agnes-3.0-flash / qwen2.5:1.5b), API key (blank for local Ollama / LM Studio)
 - Webhook: full URL and access token if the provider requires one
 - Feishu / WeCom: full bot webhook URL
 
@@ -274,6 +280,24 @@ function openEditConnection(item: ConnectionItem) {
 function closeConnectionForm() {
   connectionFormOpen.value = false;
   connectionFormError.value = "";
+}
+
+const llmPresets = [
+  { id: "ollama", label: "Ollama :11434", endpoint: "http://127.0.0.1:11434/v1" },
+  { id: "lm-studio", label: "LM Studio :1234", endpoint: "http://127.0.0.1:1234/v1" },
+  { id: "llama-cpp", label: "llama.cpp :8080", endpoint: "http://127.0.0.1:8080/v1" },
+  { id: "vllm", label: "vLLM :8000", endpoint: "http://127.0.0.1:8000/v1" },
+];
+
+function applyLlmPreset(endpoint: string) {
+  connectionForm.value.endpoint = endpoint;
+  if (!connectionForm.value.label.trim() || connectionForm.value.label.trim() === "default") {
+    connectionForm.value.label = "local-llm";
+  }
+  modelOptions.value = [];
+  modelDiscoveryNotice.value = "";
+  connectionFormError.value = "";
+  void discoverModels();
 }
 
 async function discoverModels() {
@@ -458,7 +482,7 @@ function go(section: Section) {
 
       <div class="settings-content">
         <SectionCard v-if="active === 'connections'" :title="t('settings.tab.connections')" :subtitle="t('settings.tab.connections.note')">
-          <LocalModelsPanel />
+          <LocalModelsPanel @changed="reloadConnections()" />
 
           <div class="connection-guide">
             <div class="connection-guide-head">
@@ -519,9 +543,24 @@ function go(section: Section) {
               </label>
               <label class="connection-form-wide">
                 <span>{{ connectionCopy.endpoint }}</span>
-                <input v-model="connectionForm.endpoint" required autocomplete="off" :placeholder="connectionCopy.endpointHint" />
-                <small>{{ connectionCopy.endpointHint }}</small>
+                <input v-model="connectionForm.endpoint" required autocomplete="off" :placeholder="isLlmKind ? 'http://127.0.0.1:11434/v1' : connectionCopy.endpointHint" />
+                <small>{{ isLlmKind ? connectionCopy.llmHint : connectionCopy.endpointHint }}</small>
               </label>
+              <div v-if="isLlmKind" class="connection-form-wide llm-presets">
+                <span>{{ connectionCopy.llmPresets }}</span>
+                <div class="llm-preset-row">
+                  <button
+                    v-for="preset in llmPresets"
+                    :key="preset.id"
+                    type="button"
+                    class="preset-chip"
+                    :class="{ active: connectionForm.endpoint.trim() === preset.endpoint }"
+                    @click="applyLlmPreset(preset.endpoint)"
+                  >
+                    {{ preset.label }}
+                  </button>
+                </div>
+              </div>
               <label v-if="isLlmKind" class="connection-form-wide">
                 <span>{{ connectionCopy.model }}</span>
                 <div class="model-picker-row">
@@ -534,7 +573,7 @@ function go(section: Section) {
                     :required="isLlmKind"
                     maxlength="120"
                     autocomplete="off"
-                    placeholder="agnes-3.0-flash"
+                    placeholder="qwen2.5:1.5b / agnes-3.0-flash"
                   />
                   <button
                     type="button"
@@ -550,7 +589,12 @@ function go(section: Section) {
               </label>
               <label>
                 <span>{{ connectionCopy.token }}</span>
-                <input v-model="connectionForm.token" type="password" autocomplete="new-password" />
+                <input
+                  v-model="connectionForm.token"
+                  type="password"
+                  autocomplete="new-password"
+                  :placeholder="isLlmKind ? connectionCopy.tokenPlaceholder : ''"
+                />
                 <small>{{ connectionCopy.tokenHint }}</small>
               </label>
               <label v-if="isMailKind">
@@ -822,15 +866,33 @@ function go(section: Section) {
   color: var(--muted);
 }
 
-.audit-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 10px; }
+.audit-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 0 0 10px; }
 .audit-toolbar .select-field { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted-strong); font-size: 13.5px; }
-.audit-toolbar select { border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; }
-.audit-total { color: var(--muted); font-size: 13px; }
+.audit-toolbar .select-field span { white-space: nowrap; }
+.audit-toolbar select { min-width: 0; max-width: 160px; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; }
+.audit-total { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .audit-table-wrap { overflow-x: auto; }
 .audit-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .audit-table th { padding: 10px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 500; text-align: left; white-space: nowrap; }
 .audit-table td { padding: 11px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); vertical-align: middle; }
 .audit-table .hash-cell { color: var(--muted); }
+.llm-presets { display: grid; gap: 6px; }
+.llm-presets > span { color: var(--muted-strong); font-size: 13px; font-weight: 600; }
+.llm-preset-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.preset-chip { min-height: 32px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-soft); font: inherit; font-size: 12.5px; cursor: pointer; }
+.preset-chip:hover, .preset-chip.active { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }
+@media (max-width: 700px) {
+  .audit-table-wrap { overflow: visible; }
+  .audit-table, .audit-table tbody, .audit-table tr, .audit-table td { display: block; width: 100%; }
+  .audit-table thead { display: none; }
+  .audit-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .audit-table td { padding: 0; border: 0; min-width: 0; }
+  .audit-table td:nth-child(1) { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+  .audit-table td:nth-child(2) { color: var(--ink); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+  .audit-table td:nth-child(3) { grid-column: 1 / -1; font-size: 13px; overflow-wrap: anywhere; }
+  .audit-table td:nth-child(4) { justify-self: end; }
+  .audit-table td:nth-child(5) { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; }
+}
 .connection-guide { display: grid; gap: 12px; margin: 0 0 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
 .connection-guide-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .connection-guide-head strong { color: var(--ink); font-size: 16px; }
@@ -885,6 +947,23 @@ function go(section: Section) {
   gap: 8px;
 }
 
+.model-picker-row .link-button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.model-picker-row .link-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
 .model-picker-row select,
 .model-picker-row input {
   flex: 1;
@@ -904,6 +983,7 @@ function go(section: Section) {
 @media (max-width: 640px) {
   .connection-form-grid { grid-template-columns: 1fr; }
   .connection-form-wide { grid-column: auto; }
+  .model-picker-row > :first-child { flex: 1 1 100%; width: 100%; }
   .connection-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; }
   .connection-checked { grid-column: 1; }
   .connection-row .link-button { justify-self: end; }

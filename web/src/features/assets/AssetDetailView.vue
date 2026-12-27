@@ -376,13 +376,19 @@ async function removeAsset() {
   font-size: 13px;
 }
 
+.detail-list dt {
+  flex: 0 0 auto;
+}
+
 .detail-list dd {
-  max-width: 62%;
+  max-width: 64%;
+  min-width: 0;
   margin: 0;
   color: var(--ink);
   font-size: 14.5px;
   line-height: 1.55;
   text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .note-body {
@@ -482,6 +488,23 @@ async function removeAsset() {
   .asset-lifecycle {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .detail-list > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 11px 0;
+  }
+
+  .detail-list dt {
+    font-size: 12.5px;
+  }
+
+  .detail-list dd {
+    max-width: 100%;
+    text-align: left;
+    font-size: 14px;
   }
 }
 </style>
