@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.0.58] - 2026-12-28
+
+### Added
+
+- **Mobile Agent entry in the command palette.** The topbar Agent button stays hidden below 560 px to keep the phone header readable, so the command palette (magnifier button) now starts with a translate-ready action "打开 Agent 助手 / Open Agent assistant": it closes the palette, opens the existing Agent drawer and is covered by both a unit test (`CommandPalette.test.ts`, 3 tests) and the browser gate's new `mobileAgent` phone check (390 px: topbar Agent hidden → palette action visible → drawer opens → palette closed, zero page errors).
+- **One-command Android build (`tools/package/build_android.sh --build`).** The script resolves NDK 27, creates persistent `build/android-tools-bin/aarch64-linux-android-ranlib` and `-ar` wrappers pointing at NDK `llvm-ranlib` / `llvm-ar`, builds `web/dist`, cross-compiles `digilegacy-server` for `aarch64-linux-android` with the matching CC/AR/linker environment, then packages the signed APK. Default versionCode is now 58. Without `--build` it keeps packaging an already-built server and `web/dist`.
+- **Real Ollama acceptance script (`tools/visual/ollama_smoke.py`).** For the small computer that actually hosts Ollama: probes `--ollama-url/v1/models`, checks DigiLegacy's `/api/v1/local-models/discover`, saves/updates a keyless `local-ollama` LLM connection, runs the connection test, verifies Harness reports the saved planner model and performs one real `POST /api/v1/agent/plan` with measured latency and steps; writes optional JSON evidence. This complements the fake-server gate with a repeatable real-model command.
+- **0.0.58 static demo site and release kit.** `packages/digilegacy-demo-site.zip` rebuilt from the 0.0.58 mock UI (107 files, 1.4 MB, history-mode `404.html` fallback, UI-only demo data); annotated tag `v0.0.58`, release notes with package hashes, one-page PDF, PPT outline and demo recording script in the competition folder.
+
+### Changed
+
+- Budgets after the palette action and i18n key: entry 150.0/152 KB (verified by budget), JS gzip 224.33/226 KB, CSS 46.60/47 KB, total 270.94/273 KB. Contracts remain 70 commands / 23 tools / 93 schemas / 21 error codes; schema v22 / 34 tables unchanged. OpenAPI version regenerated for 0.0.58.
+
+### Verified
+
+- `./tools/verify.sh` exits 0: **255 Rust + 160 Web tests (30 files)**, strict fmt/clippy, budgets OK, browser gate PASS: 15 route checks, WebGL, fallbacks, backup import, passcode throttle, keyless local-model E2E and the new 390 px mobile Agent palette check.
+- `tools/visual/responsive_058.py`: **121/121 checks PASS** (16 routes × 320/360/390/414/768/1024/1440 + dark spot checks); Android build script dry-run/packaging verified; 0.0.58 packages rebuilt and verified: Windows exe in Wine 12 passed 24/24 live-browser routes with 0 axe violations and Linux clean install drill passed 14/14 (see `docs/operations/measurements/release-0.0.58-2026-12-28.json` and `DESKTOP-ANDROID.md`).
+- Competition kit: `DigiLegacy-一页纸-0.0.58.pdf` (1 page), `DigiLegacy-路演PPT骨架-0.0.58.md`, `DigiLegacy-录屏逐镜脚本-0.0.58.md`, plus a real headless-Chromium screen recording of the 0.0.58 demo flow (captioned, with real local-model panel state).
+
+### Boundary
+
+- The mobile Agent entry opens the existing read-first Agent drawer and does not add new write powers; writes still require human approval.
+- `ollama_smoke.py` still needs a machine with a real Ollama model pulled and a running unlocked DigiLegacy instance; it was syntax-checked and its HTTP flow mirrors the gate's fake-server E2E, but a real 1.5B–3B model quality/latency run must happen on the user's small computer.
+- `build_android.sh --build` still requires NDK 27, SDK build-tools 35 / platform android-35, JDK, Node and Rust with the Android target installed; the self-signed APK remains device-untested. Windows native double-click/SmartScreen/signing, real family pilots, public demo hosting and legal review remain outstanding.
+
 ## [0.0.57] - 2026-12-27
 
 ### Added

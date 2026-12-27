@@ -4,7 +4,7 @@ import { useRouter } from "vue-router";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import type { IconName } from "@/shared/icons/paths";
 import { lockVault } from "@/platform/security";
-import { closePalette, markLocked, ui } from "@/platform/ui";
+import { closePalette, markLocked, openAgent, ui } from "@/platform/ui";
 import { useI18n } from "@/platform/i18n";
 import { useTheme } from "@/platform/theme";
 import { useDialogFocus } from "./dialogFocus";
@@ -32,6 +32,15 @@ const utilityItems: Array<{ path: string; labelKey: string; icon: IconName }> = 
 ];
 
 const actions = computed<Array<{ id: string; label: string; icon: IconName; run: () => void }>>(() => [
+  {
+    id: "agent",
+    label: t("command.action.agent"),
+    icon: "agent",
+    run: () => {
+      close();
+      openAgent();
+    },
+  },
   {
     id: "new-run",
     label: t("command.action.newRun"),

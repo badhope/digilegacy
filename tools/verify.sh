@@ -27,6 +27,8 @@ python3 -m py_compile \
   tools/visual/gate.py \
   tools/visual/responsive_056.py \
   tools/visual/responsive_057.py \
+  tools/visual/responsive_058.py \
+  tools/visual/ollama_smoke.py \
   tools/visual/smtp_trigger.py \
   tools/procedures/link_check.py
 

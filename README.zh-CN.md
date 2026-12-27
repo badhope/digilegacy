@@ -8,6 +8,8 @@
 
 ## 主要能力
 
+- **收尾与可见性（0.0.58）。** 命令面板新增「打开 Agent 助手」快速动作，手机端（≤560px 顶栏隐藏 Agent 按钮）可通过搜索按钮唤起 Agent 抽屉；有单元测试与 390px 浏览器门禁校验。`tools/package/build_android.sh --build` 现在一条命令完成 Web 构建、arm64 服务端交叉编译（自动生成持久化的 NDK `ranlib`/`ar` 包装）、签名 APK 打包。新增 `tools/visual/ollama_smoke.py` 供真实小电脑上的 Ollama 验收（发现 → 无 Key 连接 → 连接测试 → Harness 校验 → 真实 `/api/v1/agent/plan` 与耗时）。重建 0.0.58 静态演示站；比赛材料新增一页纸 PDF、路演 PPT 骨架、录屏逐镜脚本与带字幕实拍演示视频。255 Rust + 160 Web 测试通过，浏览器门禁含手机 Agent 入口 PASS，多宽度 121/121。
+
 - **本地模型 / API 兼容与移动端布局修复（0.0.57）。** 设置 → 连接会自动发现本机 Ollama / LM Studio / llama.cpp / vLLM 等 OpenAI 兼容服务并列出真实模型，一键「设为规划模型」即可保存并测试连接；本地 LLM 连接无需 API Key，请求不带 `Authorization`，本机/局域网端点获得 180 秒超时，多个已保存配置时最近更新的生效；云端 OpenAI 兼容 API 用同一表单填写用户自己的 Key；内置 GGUF 目录保留为可选（需要 Python + llama-cpp-python）。新一轮 320–390px 实拍巡检修复了第一天路径统计卡、资产详情长邮箱断行、审计表格截断、批量发现页过长（改为双列紧凑卡）、Harness 指标卡与操作按钮、总览重复评级文字、320px 顶栏贴碰等布局问题。255 Rust + 159 Web 测试通过；浏览器门禁新增无 Key 本地模型端到端；121/121 多宽度检查通过；JS gzip 224.26/226 KB、CSS 46.60/47 KB。Linux、Windows、Android 0.0.57 三端包已重建；Windows exe 在 Wine 12 通过本地模型 E2E；干净机安装演练 14/14。
 
 - **口令防暴力尝试、JSON 备份一键导回与浏览器自动门禁（0.0.56）。** 家人领取链接 15 分钟内输错 5 次锁定 15 分钟，期间返回 HTTP 429（`Retry-After`）与零脚本页面且不泄露内容；持有人在控制台更新口令会重置限速。设置 → 安全与数据可导入导出的 JSON 备份（`security.checkpoint.import`，校验 Base64/大小/SHA-256/HMAC/schema，保存为检查点并安排重启后恢复）。新增接入 `tools/verify.sh` 的 `tools/visual/gate.py`（15 路由、WebGL/回退、备份导入与口令限流），105 项 320–1440 多宽度审计（`responsive_056.py`）与本地 SMTP 真实发信/签到 E2E（`smtp_trigger.py`）。250 Rust + 159 Web 测试通过，浏览器门禁 PASS，多宽度 105/105，契约 70 命令 / 23 工具 / 93 schema / 21 错误码。

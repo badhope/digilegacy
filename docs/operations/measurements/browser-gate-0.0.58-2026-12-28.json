@@ -1,0 +1,299 @@
+{
+  "version": "0.0.58",
+  "generatedAt": "2026-12-27T16:50:37.854613+00:00",
+  "checks": {
+    "routes": {
+      "items": [
+        {
+          "context": "desktop",
+          "route": "/overview",
+          "pass": true,
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "scene": "ready",
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "desktop",
+          "route": "/assets",
+          "pass": true,
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "scene": null,
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "desktop",
+          "route": "/procedures",
+          "pass": true,
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "scene": null,
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "desktop",
+          "route": "/first-day",
+          "pass": true,
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "scene": null,
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "desktop",
+          "route": "/policies",
+          "pass": true,
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "scene": null,
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "desktop",
+          "route": "/deliverables",
+          "pass": true,
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "scene": null,
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "desktop",
+          "route": "/settings/security",
+          "pass": true,
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "scene": null,
+          "ambient": "live",
+          "importInput": true,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "desktop",
+          "route": "/settings/connections",
+          "pass": true,
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "scene": null,
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "mobile",
+          "route": "/overview",
+          "pass": true,
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "scene": "ready",
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "mobile",
+          "route": "/assets",
+          "pass": true,
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "scene": null,
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "mobile",
+          "route": "/procedures",
+          "pass": true,
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "scene": null,
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "mobile",
+          "route": "/first-day",
+          "pass": true,
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "scene": null,
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "mobile",
+          "route": "/policies",
+          "pass": true,
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "scene": null,
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "mobile",
+          "route": "/deliverables",
+          "pass": true,
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "scene": null,
+          "ambient": "live",
+          "importInput": false,
+          "overflowers": [],
+          "errors": []
+        },
+        {
+          "context": "mobile",
+          "route": "/settings/security",
+          "pass": true,
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "scene": null,
+          "ambient": "live",
+          "importInput": true,
+          "overflowers": [],
+          "errors": []
+        }
+      ],
+      "pass": true,
+      "count": 15,
+      "failures": 0
+    },
+    "webglScene": {
+      "state": "ready",
+      "idleDiff": 5.0097,
+      "dragDiff": 7.7503,
+      "ariaHasCounts": true,
+      "assetsOk": true,
+      "pass": true
+    },
+    "fallbacks": {
+      "reducedMotion": {
+        "state": "fallback",
+        "fallbackLoaded": true,
+        "photoAnim": "none"
+      },
+      "noWebgl": {
+        "state": "fallback",
+        "fallbackLoaded": true,
+        "errors": []
+      },
+      "pass": true
+    },
+    "backupImport": {
+      "create": true,
+      "importScheduled": true,
+      "pendingRestore": true,
+      "pass": true
+    },
+    "passcodeThrottle": {
+      "statuses": [
+        401,
+        401,
+        401,
+        401,
+        429
+      ],
+      "correctWhileLocked": 429,
+      "retryAfter": "899",
+      "pass": true
+    },
+    "localModel": {
+      "serviceCard": true,
+      "savedNotice": "已设为规划模型：Ollama · gate-local-model · 连接测试通过",
+      "planner": {
+        "configured": true,
+        "model": "gate-local-model",
+        "source": "stored",
+        "timeoutSecs": 180,
+        "endpointHost": "127.0.0.1"
+      },
+      "planModel": "gate-local-model",
+      "planTool": "overview.get",
+      "probeCalls": [
+        [
+          "GET",
+          "/v1/models"
+        ],
+        [
+          "GET",
+          "/v1/models"
+        ],
+        [
+          "GET",
+          "/v1/models"
+        ],
+        [
+          "GET",
+          "/v1/models"
+        ],
+        [
+          "POST",
+          "/v1/chat/completions"
+        ]
+      ],
+      "authHeaderOmitted": true,
+      "pageErrors": [],
+      "pass": true
+    },
+    "mobileAgent": {
+      "topbarAgentHiddenOnMobile": true,
+      "paletteHasAgentAction": true,
+      "drawerOpened": true,
+      "paletteClosed": true,
+      "drawerText": "AGENT / WORKBENCH\nAgent 工作台\n在线\n只读\n23 TOOLS\n\n只读工具已就绪；写操作必须审批。\n\n待审批\nAgent 不能自批；拒绝必须写理由。\n待批 0\n新建运行\n审批\n工具目录\n\nAgent 工具已接真实读接口",
+      "pageErrors": [],
+      "pass": true
+    }
+  },
+  "health": {
+    "contracts": 70,
+    "mode": "m2",
+    "schemaVersion": 22,
+    "status": "ok",
+    "store": "Ready",
+    "tables": 34,
+    "version": "0.0.57"
+  },
+  "pass": true,
+  "summary": {
+    "routeChecks": 15,
+    "routeFailures": 0,
+    "webgl": true,
+    "fallbacks": true,
+    "api": true,
+    "localModel": true,
+    "mobileAgent": true,
+    "pass": true
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "version": "0.0.58",
+  "tag": "v0.0.58",
+  "generatedAt": "2026-12-27T17:15:11.819379+00:00",
+  "packages": {
+    "linux": {
+      "file": "packages/digilegacy-0.0.58-linux-x86_64.tar.gz",
+      "bytes": 21071091,
+      "sha256": "cda03cdebd1088f15420949d9d5c46086cd70640c02a773d508c04488042bf0f"
+    },
+    "windows": {
+      "file": "packages/digilegacy-0.0.58-windows-x86_64.zip",
+      "bytes": 26152180,
+      "sha256": "07e7ecaabdab8d0504783240221f0d1363c695bf0ef9a14798c5e629c31090cb"
+    },
+    "android": {
+      "file": "packages/digilegacy-0.0.58-android-arm64.apk",
+      "bytes": 8721487,
+      "sha256": "b0269307da7925aa05ce9d51eb8492cb3bef97e65588bc08b834e994f424da8b",
+      "versionCode": 58,
+      "versionName": "0.0.58",
+      "signature": "v2+v3 verified (apksigner)",
+      "embeddedServerSha256": "86d9db48fd52e4c2bd221a31ebea01baab77e174b36d13881c6da020289046eb",
+      "embeddedWebIndexSha256": "c210c1a9a7586355210f8f6c4326af4eb915b44ee3b1f1082e9589a3338edd15"
+    },
+    "demoSite": {
+      "file": "packages/digilegacy-demo-site.zip",
+      "bytes": 1455263,
+      "sha256": "523ffcec491405d606eb716c79a40753952c233f74f6a689aee252f5d10491e2"
+    }
+  },
+  "verification": {
+    "verify": "PASS (exit 0)",
+    "rustTests": 255,
+    "webTests": 160,
+    "webTestFiles": 30,
+    "gate": {
+      "pass": true,
+      "routeChecks": 15,
+      "routeFailures": 0,
+      "webgl": true,
+      "fallbacks": true,
+      "api": true,
+      "localModel": true,
+      "mobileAgent": true,
+      "evidence": "docs/operations/measurements/browser-gate-0.0.58-2026-12-28.json"
+    },
+    "responsive": {
+      "pass": true,
+      "checks": 121,
+      "failures": 0,
+      "evidence": "docs/operations/measurements/responsive-0.0.58-2026-12-28.json"
+    },
+    "installDrill": {
+      "result": "PASS",
+      "steps": 14,
+      "evidence": "docs/operations/measurements/install-0.0.58-2026-12-28.json"
+    },
+    "wineLive": {
+      "result": "PASS",
+      "routes": 24,
+      "failures": 0,
+      "a11yViolationCount": 0,
+      "evidence": "docs/operations/measurements/windows058-wine-live-2026-12-28.json"
+    },
+    "budgets": {
+      "entryKB": 149.91,
+      "entryCapKB": 152,
+      "jsGzipKB": 224.33,
+      "jsGzipCapKB": 226,
+      "cssGzipKB": 46.6,
+      "cssGzipCapKB": 47,
+      "totalGzipKB": 270.94,
+      "totalGzipCapKB": 273
+    },
+    "contracts": {
+      "commands": 70,
+      "tools": 23,
+      "schemas": 93,
+      "errors": 21,
+      "schemaVersion": 22,
+      "tables": 34
+    }
+  },
+  "demoVideo": {
+    "file": "DigiLegacy-比赛材料/DigiLegacy-演示录屏-0.0.58.mp4",
+    "durationSec": 50.4,
+    "notes": "Real 0.0.58 server + Chromium recording; local model discovery uses a demo-compatible fake Ollama service; UI data is demo sample family."
+  },
+  "boundaries": [
+    "Real family pilot not executed; no real family data used.",
+    "Native Windows double-click/SmartScreen and commercial code signing not tested; Wine 12 live smoke passed.",
+    "Android APK built and v2/v3 signature verified; not installed on a physical device/emulator.",
+    "Real Ollama quality/latency requires a small computer with a pulled model; repo tested protocol via fake Ollama only.",
+    "Public demo hosting not deployed; packages/digilegacy-demo-site.zip is mock UI only.",
+    "Real SMTP third-party deliverability, public HTTPS reverse proxy, legal/policy professional review remain open."
+  ]
+}

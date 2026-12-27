@@ -1,0 +1,25 @@
+{
+  "version": "0.0.57",
+  "capturedAt": "2026-12-27T15:43:34.495475+00:00",
+  "platform": "windows-x64 under Wine 12",
+  "serviceCardOllama": true,
+  "notice": "已设为规划模型：Ollama · llama3.2:3b · 连接测试通过",
+  "planner": {
+    "configured": true,
+    "model": "llama3.2:3b",
+    "source": "stored",
+    "timeoutSecs": 180,
+    "endpointHost": "127.0.0.1"
+  },
+  "plan": {
+    "model": "llama3.2:3b",
+    "steps": [
+      {
+        "args": {},
+        "tool": "overview.get"
+      }
+    ]
+  },
+  "pageErrors": [],
+  "pass": true
+}

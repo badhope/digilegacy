@@ -363,6 +363,7 @@
   "assets.add.single": "单个录入",
   "assets.add.bulk": "从目录批量添加",
   "command.actions": "快速动作",
+  "command.action.agent": "打开 Agent 助手",
   "command.action.newRun": "新建一次运行",
   "command.action.approvals": "处理待审批",
   "command.action.tools": "查看工具目录",

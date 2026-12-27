@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.57）
+# Windows 与 Android 安装包（0.0.58）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -62,6 +62,13 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 (cd web && npm run build)
 ./tools/package/build_android.sh
 ```
+
+## 验证记录（0.0.58，2026-12-28）
+
+- Android 一键构建：`tools/package/build_android.sh --build` 解析 NDK 27，在 `build/android-tools-bin/` 生成 `aarch64-linux-android-ranlib` / `-ar` 包装（指向 NDK `llvm-ranlib` / `llvm-ar`），依次构建 `web/dist`、交叉编译 arm64 `digilegacy-server` 并打包签名 APK；默认 versionCode 58。仍无 Android 真机/模拟器安装条件。
+- 手机 Agent 入口：顶栏 Agent 按钮在 ≤560px 保持隐藏；命令面板新增「打开 Agent 助手」动作（中英双语），390px 浏览器门禁验证「搜索按钮 → 命令面板 → 打开 Agent 助手 → Agent 抽屉可见、面板关闭、零页面错误」PASS。
+- 真实 Ollama 验收脚本：`tools/visual/ollama_smoke.py --base http://127.0.0.1:8787 --token … --ollama-url http://127.0.0.1:11434/v1 --model qwen2.5:1.5b --json-out …`，按「直连 `/v1/models` → DigiLegacy 发现 → 保存/更新无 Key `local-ollama` 连接 → 连接测试 → Harness 规划器核对 → 真实 `/api/v1/agent/plan`（记录耗时与步骤）」输出证据；本仓库环境仅用假服务校验了协议流程，真实模型需在有 Ollama 的小电脑上运行并留证。
+- 三端包哈希与验证汇总见 `docs/operations/measurements/release-0.0.58-2026-12-28.json`：Linux 21,071,091 B sha256 `cda03cde…42bf0f`、Windows 26,152,180 B sha256 `07e7ecaa…1090cb`、Android 8,721,487 B sha256 `b0269307…24da8b`（v2/v3 签名通过，versionCode 58）；Windows exe 在 Wine 12 真实 Chromium 冒烟 24/24 路由 PASS、axe 0 违规（`windows058-wine-live-2026-12-28.json`）；Linux 干净机安装演练 14/14 PASS（`install-0.0.58-2026-12-28.json`）；`verify.sh` = **255 Rust + 160 Web（30 文件）** + 浏览器门禁（新增 mobileAgent 检查）；`responsive_058.py` **121/121**；演示站 `packages/digilegacy-demo-site.zip` 已按 0.0.58 重建（107 文件，1.4 MB，仍仅 mock UI，未部署）。
 
 ## 验证记录（0.0.57，2026-12-27）
 

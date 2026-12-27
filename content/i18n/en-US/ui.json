@@ -363,6 +363,7 @@
   "assets.add.single": "Single entry",
   "assets.add.bulk": "Add from catalog",
   "command.actions": "Quick actions",
+  "command.action.agent": "Open Agent assistant",
   "command.action.newRun": "Start a run",
   "command.action.approvals": "Review approvals",
   "command.action.tools": "Open tool catalog",

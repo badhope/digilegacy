@@ -16,6 +16,7 @@ const routes = [
 
 afterEach(() => {
   ui.paletteOpen = false;
+  ui.agentOpen = false;
   document.body.innerHTML = "";
 });
 
@@ -42,6 +43,25 @@ describe("command palette", () => {
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/procedures");
     expect(ui.paletteOpen).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("opens the Agent drawer from the mobile-accessible command palette", async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes });
+    await router.push("/overview");
+    await router.isReady();
+    ui.paletteOpen = true;
+    ui.agentOpen = false;
+    const wrapper = mount(CommandPalette, { attachTo: document.body, global: { plugins: [router] } });
+    await nextTick();
+    const rows = [...document.body.querySelectorAll<HTMLButtonElement>(".palette-row")];
+    const agent = rows.find((row) => (row.textContent || "").includes("Agent"));
+    expect(agent).toBeTruthy();
+    agent!.click();
+    await nextTick();
+    expect(ui.agentOpen).toBe(true);
+    expect(ui.paletteOpen).toBe(false);
+    ui.agentOpen = false;
     wrapper.unmount();
   });
 

@@ -372,6 +372,57 @@ def check_local_model(
     return bool(result["pass"])
 
 
+def check_mobile_agent(base: str, token: str, chromium: str, result: dict) -> bool:
+    """On a phone the topbar Agent button is hidden; the command palette must open it."""
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            headless=True, executable_path=chromium, args=["--no-sandbox"]
+        )
+        ctx = browser.new_context(
+            viewport={"width": 390, "height": 844},
+            is_mobile=True,
+            has_touch=True,
+            device_scale_factor=1,
+        )
+        ctx.add_init_script(init_script(token))
+        page = ctx.new_page()
+        errors: list[str] = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        page.goto(base + "/overview", wait_until="networkidle", timeout=30000)
+        page.wait_for_timeout(500)
+        topbar_agent_hidden = not page.locator(".topbar .agent-trigger").is_visible()
+        page.locator(".search-trigger").click()
+        page.locator(".palette-row").first.wait_for(timeout=5000)
+        rows = page.locator(".palette-row")
+        labels = rows.all_inner_texts()
+        agent_row = None
+        for index, label in enumerate(labels):
+            if "Agent" in label:
+                agent_row = index
+                break
+        opened = False
+        drawer_text = ""
+        if agent_row is not None:
+            rows.nth(agent_row).click()
+            page.locator(".agent-drawer").wait_for(timeout=5000)
+            opened = page.locator(".agent-drawer").is_visible()
+            drawer_text = page.locator(".agent-drawer").inner_text()[:120]
+        palette_closed = not page.locator(".palette-panel").is_visible()
+        browser.close()
+    result.update(
+        {
+            "topbarAgentHiddenOnMobile": topbar_agent_hidden,
+            "paletteHasAgentAction": agent_row is not None,
+            "drawerOpened": opened,
+            "paletteClosed": palette_closed,
+            "drawerText": drawer_text,
+            "pageErrors": errors[:2],
+            "pass": bool(topbar_agent_hidden and agent_row is not None and opened and palette_closed and not errors),
+        }
+    )
+    return bool(result["pass"])
+
+
 def check_scene(browser, base: str, token: str, result: dict) -> bool:
     ctx = browser.new_context(viewport={"width": 1440, "height": 1000})
     ctx.add_init_script(init_script(token))
@@ -601,7 +652,7 @@ def main() -> int:
         [str(server_bin)], cwd=str(ROOT), env=env, stdout=log, stderr=subprocess.STDOUT
     )
     report: dict = {
-        "version": "0.0.57",
+        "version": "0.0.58",
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "checks": {},
     }
@@ -613,7 +664,7 @@ def main() -> int:
             "POST",
             "/api/v1/security/init",
             token,
-            {"password": "DigiLegacy-gate-057"},
+            {"password": "DigiLegacy-gate-058"},
         )
         if status != 200:
             raise RuntimeError(f"security.init failed: {status} {init}")
@@ -657,8 +708,11 @@ def main() -> int:
             base, token, chromium, fake_port, fake_records, local_result
         )
         report["checks"]["localModel"] = local_result
+        mobile_agent_result: dict = {}
+        mobile_agent_ok = check_mobile_agent(base, token, chromium, mobile_agent_result)
+        report["checks"]["mobileAgent"] = mobile_agent_result
         report["pass"] = bool(
-            routes_ok and scene_ok and fallback_ok and api_ok and local_ok
+            routes_ok and scene_ok and fallback_ok and api_ok and local_ok and mobile_agent_ok
         )
         report["summary"] = {
             "routeChecks": len(route_results),
@@ -667,6 +721,7 @@ def main() -> int:
             "fallbacks": fallback_ok,
             "api": api_ok,
             "localModel": local_ok,
+            "mobileAgent": mobile_agent_ok,
             "pass": report["pass"],
         }
     except Exception as exc:  # noqa: BLE001
