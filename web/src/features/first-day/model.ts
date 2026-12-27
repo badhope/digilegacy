@@ -2,7 +2,6 @@ import type { Asset, AssetKind, Heir, Policy, PolicyProvenance } from "@/platfor
 
 export type FirstDayScenario = "phone_unreachable" | "hospital" | "first_day";
 
-export const FIRST_DAY_SCENARIOS: FirstDayScenario[] = ["phone_unreachable", "hospital", "first_day"];
 export const FIRST_DAY_TOP_ASSETS = 5;
 
 /** Only the first-day-after-death scenario may show inheritance / deceased-holder policies. */

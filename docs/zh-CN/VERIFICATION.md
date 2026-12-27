@@ -280,7 +280,7 @@ deliver.export：report/checklist/legal/toolkit 四类 HTML，jobs + deliverable
 agent.approvals.list   GET  /api/v1/agent/approvals?status=pending
 agent.approvals.decide POST /api/v1/agent/approvals/{id}/decide（write，需 Bearer）
 CLI approvals list --status pending | approvals decide <id> --decision approve|reject
-Web /automation/approvals：状态筛选、diff、理由、批准/拒绝
+Web /automation?tab=approvals：状态筛选、diff、理由、批准/拒绝
 ```
 
 已实测：
@@ -304,7 +304,7 @@ Web /automation/approvals：状态筛选、diff、理由、批准/拒绝
 agent.runs.start  POST /api/v1/agent/runs（write，需 Bearer）
 agent.runs.get    GET  /api/v1/agent/runs/{id}
 CLI runs start --task --steps；runs get <id>；runs list
-Web /automation/runs/new、/automation/runs/:id、/automation/tools
+Web /automation/runs/new、/automation/runs/:id、/automation?tab=tools
 ```
 
 已实测：
@@ -497,7 +497,7 @@ workspace members 13 -> 12
 - `./tools/verify.sh` exit 0，119 Rust + 10 Web 通过；架构门禁 workspace members=12。
 - 契约计数不变：26 命令 / 18 工具 / 33 schema / 19 错误码。
 - 预算：入口 68 KB、JS gzip 91 KB、CSS 19 KB、总 gzip 110 KB。
-- `legacy_import` 保留，作为旧备份导入能力，不属于旧应用代码。
+- `legacy_import` 曾作为旧备份导入能力保留；0.0.53 全仓审计确认无任何调用方后已整文件删除，新构建不读取旧桌面端备份。
 
 ### M4-E 规划签到闭环
 

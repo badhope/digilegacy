@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""0.0.52 acceptance: optional family passcode on a real server + real Chromium.
+"""Family passcode acceptance on a real server + real Chromium (introduced in 0.0.52).
 
 Checks the owner card (set / update / clear), the zero-script gate page on
 desktop and mobile, wrong-code rejection, successful unlock, and that clearing
@@ -24,13 +24,19 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://127.0.0.1:8866")
     ap.add_argument("--token", required=True)
-    ap.add_argument("--shots-dir", default=str(ROOT / "docs/assets/screenshots/0.0.52"))
-    ap.add_argument("--json-out", default=str(ROOT / "docs/operations/measurements/passcode-0.0.52-2026-12-27.json"))
+    ap.add_argument("--shots-dir", default=str(ROOT / "docs/assets/screenshots/0.0.53"))
+    ap.add_argument("--json-out", default=str(ROOT / "docs/operations/measurements/passcode-0.0.53-2026-12-27.json"))
     args = ap.parse_args()
     shots = Path(args.shots_dir)
     shots.mkdir(parents=True, exist_ok=True)
     errors: list[str] = []
-    result: dict = {"version": "0.0.52", "capturedAt": datetime.now(timezone.utc).isoformat(), "base": args.base}
+    try:
+        with __import__("urllib.request").request.urlopen(f"{args.base.rstrip('/')}/api/v1/health", timeout=5) as resp:
+            health = __import__("json").loads(resp.read().decode("utf-8"))
+        version = health.get("data", {}).get("version", "unknown")
+    except Exception:
+        version = "unknown"
+    result: dict = {"version": version, "capturedAt": datetime.now(timezone.utc).isoformat(), "base": args.base}
     auth = {"Content-Type": "application/json", "Authorization": f"Bearer {args.token}"}
 
     def api(method: str, path: str, body: dict | None = None):
@@ -213,7 +219,7 @@ def main() -> int:
     )
     result["errors"] = errors
     result["pass"] = passed
-    result["screenshots"] = sorted(p.name for p in shots.glob("*.png") if "0.0.52" in str(shots))
+    result["screenshots"] = sorted(p.name for p in shots.glob("*.png"))
     Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.json_out).write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps({"pass": passed, "errors": errors[:5], "owner": result["owner"], "gate": result["gate"]}, ensure_ascii=False))

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
@@ -19,6 +19,15 @@ import {
 const router = useRouter();
 const category = ref<ProcedureCategory | "all">("all");
 const filtered = computed(() => proceduresByCategory(category.value));
+const expanded = ref<string>(PROCEDURES[0]?.id ?? "");
+
+function toggle(id: string) {
+  expanded.value = expanded.value === id ? "" : id;
+}
+
+watch(category, () => {
+  expanded.value = filtered.value[0]?.id ?? "";
+});
 
 function printPage() {
   window.print();
@@ -30,7 +39,7 @@ function printPage() {
     <PageHeader
       eyebrow="官方办理路径"
       title="政务、金融与身后事：先找对门，再跑一趟"
-      description="14 条官方路径，按“生前应急 / 身后继承”分开：先办什么、可能带什么、去哪办、打哪个官方电话。只索引官方渠道，不推荐商业“一条龙”，也不替代当地窗口的最新要求。"
+      description="14 条官方路径：先办什么、带什么、去哪办、打哪个电话。生前应急与身后继承分开，只索引官方渠道。"
     >
       <template #actions>
         <AppButton variant="ghost" @click="router.push('/first-day')">
@@ -42,7 +51,7 @@ function printPage() {
 
     <section class="proc-notice" aria-label="边界说明">
       <div>
-        <strong>先说清楚：</strong>这里只做官方入口索引与办事顺序提示，不卖殡葬套餐、不做收费代办、不接商业“一条龙”。政策与窗口材料会变，出发前请拨官方电话确认。
+        <strong>只索引官方渠道：</strong>不卖殡葬套餐、不做收费代办、不接商业“一条龙”；出发前请拨官方电话确认材料。
       </div>
       <span class="proc-notice-count">共 {{ PROCEDURES.length }} 条 · 核对日期 2026-12-26 · 下次复核 2027-03-26</span>
     </section>
@@ -68,17 +77,31 @@ function printPage() {
     </div>
 
     <div class="proc-list">
-      <article v-for="item in filtered" :key="item.id" class="proc-card">
+      <article v-for="item in filtered" :key="item.id" class="proc-card" :class="{ 'is-open': expanded === item.id }">
         <header class="proc-card-head">
-          <div class="proc-title-row">
-            <span class="proc-chip">{{ procedureCategoryLabel(item.category) }}</span>
-            <span class="proc-chip" :class="item.lifecycle === 'alive' ? 'is-alive' : 'is-after'">{{ procedureLifecycleLabel(item.lifecycle) }}</span>
-            <h2>{{ item.title }}</h2>
+          <div class="proc-heading">
+            <div class="proc-title-row">
+              <span class="proc-chip">{{ procedureCategoryLabel(item.category) }}</span>
+              <span class="proc-chip" :class="item.lifecycle === 'alive' ? 'is-alive' : 'is-after'">{{ procedureLifecycleLabel(item.lifecycle) }}</span>
+              <h2>{{ item.title }}</h2>
+            </div>
+            <p class="proc-summary">{{ item.summary }}</p>
           </div>
-          <StatusPill :tone="procedureProvenanceTone(item.provenance)" :label="procedureProvenanceLabel(item.provenance)" />
+          <div class="proc-head-actions">
+            <StatusPill :tone="procedureProvenanceTone(item.provenance)" :label="procedureProvenanceLabel(item.provenance)" />
+            <button
+              type="button"
+              class="proc-toggle"
+              :aria-expanded="expanded === item.id"
+              :aria-controls="`proc-details-${item.id}`"
+              @click="toggle(item.id)"
+            >
+              {{ expanded === item.id ? "收起" : "展开步骤" }}
+            </button>
+          </div>
         </header>
-        <p class="proc-summary">{{ item.summary }}</p>
 
+        <div v-show="expanded === item.id" :id="`proc-details-${item.id}`" class="proc-details">
         <div class="proc-grid">
           <div class="proc-main">
             <h3>先做这几步</h3>
@@ -125,6 +148,7 @@ function printPage() {
           <AppIcon name="alert" :size="15" />
           <span>{{ item.regionNote }}</span>
         </p>
+        </div>
       </article>
     </div>
 
@@ -265,8 +289,51 @@ function printPage() {
   font-weight: 600;
 }
 
+.proc-heading {
+  min-width: 0;
+}
+
+.proc-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.proc-toggle {
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.proc-toggle:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.proc-toggle:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.proc-card:not(.is-open) {
+  padding: 16px 20px;
+}
+
+.proc-details {
+  padding-top: 2px;
+}
+
 .proc-summary {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   color: var(--ink-soft);
   font-size: 15px;
   line-height: 1.7;
@@ -414,16 +481,26 @@ function printPage() {
   .proc-card-head {
     flex-direction: column;
   }
+
+  .proc-head-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 
 @media print {
   .proc-toolbar,
-  .proc-boundary {
+  .proc-boundary,
+  .proc-toggle {
     display: none;
   }
 
+  .proc-details {
+    display: block !important;
+  }
+
   .proc-card {
-    break-inside: avoid;
+    break-inside: auto;
     box-shadow: none;
   }
 }

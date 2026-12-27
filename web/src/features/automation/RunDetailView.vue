@@ -204,7 +204,7 @@ function pretty(value: unknown): string {
 
       <div v-if="data.status === 'waiting_approval'" class="run-banner">
         <span>{{ t("runs.detail.waitingBanner") }}</span>
-        <AppButton variant="primary" size="sm" @click="router.push('/automation/approvals')">
+        <AppButton variant="primary" size="sm" @click="router.push({ path: '/automation', query: { tab: 'approvals' } })">
           {{ t("runs.detail.goApprovals") }}
           <AppIcon name="arrow-right" :size="14" />
         </AppButton>

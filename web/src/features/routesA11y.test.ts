@@ -39,8 +39,6 @@ const routes = [
   { path: "/automation", name: "automation", component: stub },
   { path: "/automation/runs/new", name: "run-start", component: stub },
   { path: "/automation/runs/:id", name: "run-detail", component: stub },
-  { path: "/automation/tools", name: "tools", component: stub },
-  { path: "/automation/approvals", name: "approvals", component: stub },
   { path: "/settings/:section?", name: "settings", component: stub },
   { path: "/:pathMatch(.*)*", name: "not-found", component: stub },
 ];

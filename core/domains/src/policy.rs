@@ -292,30 +292,6 @@ pub fn all(store: &Store) -> Result<Vec<Policy>, DomainError> {
         .map_err(DomainError::from)
 }
 
-pub fn find_by_name(store: &Store, name: &str) -> Result<Option<Policy>, DomainError> {
-    let name = name.trim();
-    if name.is_empty() {
-        return Ok(None);
-    }
-    store
-        .read(|conn| {
-            conn.query_row(
-                "SELECT p.id,p.name,p.name_en,p.category,p.subtype,p.has_property,p.has_personality,p.inheritable,
-                        p.required_documents,p.process_description,p.estimated_difficulty,p.official_policy_url,
-                        p.estimated_time_days,p.notes,p.data_source,p.inheritance_form_url,p.monetization_path,
-                        p.legal_template_ids,p.risk_warnings,p.tags,
-                        coalesce(v.status,'unverified'),coalesce(v.source_url,''),
-                        coalesce(v.verified_at,''),coalesce(v.note,'')
-                 FROM policies p LEFT JOIN policy_provenance v ON v.platform_id = p.id
-                 WHERE lower(p.name)=lower(?1) OR lower(p.name_en)=lower(?1) LIMIT 1",
-                [name],
-                row_to_policy,
-            )
-            .optional()
-        })
-        .map_err(DomainError::from)
-}
-
 pub fn set_provenance(store: &Store, input: &ProvenanceInput) -> Result<Policy, DomainError> {
     if !matches!(
         input.status.as_str(),

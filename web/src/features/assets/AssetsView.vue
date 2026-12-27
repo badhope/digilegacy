@@ -6,12 +6,10 @@ import AppIcon from "@/shared/icons/AppIcon.vue";
 import BarList from "@/shared/ui/BarList.vue";
 import EmptyState from "@/shared/ui/EmptyState.vue";
 import ErrorState from "@/shared/ui/ErrorState.vue";
-import PageHeader from "@/shared/ui/PageHeader.vue";
 import AssetTabs from "./AssetTabs.vue";
 import AssetEditor from "./AssetEditor.vue";
 import { ASSET_KIND_GROUPS, assetGroupLabel, assetKindLabel, assetValueStatusLabel, formatAssetValue, type AssetDraft } from "./model";
 import SkeletonBlock from "@/shared/ui/SkeletonBlock.vue";
-import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
 import { formatDate } from "@/shared/format";
 import { useResource } from "@/platform/useResource";
@@ -147,13 +145,6 @@ const kindBars = computed(() => {
 
 function pickKind(next: string) {
   kind.value = kind.value === next ? "" : next;
-}
-
-function kindTone(assetKind: AssetKind): string {
-  if (["financial", "real_estate", "vehicle", "business"].includes(assetKind)) return "tone-clay";
-  if (["file", "device", "domain", "intellectual_property"].includes(assetKind)) return "tone-info";
-  if (["other", "physical", "virtual_item", "identity", "membership"].includes(assetKind)) return "tone-amber";
-  return "tone-accent";
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;

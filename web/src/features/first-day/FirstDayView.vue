@@ -303,6 +303,7 @@ onMounted(load);
           <h2 id="fd-assets-title">{{ tf("firstDay.assets.title") }}</h2>
           <p>{{ tf("firstDay.assets.subtitle", { scenario: tf(`firstDay.scene.${scenario}.title`) }) }}</p>
         </div>
+        <p v-if="scenario !== 'first_day' && plan.topAssets.length" class="fd-inline-note">{{ tf("firstDay.assets.policyAliveNote") }}</p>
 
         <p v-if="plan.assets.length === 0" class="fd-empty-line">
           {{ tf("firstDay.warn.noAssets") }}
@@ -337,25 +338,27 @@ onMounted(load);
               </div>
             </dl>
 
-            <div v-if="item.policy" class="fd-policy">
-              <div class="fd-policy-head">
-                <strong>{{ tf("firstDay.assets.policy") }} · {{ item.policy.name }}</strong>
-                <StatusPill :tone="policyTone(item.policy.provenance.status)" :label="tf(provenanceLabelKey(item.policy.provenance.status))" />
+            <details v-if="item.policy" class="fd-policy">
+              <summary class="fd-policy-summary">
+                <span class="fd-policy-name">{{ tf("firstDay.assets.policy") }} · {{ item.policy.name }}</span>
+                <span class="fd-summary-right">
+                  <StatusPill :tone="policyTone(item.policy.provenance.status)" :label="tf(provenanceLabelKey(item.policy.provenance.status))" />
+                  <span class="fd-chevron" aria-hidden="true">▾</span>
+                </span>
+              </summary>
+              <div class="fd-policy-body">
+                <p v-if="item.policy.requiredDocuments"><span>{{ tf("firstDay.assets.policyDocs") }}</span>{{ item.policy.requiredDocuments }}</p>
+                <p v-if="item.policy.processDescription"><span>{{ tf("firstDay.assets.policyProcess") }}</span>{{ item.policy.processDescription }}</p>
+                <a
+                  v-if="policyHref(item.policy)"
+                  class="fd-source-link"
+                  :href="policyHref(item.policy)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >{{ tf("firstDay.assets.policySource") }} ↗</a>
               </div>
-              <p v-if="item.policy.requiredDocuments"><span>{{ tf("firstDay.assets.policyDocs") }}</span>{{ item.policy.requiredDocuments }}</p>
-              <p v-if="item.policy.processDescription"><span>{{ tf("firstDay.assets.policyProcess") }}</span>{{ item.policy.processDescription }}</p>
-              <a
-                v-if="policyHref(item.policy)"
-                class="fd-source-link"
-                :href="policyHref(item.policy)"
-                target="_blank"
-                rel="noopener noreferrer"
-              >{{ tf("firstDay.assets.policySource") }} ↗</a>
-            </div>
-            <div v-else-if="scenario !== 'first_day'" class="fd-policy is-missing">
-              <strong>{{ tf("firstDay.assets.policyAliveNote") }}</strong>
-            </div>
-            <div v-else class="fd-policy is-missing">
+            </details>
+            <div v-else-if="scenario === 'first_day'" class="fd-policy is-missing">
               <strong>{{ tf("firstDay.assets.policyMissing") }}</strong>
               <span>{{ tf("firstDay.assets.policyMissingNote") }}</span>
             </div>
@@ -407,45 +410,45 @@ onMounted(load);
               </div>
             </header>
             <p class="fd-proc-summary">{{ proc.summary }}</p>
-            <ol class="fd-proc-steps">
-              <li v-for="(step, index) in proc.steps" :key="index">
-                <span class="fd-proc-step-num">{{ index + 1 }}</span>
-                <span>{{ step }}</span>
-              </li>
-            </ol>
-            <dl class="fd-proc-facts">
-              <div>
-                <dt>{{ tf("firstDay.procedures.materials") }}</dt>
-                <dd>{{ proc.materials }}</dd>
+            <p class="fd-proc-hotline"><span>{{ tf("firstDay.procedures.hotline") }}</span>{{ proc.hotline }}</p>
+            <details class="fd-proc-more">
+              <summary>{{ tf("firstDay.procedures.details") }}</summary>
+              <ol class="fd-proc-steps">
+                <li v-for="(step, index) in proc.steps" :key="index">
+                  <span class="fd-proc-step-num">{{ index + 1 }}</span>
+                  <span>{{ step }}</span>
+                </li>
+              </ol>
+              <dl class="fd-proc-facts">
+                <div>
+                  <dt>{{ tf("firstDay.procedures.materials") }}</dt>
+                  <dd>{{ proc.materials }}</dd>
+                </div>
+                <div>
+                  <dt>{{ tf("firstDay.procedures.entry") }}</dt>
+                  <dd>{{ proc.officialEntry }}</dd>
+                </div>
+                <div>
+                  <dt>{{ tf("firstDay.procedures.verifiedAt") }}</dt>
+                  <dd>{{ proc.verifiedAt }}</dd>
+                </div>
+                <div>
+                  <dt>{{ tf("firstDay.procedures.nextReview") }}</dt>
+                  <dd>{{ proc.nextReviewAt }}</dd>
+                </div>
+              </dl>
+              <div class="fd-proc-sources">
+                <span>{{ tf("firstDay.procedures.sources") }}</span>
+                <a
+                  v-for="source in proc.sources"
+                  :key="source.url"
+                  :href="source.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >{{ source.title }} ↗</a>
               </div>
-              <div>
-                <dt>{{ tf("firstDay.procedures.entry") }}</dt>
-                <dd>{{ proc.officialEntry }}</dd>
-              </div>
-              <div>
-                <dt>{{ tf("firstDay.procedures.hotline") }}</dt>
-                <dd>{{ proc.hotline }}</dd>
-              </div>
-              <div>
-                <dt>{{ tf("firstDay.procedures.verifiedAt") }}</dt>
-                <dd>{{ proc.verifiedAt }}</dd>
-              </div>
-              <div>
-                <dt>{{ tf("firstDay.procedures.nextReview") }}</dt>
-                <dd>{{ proc.nextReviewAt }}</dd>
-              </div>
-            </dl>
-            <div class="fd-proc-sources">
-              <span>{{ tf("firstDay.procedures.sources") }}</span>
-              <a
-                v-for="source in proc.sources"
-                :key="source.url"
-                :href="source.url"
-                target="_blank"
-                rel="noopener noreferrer"
-              >{{ source.title }} ↗</a>
-            </div>
-            <p class="fd-proc-region"><AppIcon name="alert" :size="15" /><span>{{ proc.regionNote }}</span></p>
+              <p class="fd-proc-region"><AppIcon name="alert" :size="15" /><span>{{ proc.regionNote }}</span></p>
+            </details>
           </article>
         </div>
         <details v-if="restProcedures.length" class="fd-more">
@@ -785,14 +788,14 @@ onMounted(load);
 
 .fd-assets {
   display: grid;
-  gap: 14px;
-  margin: 14px 0 0;
+  gap: 10px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .fd-asset {
-  padding: 17px 18px;
+  padding: 13px 15px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface-soft);
@@ -873,10 +876,9 @@ onMounted(load);
 }
 
 .fd-policy {
-  display: grid;
-  gap: 5px;
-  margin-top: 12px;
-  padding: 13px 14px;
+  display: block;
+  margin-top: 10px;
+  padding: 10px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   background: var(--surface);
@@ -884,12 +886,50 @@ onMounted(load);
   line-height: 1.65;
 }
 
-.fd-policy-head {
+.fd-policy-summary {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fd-policy-summary::-webkit-details-marker {
+  display: none;
+}
+
+.fd-policy-name {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.fd-summary-right {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+.fd-chevron {
+  color: var(--muted);
+  font-size: 12px;
+  transition: transform var(--fast) var(--ease);
+}
+
+.fd-policy[open] .fd-chevron,
+.fd-proc-more[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.fd-policy-body {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 
 .fd-policy p {
@@ -1016,12 +1056,12 @@ onMounted(load);
 
 .fd-proc-list {
   display: grid;
-  gap: 14px;
-  margin-top: 14px;
+  gap: 10px;
+  margin-top: 12px;
 }
 
 .fd-proc {
-  padding: 16px 18px;
+  padding: 13px 15px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface-soft);
@@ -1055,10 +1095,52 @@ onMounted(load);
   line-height: 1.65;
 }
 
+.fd-proc-hotline {
+  margin: 7px 0 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.fd-proc-hotline span {
+  margin-right: 8px;
+  color: var(--muted-strong);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.fd-proc-more {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.fd-proc-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fd-proc-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fd-proc-more > summary::after {
+  content: "▾";
+  color: var(--muted);
+  font-size: 12px;
+  transition: transform var(--fast) var(--ease);
+}
+
 .fd-proc-steps {
   display: grid;
   gap: 7px;
-  margin: 12px 0 0;
+  margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1179,6 +1261,17 @@ onMounted(load);
   font-size: 14px;
   font-weight: 600;
   text-decoration: underline;
+}
+
+.fd-inline-note {
+  margin: 10px 0 0;
+  padding: 8px 11px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .fd-actions {

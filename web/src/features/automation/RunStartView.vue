@@ -90,7 +90,7 @@ async function submit() {
       return;
     }
     if (envelope.data.status === "waiting_approval") {
-      router.push("/automation/approvals");
+      router.push({ path: "/automation", query: { tab: "approvals" } });
     } else {
       router.push(`/automation/runs/${envelope.data.id}`);
     }
@@ -133,7 +133,7 @@ async function submit() {
           <AppButton variant="secondary" :disabled="submitting || planning" @click="generatePlan">
             {{ planning ? t("runs.start.planning") : t("runs.start.plan") }}
           </AppButton>
-          <AppButton variant="ghost" @click="router.push('/automation/tools')">{{ t("runs.start.tools") }}</AppButton>
+          <AppButton variant="ghost" @click="router.push({ path: '/automation', query: { tab: 'tools' } })">{{ t("runs.start.tools") }}</AppButton>
         </div>
       </div>
     </SectionCard>

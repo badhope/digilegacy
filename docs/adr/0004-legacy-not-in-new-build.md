@@ -9,7 +9,7 @@ The previous desktop application carried useful security and domain behavior, bu
 
 ## Decision
 
-Remove the old application from the build. Port the security kernel and domain rules into modules with tests. Do not keep legacy routes or redirect them. Backups from the old application remain importable through a migration path.
+Remove the old application from the build. Port the security kernel and domain rules into modules with tests. Do not keep legacy routes or redirect them. Backups from the old application are not imported into the new build; the unused legacy importer was removed in 0.0.53.
 
 ## Alternatives considered
 
@@ -19,7 +19,7 @@ Remove the old application from the build. Port the security kernel and domain r
 
 ## Consequences
 
-The repository has one product shape and a smaller dependency surface. Users of the old desktop build need a migration path for data, not a UI compatibility layer. Historical code stays in git history, not in the working tree.
+The repository has one product shape and a smaller dependency surface. The new build ships one data format and one migration path (encrypted checkpoints and backups); old desktop backups are not read. Historical code stays in git history, not in the working tree.
 
 ## Review trigger
 

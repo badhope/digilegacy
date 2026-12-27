@@ -24,7 +24,7 @@ const query = ref(String(route.query.q ?? ""));
 const category = ref("");
 const { data, loading, error, reload } = useResource(() =>
   platformClient.listPolicies({
-    limit: 100,
+    limit: 20,
     ...(query.value.trim() ? { q: query.value.trim() } : {}),
     ...(category.value ? { category: category.value } : {}),
   }),
@@ -126,7 +126,7 @@ async function loadMore() {
   if (!nextCursor.value || loadingMore.value) return;
   loadingMore.value = true;
   const envelope = await platformClient.listPolicies({
-    limit: 100,
+    limit: 20,
     cursor: nextCursor.value,
     ...(query.value.trim() ? { q: query.value.trim() } : {}),
     ...(category.value ? { category: category.value } : {}),
@@ -167,6 +167,14 @@ async function select(policy: Policy) {
   provenanceNote.value = envelope.data.provenance.note;
   provenanceSaved.value = "";
 }
+
+watch(
+  items,
+  (list) => {
+    if (!selected.value && list.length) void select(list[0]);
+  },
+  { immediate: true },
+);
 
 async function saveProvenance() {
   if (!selected.value || provenanceSaving.value) return;
@@ -855,7 +863,11 @@ function splitList(value: string): string[] {
 
 .policy-list {
   display: grid;
-  gap: 10px;
+  gap: 8px;
+  max-height: min(72vh, 720px);
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-gutter: stable;
 }
 
 .policy-row {
@@ -863,8 +875,8 @@ function splitList(value: string): string[] {
   width: 100%;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 16px 18px;
+  gap: 10px;
+  padding: 11px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -909,12 +921,12 @@ function splitList(value: string): string[] {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
 }
 
 .policy-row-main strong {
   overflow: hidden;
-  font-size: 16.5px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.35;
   text-overflow: ellipsis;
@@ -1206,6 +1218,12 @@ function splitList(value: string): string[] {
   .summary-skeleton,
   .policy-skeleton-grid {
     grid-template-columns: 1fr;
+  }
+
+  .policy-list {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
   }
 
   .policy-summary,

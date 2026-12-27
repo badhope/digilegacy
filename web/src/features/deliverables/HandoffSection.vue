@@ -208,7 +208,11 @@ onMounted(() => {
         <span class="eyebrow">{{ t("handoff.eyebrow") }}</span>
         <h2 id="handoff-title">{{ t("handoff.title") }}</h2>
         <p class="handoff-sub">{{ t("handoff.subtitle") }}</p>
-        <p class="handoff-note">{{ t("handoff.note") }}</p>
+        <ul class="handoff-rules" :aria-label="t('handoff.rules.label')">
+          <li>{{ t("handoff.rules.firstOpen") }}</li>
+          <li>{{ t("handoff.rules.idle") }}</li>
+          <li>{{ t("handoff.rules.readonly") }}</li>
+        </ul>
       </div>
       <StatusPill
         v-if="status"
@@ -349,8 +353,6 @@ onMounted(() => {
           </div>
         </div>
 
-        <p class="handoff-risk" role="note"><strong>隐私边界：</strong>{{ t("handoff.risk") }}</p>
-
         <p v-if="status.heirsWithEmail === 0" class="handoff-warn" role="alert">{{ t("handoff.warn.email") }}</p>
         <p v-if="!status.channelConfigured" class="handoff-warn" role="alert">{{ t("handoff.warn.channel") }}</p>
 
@@ -394,7 +396,14 @@ onMounted(() => {
           </li>
         </ol>
 
-        <p class="handoff-secret">{{ t("handoff.secret") }}</p>
+        <details class="handoff-more">
+          <summary>{{ t("handoff.details.summary") }}</summary>
+          <div class="handoff-more-body" role="note">
+            <p>{{ t("handoff.risk") }}</p>
+            <p>{{ t("handoff.secret") }}</p>
+            <p>{{ t("handoff.note") }}</p>
+          </div>
+        </details>
         <p v-if="revokedNote" class="handoff-done" role="status">{{ revokedNote }}</p>
         <p v-if="revokeError" class="handoff-error" role="alert">{{ revokeError }}</p>
 
@@ -454,9 +463,51 @@ onMounted(() => {
   line-height: 1.7;
 }
 
-.handoff-note {
+.handoff-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.handoff-rules li {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-strong);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.handoff-more {
+  margin-top: 14px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.handoff-more summary {
+  padding: 10px 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.handoff-more-body {
+  display: grid;
+  gap: 8px;
+  padding: 2px 0 12px;
+  border-top: 1px solid var(--line);
+}
+
+.handoff-more-body p {
   margin: 8px 0 0;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 13px;
   line-height: 1.65;
 }

@@ -1,0 +1,93 @@
+{
+  "version": "0.0.53",
+  "capturedAt": "2026-12-27",
+  "viewpoint": "1440x1000 desktop / 390x844 mobile",
+  "before": {
+    "deliverables": {
+      "heightPx": 2320,
+      "chars": 1056
+    },
+    "policies": {
+      "heightPx": 10203,
+      "chars": 2567,
+      "loadInitial": 100
+    },
+    "firstDay": {
+      "heightPx": 4844,
+      "chars": 2808
+    },
+    "procedures": {
+      "heightPx": 8254,
+      "chars": 7834,
+      "allCardsExpanded": true
+    }
+  },
+  "after": {
+    "deliverables": {
+      "heightPx": 2263,
+      "chars": 943
+    },
+    "policies": {
+      "heightPx": 1942,
+      "chars": 1048,
+      "loadInitial": 20,
+      "loadMoreAdds": 20,
+      "autoSelected": "微信公众号"
+    },
+    "firstDay": {
+      "heightPx": 3505,
+      "chars": 1471
+    },
+    "procedures": {
+      "heightPx": 2669,
+      "chars": 1956,
+      "cards": 14,
+      "collapsedByDefaultExceptFirst": true
+    }
+  },
+  "interactions": {
+    "procedures": [
+      "accordion opens one card at a time",
+      "print media forces all details visible",
+      "aria-expanded toggles"
+    ],
+    "firstDay": [
+      "procedure steps/materials inside details",
+      "policy provenance details when present",
+      "policy alive note shown once"
+    ],
+    "policies": [
+      "initial 20 rows",
+      "load more to 40 rows",
+      "first item auto-selected"
+    ],
+    "deliverables": [
+      "handoff rule chips visible",
+      "privacy/link rules inside details"
+    ]
+  },
+  "mobileOverflow": {
+    "390px": "0 horizontal overflow across 12 routes",
+    "routes": [
+      "/overview",
+      "/assets",
+      "/planning",
+      "/deliverables",
+      "/policies",
+      "/first-day",
+      "/procedures",
+      "/quick-check",
+      "/automation",
+      "/settings/connections",
+      "/settings/security",
+      "/settings/harness"
+    ]
+  },
+  "assertions": {
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "liveSmoke": "24/24 PASS, 0 axe violations",
+    "passcodeFlow": "PASS"
+  },
+  "screenshots": "docs/assets/screenshots/0.0.53"
+}

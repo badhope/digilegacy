@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.0.53] - 2026-12-27
+
+### 变更
+
+- **展示减负——字少一半，信息不丢。** `ProceduresView` 改为一次只展开一张的手风琴（首卡默认展开，14 条路径均可收起，打印时强制展开全部）；`/procedures` 在 1440×1000 下从 8,254px / 7,834 字降到 2,669px / 1,956 字。`FirstDayView` 将“人还在世”提示只显示一次，政策溯源折叠进 `<details>`，每条手续的步骤/材料/来源折叠进“办理步骤与材料”；`/first-day` 从 4,844px / 2,808 字降到 3,505px / 1,471 字。`PoliciesView` 每次加载 20 条（加载更多每次 20 条）、自动选中首条、列表限制在 72vh 滚动区；`/policies` 从 10,203px / 2,567 字降到 1,942px / 1,048 字。`HandoffSection` 把长段落换成三枚规则胶囊，隐私/链接规则折叠进详情；交付页从 2,320px / 1,056 字降到 2,263px / 943 字。手机 390px 12 个路由仍为 0 横向溢出、0 页面/控制台错误。
+- **全仓代码审计——无消费者的旧代码全部清掉。** 删除 `core/store/src/legacy_import.rs`（594 行，旧 v5 备份导入，应用/CLI/HTTP/Web 均无调用方，只有自身测试）及其模块/导出接线；删除无引用 Rust API：`PlatformError::with_details`、`Permission::allowed_on_mcp`、`Permission::allowed_for_agent`、`Application::runs_plan`、`Usage::total_tokens`、`plan_usage`、`policy::find_by_name`。删除未引用组件 `web/src/shared/ui/MetricCard.vue`、清理 Assets/Overview/QuickCheck/Harness/FirstDay 的未用导入与计算值、每语言删除 72 个无引用 i18n key、删除未用导出 `FIRST_DAY_SCENARIOS`。`vue-tsc --noEmit --noUnusedLocals --noUnusedParameters` 严格检查零告警。
+- **旧兼容路由彻底退场。** 删除 `/settings/{workspace,appearance,about,data,audit}` 五条 redirect 与 `/automation/{tools,approvals}` 两条别名；这些路径现在统一落入 `not-found`。设置路由只接受 `connections|security|harness`；自动化深链统一为 `/automation?tab=tools|approvals`。路由测试改为断言 7 条退役路径均为 `not-found`。ADR-0004、VERIFICATION 与 WP-12 文档同步说明新构建不再导入旧桌面端备份。
+
+### 验证
+
+- `./tools/verify.sh` exit 0：**245 Rust + 149 Web 测试（27 文件）**；契约不变 69 命令 / 23 工具 / 91 schema / 21 错误码；schema v22 / 34 表。预算：入口 143.82/152 KB、JS gzip 200.66/204 KB、CSS gzip 41.34/42 KB、总 gzip 242.00/245 KB。
+- 视觉回归基线刷新为 0.0.53，9/9 图 0.000% 差异（`tools/visual/baseline/`）。
+- 真实 0.0.53 服务端 + Chromium：24/24 路由 PASS、axe WCAG A/AA 0 违规、家人领取口令流程 PASS；证据 `docs/operations/measurements/live-browser-0.0.53-2026-12-27.json`、`passcode-0.0.53-2026-12-27.json`、`declutter-0.0.53-2026-12-27.json`；截图 `docs/assets/screenshots/0.0.53/`。
+- 0.0.53 三端包重建：Linux tar.gz（`056e88416e72b0a8d72997b77b8f869ebe90dc8c02c8ee595c271cd571cac6e7`，19 MB）、Windows 便携 zip（`9d38d7c82f839922ba60991916c8fe5cc9c28eede4124302cdde0712fcee3a9b`，24 MB）、Android APK versionCode 53（`be7ec1f2bab8f019b6af32d80fc5f67a62c3203b746c2f12a4170910ed4da09c`，7.2 MB，v2/v3 签名通过）。Windows 0.0.53 exe 在 Wine 12.0-rc2 运行：health 0.0.53 / 69 契约 / schema 22 / 34 表，真实 Chromium 冒烟 24/24 PASS、axe 0，领取口令流程 PASS（`windows053-wine-live-2026-12-27.json`、`windows053-wine-passcode-2026-12-27.json`）。Android 仍为构建/签名/静态校验，本环境无真机或模拟器可安装实测；Windows 原生双击、SmartScreen 与商业代码签名仍未覆盖。
+
+
 ## [0.0.52] - 2026-12-27
 
 ### 新增

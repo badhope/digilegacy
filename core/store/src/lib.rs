@@ -11,11 +11,9 @@ mod builtin_skills;
 pub mod checkpoint;
 pub mod cipher_migrate;
 mod diagnostics;
-pub mod legacy_import;
 mod schema;
 
 pub use audit::{AuditEntry, AuditVerification};
-pub use legacy_import::{import_legacy_backup, ImportMode, ImportReport};
 pub use schema::{SCHEMA_SQL, SCHEMA_VERSION};
 
 use rusqlite::{Connection, OpenFlags};

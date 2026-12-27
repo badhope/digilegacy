@@ -909,10 +909,6 @@ impl Application {
         runtime::start(self, args)
     }
 
-    pub fn runs_plan(&self, args: Value) -> Result<Value, PlatformError> {
-        runtime::plan(self, args)
-    }
-
     pub fn usage_summary(&self, args: Value) -> Result<Value, PlatformError> {
         let input: usage::SummaryInput = parse(args)?;
         usage::summary(&self.store, input.days.unwrap_or(30))

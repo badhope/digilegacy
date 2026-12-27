@@ -68,11 +68,6 @@ impl PlatformError {
         }
     }
 
-    pub fn with_details(mut self, details: Value) -> Self {
-        self.details = Some(details);
-        self
-    }
-
     pub fn not_found(what: &str) -> Self {
         Self::new("NOT_FOUND", format!("{what}不存在或已删除"))
     }
@@ -123,14 +118,6 @@ impl Permission {
 
     pub fn requires_http_write_token(self) -> bool {
         matches!(self, Self::Write)
-    }
-
-    pub fn allowed_on_mcp(self) -> bool {
-        matches!(self, Self::Read | Self::Draft)
-    }
-
-    pub fn allowed_for_agent(self) -> bool {
-        matches!(self, Self::Read | Self::Draft | Self::Write)
     }
 }
 

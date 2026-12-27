@@ -4,8 +4,6 @@ import { useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import ErrorState from "@/shared/ui/ErrorState.vue";
-import PageHeader from "@/shared/ui/PageHeader.vue";
-import SectionCard from "@/shared/ui/SectionCard.vue";
 import SkeletonBlock from "@/shared/ui/SkeletonBlock.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
@@ -39,14 +37,6 @@ const activeRunId = ref("");
 const activeApproval = ref<Approval | null>(null);
 const approveBusy = ref(false);
 const hasWriteToken = ref(platformClient.getWriteToken().trim() !== "");
-const RING_RADIUS = 50;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
-
-const checkupRingOffset = computed(() => {
-  const value = Math.min(100, Math.max(0, checkup.value?.score ?? 0));
-  return RING_CIRCUMFERENCE * (1 - value / 100);
-});
-
 const gradeLabel = computed(() => {
   const score = checkup.value?.score ?? 0;
   if (score >= 85) return t("overview.checkup.grade.ready");
@@ -174,18 +164,12 @@ const stages = computed(() => {
   ];
 });
 
-const remainingStages = computed(() => stages.value.filter((stage) => !stage.done).length);
 const stagesDone = computed(() => stages.value.filter((stage) => stage.done).length);
 const gradeTone = computed<"ready" | "warn" | "danger">(() => {
   const score = checkup.value?.score ?? 0;
   if (score >= 85) return "ready";
   if (score >= 60) return "warn";
   return "danger";
-});
-
-const ringOffset = computed(() => {
-  const value = Math.min(100, Math.max(0, data.value?.completion ?? 0));
-  return RING_CIRCUMFERENCE * (1 - value / 100);
 });
 
 const assetKinds = computed(() => {

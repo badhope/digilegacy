@@ -69,12 +69,6 @@ pub struct Usage {
     pub priced: bool,
 }
 
-impl Usage {
-    pub fn total_tokens(&self) -> i64 {
-        self.tokens_in + self.tokens_out
-    }
-}
-
 /// Persist one planner call. The plan log is append-only and separate from run
 /// history so a plan that the user never starts still counts toward LLM usage.
 pub fn record_plan(
@@ -137,10 +131,6 @@ pub fn plan_record(store: &Store, id: &str) -> Option<PlanRecord> {
         })
         .ok()
         .flatten()
-}
-
-pub fn plan_usage(store: &Store, id: &str) -> Option<Usage> {
-    plan_record(store, id).map(|record| record.usage)
 }
 
 pub fn list(store: &Store, status: &str, limit: i64) -> Result<RunsPage, DomainError> {

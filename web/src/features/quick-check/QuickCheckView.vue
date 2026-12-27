@@ -7,13 +7,11 @@ import PageHeader from "@/shared/ui/PageHeader.vue";
 import ProgressRing from "@/shared/ui/ProgressRing.vue";
 import { platformClient } from "@/platform/client";
 import { saveBlob, saveText } from "@/platform/download";
-import { useI18n } from "@/platform/i18n";
 import type { AssetMutationInput, JobDetail } from "@/platform/types";
 import { EMPTY_QUICK_ANSWERS, evaluateQuickCheck, presenceLabel, credentialLabel, contactLabel, drillLabel, type QuickAnswers } from "./model";
 import { buildFirstDayPackHtml, firstDayPackFileName } from "./firstDayPack";
 
 const router = useRouter();
-const { t } = useI18n();
 
 const answers = reactive<QuickAnswers>({ ...EMPTY_QUICK_ANSWERS });
 const step = ref(0);

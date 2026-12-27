@@ -8,6 +8,8 @@ Self-hosted digital legacy planning for the accounts, files and property you lea
 
 ## What it covers
 
+- **Codebase audit and display declutter (0.0.53).** Removed the unused v5 legacy backup importer, dead Rust/TypeScript/i18n exports, the unused `MetricCard` component, and all retired settings redirects and automation aliases (they now return not-found). Procedures is a single-open accordion (8,254→2,669 px), FirstDay collapses policy and procedure details (4,844→3,505 px), Policies loads 20 rows at a time with auto-selection (10,203→1,942 px), and handoff rules fold into chips/details. 245 Rust + 149 Web tests pass; 24/24 live routes with 0 axe violations; Linux/Windows/Android 0.0.53 packages rebuilt.
+
 - **Assets.** A practical inventory of accounts, subscriptions, devices and other digital property, with the inheritance rules for each platform. Encrypted evidence attachments (2 MB each, up to 20 per asset) live inside the vault database.
 - **Planning.** Heirs, an executor and a release chain that records check-ins and can pause before anything is delivered.
 - **Delivery.** Reports, checklists, legal templates and a family toolkit generated from the same records — plus a single-file **offline family handoff pack** that opens, prints and stays usable without the server.

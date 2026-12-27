@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.0.53] - 2026-12-27
+
+### Changed
+
+- **Display declutter — less text, same substance.** `ProceduresView` is now a single-open accordion (first card open, 14 official paths collapsible, print forces every detail visible); `/procedures` drops from 8,254 px / 7,834 chars to 2,669 px / 1,956 chars at 1440×1000. `FirstDayView` shows the "still alive" policy note once, folds policy provenance behind `<details>` and folds per-procedure steps/materials/sources behind a "办理步骤与材料" disclosure; `/first-day` drops from 4,844 px / 2,808 chars to 3,505 px / 1,471 chars. `PoliciesView` loads 20 records at a time (load-more 20), auto-selects the first result, keeps the list in a 72vh scroll region, and drops `/policies` from 10,203 px / 2,567 chars to 1,942 px / 1,048 chars. `HandoffSection` replaces long paragraphs with three rule chips and folds privacy/link rules into a details block; deliverables drops from 2,320 px / 1,056 chars to 2,263 px / 943 chars. Mobile 390 px across 12 routes remains 0 horizontal overflow; 0 page/console errors.
+- **Full codebase audit — removed consumers with none.** Deleted `core/store/src/legacy_import.rs` (594 lines, old v5 backup importer with zero application/CLI/HTTP/Web callers and only self-tests) and its module/export wiring; removed dead Rust APIs `PlatformError::with_details`, `Permission::allowed_on_mcp`, `Permission::allowed_for_agent`, `Application::runs_plan`, `Usage::total_tokens`, `plan_usage`, and `policy::find_by_name`. Removed unused `web/src/shared/ui/MetricCard.vue`, unused imports/computed values across Assets/Overview/QuickCheck/Harness/FirstDay views, and 72 unreferenced i18n keys per locale plus the unused `FIRST_DAY_SCENARIOS` export. Strict `vue-tsc --noEmit --noUnusedLocals --noUnusedParameters` is clean.
+- **Retired compatibility routes are gone.** Removed the five `/settings/{workspace,appearance,about,data,audit}` redirects and the two `/automation/{tools,approvals}` aliases; these paths now resolve to `not-found`. Settings only accepts `connections|security|harness`; automation deep links use `/automation?tab=tools|approvals`. Router tests now assert the seven retired paths hit `not-found`. ADR-0004, VERIFICATION and WP-12 docs note that old desktop backups are no longer imported.
+
+### Verified
+
+- `./tools/verify.sh` exit 0: **245 Rust + 149 Web tests (27 files)**; contracts unchanged 69 commands / 23 tools / 91 schemas / 21 errors; schema v22 / 34 tables. Budgets: entry 143.82/152 KB, JS gzip 200.66/204 KB, CSS gzip 41.34/42 KB, total gzip 242.00/245 KB.
+- Visual regression baseline refreshed to 0.0.53 and passes 9/9 at 0.000% (`tools/visual/baseline/`).
+- Live Chromium against the 0.0.53 release server: 24/24 routes PASS, 0 axe WCAG A/AA violations, family passcode flow PASS; evidence `docs/operations/measurements/live-browser-0.0.53-2026-12-27.json`, `passcode-0.0.53-2026-12-27.json`, `declutter-0.0.53-2026-12-27.json`; screenshots `docs/assets/screenshots/0.0.53/`.
+- Packages rebuilt for 0.0.53: Linux tar.gz (`056e88416e72b0a8d72997b77b8f869ebe90dc8c02c8ee595c271cd571cac6e7`, 19 MB), Windows portable zip (`9d38d7c82f839922ba60991916c8fe5cc9c28eede4124302cdde0712fcee3a9b`, 24 MB), Android APK versionCode 53 (`be7ec1f2bab8f019b6af32d80fc5f67a62c3203b746c2f12a4170910ed4da09c`, 7.2 MB, v2/v3 signatures verified). Windows 0.0.53 exe ran in Wine 12.0-rc2: health 0.0.53 / 69 contracts / schema 22 / 34 tables, live smoke 24/24 PASS with 0 axe violations, passcode flow PASS (`windows053-wine-live-2026-12-27.json`, `windows053-wine-passcode-2026-12-27.json`). Android remains build/sign/static verified with no device or emulator run in this environment; Wine does not cover native Windows double-click/SmartScreen or code signing.
+
+
 ## [0.0.52] - 2026-12-27
 
 ### Added

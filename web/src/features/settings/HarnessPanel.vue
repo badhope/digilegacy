@@ -7,7 +7,7 @@ import StatusPill from "@/shared/ui/StatusPill.vue";
 import { platformClient } from "@/platform/client";
 import { useI18n } from "@/platform/i18n";
 import { useResource } from "@/platform/useResource";
-import type { AgentSkill, BuiltinMcpEntry, ConnectionItem, SkillUpsertInput } from "@/platform/types";
+import type { AgentSkill, ConnectionItem, SkillUpsertInput } from "@/platform/types";
 
 const { locale } = useI18n();
 const status = useResource(() => platformClient.harnessStatus());
@@ -329,10 +329,6 @@ async function deleteSkill(skill: AgentSkill) {
   status.reload();
 }
 
-function scrollTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
 function refreshAll() {
   status.reload();
   connections.reload();
@@ -345,7 +341,7 @@ function refreshAll() {
     <SectionCard :title="copy.overview" :subtitle="copy.overviewNote">
       <div class="harness-toolbar">
         <button type="button" class="link-button" @click="refreshAll">{{ copy.refresh }}</button>
-        <RouterLink class="link-button" to="/automation/tools">{{ copy.openTools }}</RouterLink>
+        <RouterLink class="link-button" :to="{ path: '/automation', query: { tab: 'tools' } }">{{ copy.openTools }}</RouterLink>
         <RouterLink class="link-button" to="/automation?tab=approvals">{{ copy.openApprovals }}</RouterLink>
       </div>
       <div v-if="status.loading.value" class="empty-note">{{ locale === 'zh-CN' ? '加载中…' : 'Loading…' }}</div>

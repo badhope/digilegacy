@@ -3,11 +3,6 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router"
 declare module "vue-router" {
   interface RouteMeta {
     titleKey?: string;
-    eyebrowKey?: string;
-    descriptionKey?: string;
-    readinessKey?: string;
-    modules?: string[];
-    commands?: string[];
   }
 }
 
@@ -83,58 +78,16 @@ const routes: RouteRecordRaw[] = [
     path: "/automation/runs/new",
     name: "run-start",
     component: () => import("@/features/automation/RunStartView.vue"),
-    meta: {
-      titleKey: "runs.start.title",
-      eyebrowKey: "automation.eyebrow",
-      descriptionKey: "runs.start.subtitle",
-      modules: ["AGT-01"],
-      commands: ["agent.runs.start"],
-    },
+    meta: { titleKey: "runs.start.title" },
   },
   {
     path: "/automation/runs/:id",
     name: "run-detail",
     component: () => import("@/features/automation/RunDetailView.vue"),
-    meta: {
-      titleKey: "automation.runs.title",
-      eyebrowKey: "automation.eyebrow",
-      descriptionKey: "runs.detail.subtitle",
-      modules: ["AGT-01", "WEB-09"],
-      commands: ["agent.runs.get", "agent.approvals.list"],
-    },
+    meta: { titleKey: "automation.runs.title" },
   },
   {
-    path: "/automation/tools",
-    name: "tools",
-    redirect: { path: "/automation", query: { tab: "tools" } },
-  },
-  {
-    path: "/automation/approvals",
-    name: "approvals",
-    redirect: { path: "/automation", query: { tab: "approvals" } },
-  },
-  {
-    path: "/settings/workspace",
-    redirect: "/settings/connections",
-  },
-  {
-    path: "/settings/appearance",
-    redirect: "/settings/connections",
-  },
-  {
-    path: "/settings/data",
-    redirect: "/settings/security",
-  },
-  {
-    path: "/settings/about",
-    redirect: "/settings/connections",
-  },
-  {
-    path: "/settings/audit",
-    redirect: "/settings/security",
-  },
-  {
-    path: "/settings/:section?",
+    path: "/settings/:section(connections|security|harness)?",
     name: "settings",
     component: () => import("@/features/settings/SettingsView.vue"),
     meta: { titleKey: "nav.settings" },

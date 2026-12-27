@@ -1,7 +1,7 @@
 {
   "firstDay.eyebrow": "第一天行动路径",
   "firstDay.title": "真出事时，先做什么、先找谁、先翻哪一页",
-  "firstDay.description": "用你登记的真实资产、继承人和平台政策，按事故场景把今天的第一步排好：生前应急只列生前能办的，身后继承只在家属离世第一天出现。不存密码，只指路。",
+  "firstDay.description": "按事故场景排好今天的第一步：先找谁、翻哪页、带什么。生前只列生前能办的，身后才走继承；不存密码，只指路。",
   "firstDay.loading": "正在按你家的记录排第一步…",
   "firstDay.error": "读取交接记录失败，请确认本机服务在运行后重试。",
   "firstDay.retry": "重试",
@@ -99,5 +99,6 @@
   "firstDay.procedures.notice": "只列官方渠道，不推荐商业“一条龙”，不做收费代办。",
   "firstDay.stat.procedures": "官方路径",
   "firstDay.assets.policyAliveNote": "人还在世，不走继承、销户流程；按下方「官方办理路径」先处理医保结算、银行/支付安全和手机号。",
-  "firstDay.procedures.nextReview": "下次复核"
+  "firstDay.procedures.nextReview": "下次复核",
+  "firstDay.procedures.details": "办理步骤与材料"
 }

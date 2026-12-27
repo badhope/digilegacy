@@ -1,7 +1,7 @@
 {
   "firstDay.eyebrow": "First-day action path",
   "firstDay.title": "When it happens: what to do first, who to call, which page to open",
-  "firstDay.description": "Use your recorded assets, heirs and policies to order today’s first steps for a real emergency: living emergencies show only what can be done while the person is alive; inheritance appears only on the first day after a death. No passwords, just directions.",
+  "firstDay.description": "The first calls, pages and documents for the scenario you picked — living emergencies stay living, inheritance appears only for the first day after death.",
   "firstDay.loading": "Ordering the first steps from your records…",
   "firstDay.error": "Could not load your handoff records. Check that the local service is running and retry.",
   "firstDay.retry": "Retry",
@@ -99,5 +99,6 @@
   "firstDay.procedures.notice": "Official channels only; no commercial funeral packages and no paid agents.",
   "firstDay.stat.procedures": "Official paths",
   "firstDay.assets.policyAliveNote": "The person is alive: do not use inheritance or account-closing steps. Use the official paths below for medical settlement, bank/payment safety and the phone number.",
-  "firstDay.procedures.nextReview": "Next review"
+  "firstDay.procedures.nextReview": "Next review",
+  "firstDay.procedures.details": "Steps & materials"
 }

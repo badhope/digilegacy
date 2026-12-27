@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.52）
+# Windows 与 Android 安装包（0.0.53）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -57,6 +57,13 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 (cd web && npm run build)
 ./tools/package/build_android.sh
 ```
+
+## 验证记录（0.0.53，2026-12-27）
+
+- 产物：`packages/digilegacy-0.0.53-windows-x86_64.zip`（24 MB，SHA-256 `9d38d7c82f839922ba60991916c8fe5cc9c28eede4124302cdde0712fcee3a9b`）、`packages/digilegacy-0.0.53-android-arm64.apk`（7.2 MB，SHA-256 `be7ec1f2bab8f019b6af32d80fc5f67a62c3203b746c2f12a4170910ed4da09c`）、`packages/digilegacy-0.0.53-linux-x86_64.tar.gz`（19 MB，SHA-256 `056e88416e72b0a8d72997b77b8f869ebe90dc8c02c8ee595c271cd571cac6e7`）；各包同目录 `.sha256` 同步更新。
+- Android：versionCode 53 / versionName 0.0.53，minSdk 24 / targetSdk 34，仅 `arm64-v8a` 与 `INTERNET` 权限，v2/v3 签名通过；APK 内含重新交叉编译的 arm64 `libdigilegacy_server.so`（0.0.53，19.3 MB）、`classes.dex`、0.0.53 最终 Web 产物（`index-CNiopHnQ.js` / `index-IjOyq6vc.css`、manifest、platform-guides.json）。**未做真机/模拟器安装实测（环境无设备、无 `/dev/kvm`）**。
+- Windows：0.0.53 PE32+ x86_64 `digilegacy-server.exe` / `cli.exe` / `mcp.exe` 重新交叉编译并打进便携 zip；导入表仅 Windows 系统 DLL + UCRT（`bcryptprimitives.dll` 为 Win10+ 系统自带，不捆绑 MinGW 运行库）。解压后的 0.0.53 `server.exe` 在 Wine 12.0-rc2 中真实运行：`/api/v1/health` 返回 `version 0.0.53` / **69 契约** / schema 22 / 34 表；带令牌 `POST /api/v1/security/init` 成功返回恢复码且 `configured=true`；真实 Chromium 冒烟 **24/24 PASS**、axe 0（`docs/operations/measurements/windows053-wine-live-2026-12-27.json`）；领取口令完整浏览器流程（设置→401 零脚本口令页→错误拒绝→正确解锁→关闭恢复）**PASS**（`docs/operations/measurements/windows053-wine-passcode-2026-12-27.json`）。本轮 Wine 12 下未复验 Windows 版 CLI/MCP 控制台输出（启动挂起；0.0.51 曾在 Wine 8 通过 CLI health 与 MCP initialize）；未做原生 Windows 10/11 双击、SmartScreen 与商业代码签名。构建时同样仅在构建机 `/tmp` 使用 llvm-mingw + 预编译 MinGW-w64 OpenSSL 3.6.3 及本地 `libgcc`/`_vsnprintf` 兼容符号，不进入仓库或产物。
+- 仍明确未做：原生 Windows 10/11 双击、默认浏览器打开与 SmartScreen；商业代码签名；Android 真机安装。详见 `CHANGELOG.md` 0.0.53、`docs/operations/measurements/declutter-0.0.53-2026-12-27.json` 与 `passcode-0.0.53-2026-12-27.json`。
 
 ## 验证记录（0.0.52，2026-12-27）
 
