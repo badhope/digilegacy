@@ -899,5 +899,8 @@
   "handoff.chain.triggerReleased": "Released to final stage",
   "handoff.chain.gateOn": "Passcode · zero script",
   "handoff.chain.gateOff": "Zero script · read-only",
-  "handoff.chain.familyNote": "No sign-up · auto-expires"
+  "handoff.chain.familyNote": "No sign-up · auto-expires",
+  "overview.scene.label": "Interactive 3D handoff case holding {assets} assets and {heirs} family contacts",
+  "overview.scene.hint": "Drag to rotate · Tap to nudge",
+  "command.utility": "Emergency & reference"
 }

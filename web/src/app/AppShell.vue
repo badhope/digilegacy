@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 import { prefetchRoute } from "./router";
 import AppIcon from "@/shared/icons/AppIcon.vue";
@@ -11,6 +11,7 @@ import { useTheme } from "@/platform/theme";
 import { fetchSecurityStatus, lockVault } from "@/platform/security";
 import { markLocked, openAgent, openPalette, ui } from "@/platform/ui";
 
+const AmbientBackdrop = defineAsyncComponent(() => import("./AmbientBackdrop.vue"));
 const CommandPalette = shallowRef<Component>();
 const LockScreen = shallowRef<Component>();
 
@@ -175,6 +176,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="shell">
+    <AmbientBackdrop v-if="ui.securityReady && !ui.locked" />
     <a v-if="ui.securityReady && !ui.locked" class="skip-link" href="#main">{{ t("a11y.skipToMain") }}</a>
 
     <aside
@@ -351,6 +353,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .shell {
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
 }
 
@@ -643,9 +647,14 @@ onBeforeUnmount(() => {
 
 .topbar-tools {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 2px;
   margin-left: auto;
+}
+
+:lang(en) .status-mini {
+  display: none;
 }
 
 .status-mini {
@@ -775,6 +784,8 @@ kbd {
 }
 
 .content {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: var(--content-max);
   min-height: calc(100vh - var(--topbar-h));

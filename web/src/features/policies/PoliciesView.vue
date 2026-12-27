@@ -16,6 +16,9 @@ import { usePolicyI18n } from "./messages";
 import { useResource } from "@/platform/useResource";
 import { platformClient } from "@/platform/client";
 import type { Policy, PolicyCandidate, ProvenanceStatus } from "@/platform/types";
+import { artTilt } from "@/shared/ui/artTilt";
+
+const vArtTilt = artTilt;
 
 const { t, locale } = useI18n();
 const { tp } = usePolicyI18n();
@@ -373,7 +376,7 @@ function difficultyLevel(value: string | undefined): number {
     <template v-else>
       <section v-if="items.length" class="policy-summary" aria-labelledby="policy-summary-title">
         <div class="summary-copy">
-          <img class="summary-art" src="/illustrations/policies-cards.webp" alt="" width="512" height="384" loading="lazy" />
+          <img v-art-tilt class="summary-art" src="/illustrations/policies-cards.webp" alt="" width="512" height="384" loading="lazy" />
           <h2 id="policy-summary-title">{{ tp("policies.overview.title") }}</h2>
           <p>{{ tp("policies.overview.note") }}</p>
           <div class="summary-figures">

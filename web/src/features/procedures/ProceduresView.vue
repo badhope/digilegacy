@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
@@ -13,6 +13,7 @@ import {
   procedureLifecycleLabel,
   procedureProvenanceLabel,
   procedureProvenanceTone,
+  type ProcedureCard,
   type ProcedureCategory,
 } from "./catalog";
 import type { IconName } from "@/shared/icons/paths";
@@ -23,6 +24,9 @@ import {
   toggleProcedureStep,
   type ProcedureProgressMap,
 } from "./progress";
+import { artTilt } from "@/shared/ui/artTilt";
+
+const vArtTilt = artTilt;
 
 const categoryIcons: Record<ProcedureCategory | "all", IconName> = {
   all: "list",
@@ -38,6 +42,45 @@ const category = ref<ProcedureCategory | "all">("all");
 const filtered = computed(() => proceduresByCategory(category.value));
 const expanded = ref<string>(PROCEDURES[0]?.id ?? "");
 const doneSteps = ref<ProcedureProgressMap>({});
+const copiedId = ref("");
+let copiedTimer: number | undefined;
+
+async function copyText(text: string) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+  } catch {
+    // HTTP or embedded contexts may block the async clipboard; fall back below.
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  try {
+    document.execCommand("copy");
+  } finally {
+    area.remove();
+  }
+}
+
+async function copyMaterials(item: ProcedureCard) {
+  const text = `${item.title}\n可能需要带：${item.materials}\n去哪办：${item.officialEntry}\n官方电话：${item.hotline}`;
+  await copyText(text);
+  copiedId.value = item.id;
+  if (copiedTimer) window.clearTimeout(copiedTimer);
+  copiedTimer = window.setTimeout(() => {
+    copiedId.value = "";
+  }, 1800);
+}
+
+onBeforeUnmount(() => {
+  if (copiedTimer) window.clearTimeout(copiedTimer);
+});
 
 onMounted(() => {
   doneSteps.value = loadProcedureProgress(typeof window === "undefined" ? null : window.localStorage);
@@ -94,7 +137,7 @@ function printPage() {
     </PageHeader>
 
     <section class="proc-guide" aria-label="怎么使用官方办理路径">
-      <img class="proc-guide-art" src="/illustrations/procedures-court.webp" alt="" width="512" height="384" />
+      <img v-art-tilt class="proc-guide-art" src="/illustrations/procedures-court.webp" alt="" width="512" height="384" />
       <div class="proc-guide-copy">
         <div class="proc-guide-kicker"><AppIcon name="route" :size="15" />三步找到对的门</div>
         <ol class="proc-guide-steps">
@@ -186,7 +229,12 @@ function printPage() {
             </ol>
             <div class="proc-materials-head">
               <h3><AppIcon name="folder" :size="15" />可能需要带</h3>
-              <button v-if="doneCount(item)" type="button" class="proc-clear" @click="clearProgress(item.id)">清空进度</button>
+              <div class="proc-material-actions">
+                <button v-if="doneCount(item)" type="button" class="proc-clear" @click="clearProgress(item.id)">清空进度</button>
+                <button type="button" class="proc-copy" :aria-label="`${copiedId === item.id ? '已复制' : '复制材料清单'}：${item.title}`" @click="copyMaterials(item)">
+                  <AppIcon :name="copiedId === item.id ? 'check' : 'list'" :size="12" />{{ copiedId === item.id ? "已复制" : "复制材料清单" }}
+                </button>
+              </div>
             </div>
             <p class="proc-materials"><AppIcon name="file" :size="15" /><span>{{ item.materials }}</span></p>
           </div>
@@ -592,6 +640,35 @@ function printPage() {
   color: var(--accent-strong);
 }
 
+.proc-material-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.proc-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.proc-copy:hover {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+  background: var(--accent-soft);
+}
+
 .proc-main h3:first-child {
   margin-top: 0;
 }
@@ -810,6 +887,7 @@ function printPage() {
   .proc-boundary,
   .proc-toggle,
   .proc-clear,
+  .proc-copy,
   .proc-progress-chip {
     display: none;
   }

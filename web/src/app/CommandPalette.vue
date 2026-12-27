@@ -24,6 +24,13 @@ const navItems: Array<{ path: string; labelKey: string; icon: IconName }> = [
   { path: "/settings/connections", labelKey: "nav.settings", icon: "settings" },
 ];
 
+const utilityItems: Array<{ path: string; labelKey: string; icon: IconName }> = [
+  { path: "/quick-check", labelKey: "nav.quickCheck", icon: "heart" },
+  { path: "/first-day", labelKey: "nav.firstDay", icon: "route" },
+  { path: "/procedures", labelKey: "nav.procedures", icon: "building" },
+  { path: "/policies", labelKey: "nav.policies", icon: "scale" },
+];
+
 const actions = computed<Array<{ id: string; label: string; icon: IconName; run: () => void }>>(() => [
   {
     id: "new-run",
@@ -84,7 +91,12 @@ const actions = computed<Array<{ id: string; label: string; icon: IconName; run:
 
 const filteredNav = computed(() => {
   const keyword = query.value.trim().toLowerCase();
-  return navItems.filter((item) => !keyword || t(item.labelKey).toLowerCase().includes(keyword));
+  return navItems.filter((item) => !keyword || t(item.labelKey).toLowerCase().includes(keyword) || item.path.includes(keyword));
+});
+
+const filteredUtility = computed(() => {
+  const keyword = query.value.trim().toLowerCase();
+  return utilityItems.filter((item) => !keyword || t(item.labelKey).toLowerCase().includes(keyword) || item.path.includes(keyword));
 });
 
 const filteredActions = computed(() => {
@@ -144,6 +156,15 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
               </button>
             </section>
 
+            <section v-if="filteredUtility.length" class="palette-group">
+              <span class="group-label">{{ t("command.utility") }}</span>
+              <button v-for="item in filteredUtility" :key="item.path" class="palette-row" type="button" @click="go(item.path)">
+                <span class="row-icon"><AppIcon :name="item.icon" :size="15" /></span>
+                <span class="row-copy">{{ t(item.labelKey) }}</span>
+                <span class="mono row-meta">{{ item.path }}</span>
+              </button>
+            </section>
+
             <section class="palette-group">
               <span class="group-label">{{ t("command.actions") }}</span>
               <button v-for="action in filteredActions" :key="action.id" class="palette-row" type="button" @click="action.run">
@@ -152,7 +173,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
               </button>
             </section>
 
-            <p v-if="!filteredNav.length && !filteredActions.length" class="palette-empty">
+            <p v-if="!filteredNav.length && !filteredUtility.length && !filteredActions.length" class="palette-empty">
               {{ t("command.empty") }}
             </p>
           </div>

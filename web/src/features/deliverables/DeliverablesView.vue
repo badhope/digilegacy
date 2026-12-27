@@ -11,6 +11,9 @@ import { useI18n } from "@/platform/i18n";
 import { platformClient } from "@/platform/client";
 import type { DeliverableExport, JobDetail } from "@/platform/types";
 import type { IconName } from "@/shared/icons/paths";
+import { artTilt } from "@/shared/ui/artTilt";
+
+const vArtTilt = artTilt;
 
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -201,7 +204,7 @@ onMounted(() => {
     </PageHeader>
 
     <div class="deliverable-lead">
-      <img class="deliverable-lead-art" src="/illustrations/deliverables-handoff.webp" alt="" width="512" height="384" loading="lazy" />
+      <img v-art-tilt class="deliverable-lead-art" src="/illustrations/deliverables-handoff.webp" alt="" width="512" height="384" loading="lazy" />
       <p>{{ t("deliverables.boundary") }}</p>
     </div>
 

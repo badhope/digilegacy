@@ -1,0 +1,97 @@
+{
+  "version": "0.0.55",
+  "generatedAt": "2026-12-27T06:19:36.021905+00:00",
+  "checks": {
+    "webgl_scene": {
+      "state": "ready",
+      "ariaLabel": "可拖动的 3D 数字交接箱，承载 6 项资产与 2 位家人的交接资料",
+      "idleFrameDiff": 5.132,
+      "dragDiff": 8.083,
+      "pulseDiff": 16.08,
+      "keyboardPulseDiff": 18.081,
+      "pass": true
+    },
+    "ambient_backdrop": {
+      "frameDiff": 0.408,
+      "parallaxPx": "0.123",
+      "pass": true
+    },
+    "command_palette": {
+      "utilityText": "应急与查询 | 2 分钟体检 | /quick-check | 第一天路径 | /first-day | 官方办理路径 | /procedures | 政策库 | /policies",
+      "searchRows": [
+        "2 分钟体检\n/quick-check"
+      ],
+      "navigated": true,
+      "pass": true
+    },
+    "procedures": {
+      "tiltHover": "perspective(760px) rotateX(0.4deg) rotateY(-0.65deg) translateY(-0.22px)",
+      "tiltRest": "perspective(760px) rotateX(-0.01deg) rotateY(0.02deg) translateY(-0.01px)",
+      "copyLabels": [
+        "复制材料清单",
+        "已复制",
+        "复制材料清单"
+      ],
+      "clipboardHead": "死亡证明与户籍注销\n可能需要带：逝者及申领人有效身份证件；委托书（代办时）；院外死亡可能需申报单、病史或案（事）件材料（",
+      "progressChip": "1/3 已办",
+      "reloadChip": "1/3 已办",
+      "cleared": true,
+      "pass": true
+    },
+    "first_day": {
+      "labels": [
+        "复制联系方式",
+        "已复制联系方式"
+      ],
+      "clipboardHead": "家人联系方式\n林晓梅（主要执行人）：电话 13800000001 / 邮箱 xiaomei.lin@",
+      "today": [
+        "已完成 1/5",
+        "已完成 1/5"
+      ],
+      "tel": "tel:13800000001",
+      "pass": true
+    },
+    "policies_search": {
+      "before": 20,
+      "after": 5,
+      "detail": "微 /  / 内容创作 · 创作平台 /  / 微信公众号 /  / WeChat Official Account /",
+      "pass": true
+    },
+    "assets_add_menu": {
+      "menu": "单个录入 | 从目录批量添加",
+      "pass": true
+    },
+    "locale_theme": {
+      "englishTopbarClean": true,
+      "englishPaletteGroup": "EMERGENCY & REFERENCE",
+      "darkNoHtmlFilter": true,
+      "pass": true
+    },
+    "mobile": {
+      "drawer": true,
+      "dockNav": true,
+      "errors": [],
+      "pass": true
+    },
+    "agent_drawer": {
+      "opacity": "0.999852",
+      "pass": true
+    },
+    "reduced_motion_and_fallback": {
+      "reduced": {
+        "state": "fallback",
+        "hint": 0,
+        "imgLoaded": true,
+        "imgAlt": "可拖动的 3D 数字交接箱，承载 6 项资产与 2 位家人的交接资料",
+        "photoAnim": "none",
+        "artTiltCount": 0
+      },
+      "noWebgl": {
+        "state": "fallback",
+        "imgLoaded": true,
+        "errors": []
+      },
+      "pass": true
+    }
+  }
+}

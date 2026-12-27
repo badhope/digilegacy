@@ -153,15 +153,25 @@ textarea {
   background: var(--line);
 }
 
-img[src^="/illustrations/"] {
+img[src^="/illustrations/"]:not([data-art-tilt]) {
   transform-origin: 50% 65%;
   transition:
     transform var(--normal) var(--ease),
     box-shadow var(--normal) var(--ease);
 }
 
-img[src^="/illustrations/"]:hover {
+img[src^="/illustrations/"]:not([data-art-tilt]):hover {
   transform: translateY(-2px) perspective(720px) rotateY(-4deg) rotateX(1.5deg);
+  box-shadow: var(--shadow-md);
+}
+
+img[data-art-tilt] {
+  transform-origin: 50% 65%;
+  transition: box-shadow var(--normal) var(--ease);
+  will-change: transform;
+}
+
+img[data-art-tilt]:hover {
   box-shadow: var(--shadow-md);
 }
 

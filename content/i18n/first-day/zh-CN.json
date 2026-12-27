@@ -101,5 +101,7 @@
   "firstDay.assets.policyAliveNote": "人还在世，不走继承、销户流程；按下方「官方办理路径」先处理医保结算、银行/支付安全和手机号。",
   "firstDay.procedures.nextReview": "下次复核",
   "firstDay.procedures.details": "办理步骤与材料",
-  "firstDay.today.progress": "已完成 {done}/{total}"
+  "firstDay.today.progress": "已完成 {done}/{total}",
+  "firstDay.contacts.copy": "复制联系方式",
+  "firstDay.contacts.copied": "已复制联系方式"
 }

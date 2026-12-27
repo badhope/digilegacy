@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.54）
+# Windows 与 Android 安装包（0.0.55）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -57,6 +57,14 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 (cd web && npm run build)
 ./tools/package/build_android.sh
 ```
+
+## 验证记录（0.0.55，2026-12-27）
+
+- 产物：`packages/digilegacy-0.0.55-windows-x86_64.zip`（25 MB / 25,982,030 字节，SHA-256 `a9530e41606ab1964ac8e09421e1d6040da2e29fb3986405202af6fbd6780099`）、`packages/digilegacy-0.0.55-android-arm64.apk`（8.3 MB / 8,668,239 字节，SHA-256 `4d94e6a5a6f8e04f8f024474703f70d087db84f03b4ca71d19722ae36fe419e9`）、`packages/digilegacy-0.0.55-linux-x86_64.tar.gz`（20 MB / 20,943,248 字节，SHA-256 `e23290da94d55cb730df9850f62b3714029746f1378bac28ed991ffe452d600c`）；sidecar `.sha256` 一致。
+- Android：versionCode 55 / versionName 0.0.55，minSdk 24 / targetSdk 34，仅 `arm64-v8a` 与 `INTERNET` 权限，v2/v3 签名通过；APK 内含重新交叉编译的 arm64 `libdigilegacy_server.so`（0.0.55，SHA-256 `ba8acbfe310a13251ca24119423905b49d4c30526b1e828ce64b49693c8b608b`，与 `target-android` 产物一致）与最终 Web 包（`index.html` 哈希与 `web/dist` 一致，含独立 `renderer-B8n9uVyJ.js` chunk、16 个贴图与回退静帧）；仍无真机/模拟器安装条件，未做低端 Android WebGL FPS 基准。
+- Windows：0.0.55 PE32+ x86_64 `digilegacy-server.exe` / `cli.exe` / `mcp.exe` 重新交叉编译并打进便携 zip；导入表仅 Windows 系统 DLL + UCRT（`bcryptprimitives.dll` 为 Win10+ 系统自带，不捆绑 MinGW 运行库）。解压后的 0.0.55 `server.exe` 在 Wine 12.0-rc2 中真实运行：`/api/v1/health` 返回 `version 0.0.55` / 69 契约 / schema 22 / 34 表；带令牌 `POST /api/v1/security/init` 成功返回恢复码且 `configured=true`；真实 Chromium 冒烟 **24/24 PASS**、axe 0（`docs/operations/measurements/windows055-wine-live-2026-12-27.json`）；领取口令完整浏览器流程 **PASS**（`docs/operations/measurements/windows055-wine-passcode-2026-12-27.json`）；3D 贴图 `dawn-pano.webp`、`ceramic-normal.webp`、`renderer-B8n9uVyJ.js` 与回退静帧 `hero-webgl-still.webp` 均由包内服务端返回 HTTP 200。
+- 本轮资源/性能口径：WebGL 渲染器独立 chunk（26.62 KB gzip），离屏/页面隐藏暂停，慢帧降 DPR；WebGL2 不可用或 `prefers-reduced-motion` 时回退到真实渲染静帧；浏览器实机仅做 1440×1000（SwiftShader）与 390×844 响应式审计，未做真机 GPU 帧率对比。
+- 仍明确未做：原生 Windows 10/11 双击、默认浏览器打开与 SmartScreen；商业代码签名；Android 真机安装。详见 `CHANGELOG.md` 0.0.55、`docs/operations/measurements/visual-0.0.55-2026-12-27.json`、`interaction-0.0.55-2026-12-27.json`、`ui-audit-0.0.55-2026-12-27.json`。
 
 ## 验证记录（0.0.54，2026-12-27）
 

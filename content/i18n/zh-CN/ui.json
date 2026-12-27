@@ -899,5 +899,8 @@
   "handoff.chain.triggerReleased": "已进入最终阶段",
   "handoff.chain.gateOn": "口令保护 · 零脚本",
   "handoff.chain.gateOff": "零脚本 · 只读",
-  "handoff.chain.familyNote": "不用注册 · 到期自动失效"
+  "handoff.chain.familyNote": "不用注册 · 到期自动失效",
+  "overview.scene.label": "可拖动的 3D 数字交接箱，承载 {assets} 项资产与 {heirs} 位家人的交接资料",
+  "overview.scene.hint": "拖动旋转 · 点一下轻触",
+  "command.utility": "应急与查询"
 }

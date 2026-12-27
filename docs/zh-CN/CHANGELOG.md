@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.0.55] - 2026-12-27
+
+### 新增
+
+- **真实 WebGL2 PBR 3D 交接箱。** 总览首屏由静态插画升级为真实 WebGL2 场景（`web/src/features/overview/handoffScene/`：`math.ts`、`geometry.ts`、`physics.ts`、`renderer.ts`、`HandoffScene.vue`）：Cook-Torrance GGX PBR 奶油陶瓷交接箱、暖铜绑带与锁扣、石板蓝提手/徽章/锁孔、悬挂纸签、铜钥匙与 5 张环绕文档卡，配 3 方向光、阴影、尘埃粒子与脉冲环。`web/public/textures/` 新增 15 张生成式 PBR 材质贴图（ceramic、slate、copper、sage、doc 各 albedo/normal/roughness）与 1 张 2048×1024 等距柱状清晨山峦全景，共 16 个 WebP（约 1.0 MB），用于反照率、法线细节与环境反射。确定性弹簧物理驱动拖拽惯性、指针视差、点击/空格脉冲、方向键、粒子斥力与卡片抖动。渲染器拆成独立懒加载 chunk；离屏或页面隐藏暂停动画，慢帧自动降低 DPR。Canvas 可聚焦，带 `role="img"` 与含真实资产/家人数的 aria-label；WebGL2 不可用或 `prefers-reduced-motion` 时回退到真实渲染静帧（`web/public/illustrations/hero-webgl-still.webp`）并带描述性 alt。
+- **全站动态晨雾背景与弹簧透视插画。** `web/src/app/AmbientBackdrop.vue` 提供固定晨雾全景层、3 个呼吸光斑、随视口缩放的 Canvas 2D 尘埃连线（28/22/15 颗粒）与三条带流动光点的贝塞尔交接弧，带指针斥力与阻尼弹簧视差（`--px`/`--py`）。暗色有独立处理，减少动效时静态，打印隐藏，页面隐藏暂停。新增 `v-art-tilt` 指令（`web/src/shared/ui/artTilt.ts`）为 5 张 3D 插画加上跟随指针的弹簧透视倾斜，离开回正，忽略触屏与减少动效。
+- **命令面板快捷入口与一键复制。** 命令面板新增「应急与查询」分组（`/quick-check`、`/first-day`、`/procedures`、`/policies`），支持按路由或译文过滤。办理路径新增「复制材料清单」按钮（标题、材料、去哪办、官方电话；「已复制」反馈；Clipboard API 失败时回退 textarea）。第一天路径新增「复制联系方式」（角色、电话、邮箱；「已复制联系方式」反馈）。两处 1.8 秒后恢复，卸载时清理定时器，中英文案齐全。
+
+### 变更
+
+- **为 3D 场景与背景重新校准体积预算。** 入口保持 152 KB（实测 148.22）；单路由 45→47 KB（FirstDayView 45.37；OverviewView 33.17；懒加载 renderer chunk 26.62/47）；JS gzip 总 207→222 KB（220.00）、CSS 44→47 KB（45.23）、总 gzip 251→268 KB（265.23）。贴图与回退静帧为静态资源，不计入 gzip 预算。
+- 修复截图巡检发现的两个层叠回归：`.content` 建立高于固定背景层的层叠上下文；暗色覆盖移出 Vue scoped 样式（scoped 选择器曾命中 `<html>` 导致整页模糊）。英文顶栏隐藏紧凑本机状态标签，避免 “Settings” 与状态文字挤在一起。
+- 不变更 API、契约、schema、CLI/MCP：仍为 69 命令 / 23 工具 / 91 schema / 21 错误码，schema v22 / 34 表。
+
+### 验证
+
+- `./tools/verify.sh` 退出码 0：**245 Rust + 159 Web 测试（30 文件）**，严格未使用检查干净，预算 OK。
+- 真实 0.0.55 服务端 + Chromium：live smoke **24/24 路由 PASS**、axe 0；领取口令流程 PASS；全路由审计 **48/48 通过**（16 路由 × 亮色桌面 1440×1000、暗色桌面 1440×1000、手机 390×844，零横向溢出、零控制台/页面错误、零 5xx、暗色无 html filter、背景 live）。证据：`live-browser-0.0.55-2026-12-27.json`、`passcode-0.0.55-2026-12-27.json`、`ui-audit-0.0.55-2026-12-27.json`、`visual-0.0.55-2026-12-27.json`、`interaction-0.0.55-2026-12-27.json`；截图 `docs/assets/screenshots/0.0.55/`（11 张精选、4 张口令、3 张全路由缩略汇总）。
+- WebGL 交互实测：状态 `ready`；静止帧差 5.132、拖拽帧差 8.083、点击脉冲帧差 16.080、键盘空格脉冲帧差 18.081；Canvas aria-label 含真实资产/家人数。背景帧差 0.408、指针视差 `--px=0.123`。插画悬停出现 `perspective(760px) rotateX(0.4deg) rotateY(-0.65deg)`，离开后回正接近零。减少动效与 `--disable-webgl` 均进入 `fallback`，静帧加载成功，提示/背景动画/插画倾斜关闭且零页面错误。
+- 视觉回归基线刷新到 0.0.55 并复检：9/9 通过（overview-dark 0.050%，其余 0.000%）。
+- 三端包重建：Linux tar.gz（`e23290da94d55cb730df9850f62b3714029746f1378bac28ed991ffe452d600c`，20,943,248 字节）、Windows 便携 zip（`a9530e41606ab1964ac8e09421e1d6040da2e29fb3986405202af6fbd6780099`，25,982,030 字节）、Android APK versionCode 55 / versionName 0.0.55（`4d94e6a5a6f8e04f8f024474703f70d087db84f03b4ca71d19722ae36fe419e9`，8,668,239 字节，v2/v3 签名通过；内嵌 arm64 server SHA-256 与交叉编译产物一致，内嵌 `index.html` 与 `web/dist` 一致，16 个贴图文件与回退静帧均已打包）。0.0.55 Windows 包在 Wine 实跑：`/api/v1/health` 返回 `version 0.0.55` / 69 契约 / schema 22 / 34 表；`security.init` 成功；Chromium live smoke **24/24 PASS**、axe 0（`windows055-wine-live-2026-12-27.json`）；领取口令浏览器流程 PASS（`windows055-wine-passcode-2026-12-27.json`）；3D 贴图、renderer chunk 与回退静帧均 HTTP 200。Android 仍只做构建/签名/静态验证（无设备或模拟器）；Wine 不代表原生 Windows 双击、SmartScreen 或代码签名。
+- 交互检查：命令面板 17 行含 4 个快捷入口，搜索「体检」只剩 `/quick-check` 并成功跳转；办理路径复制按钮“复制材料清单→已复制→复位”，剪贴板含材料清单，进度 1/3 刷新保留并可清空；第一天复制按钮“复制联系方式→已复制联系方式”且剪贴板含联系人，今日 1/5 刷新保留并清除，`tel:` 链接存在；政策搜索「微信」20→5 行并打开微信公众号；资产添加菜单可打开；英文顶栏无挤压且分组标题为 `EMERGENCY & REFERENCE`；暗色无 html filter；手机抽屉无溢出、底部导航跳到 `/assets`；Agent 抽屉可见。
+
+### 边界
+
+- WebGL 场景需要支持 WebGL2 的浏览器/GPU；不可用或用户要求减少动效时，首屏为真实渲染的静态静帧，没有拖拽/脉冲交互。贴图与环境为生成式近似，不是实物扫描；3D 场景、粒子与背景只作视觉呈现，不构成真实资产或已办理证明。复制按钮使用浏览器剪贴板并提供本地回退，不持久化任何内容。懒加载渲染器会离屏/隐藏暂停并在慢帧降 DPR，但尚未在低端 Android 真机测 FPS；Android 仍只做构建/签名/静态验证。
+
 ## [0.0.54] - 2026-12-27
 
 ### 新增

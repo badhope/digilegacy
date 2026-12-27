@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
@@ -34,6 +34,9 @@ const { locale } = useI18n();
 const { tf } = useFirstDayI18n();
 
 import type { IconName } from "@/shared/icons/paths";
+import { artTilt } from "@/shared/ui/artTilt";
+
+const vArtTilt = artTilt;
 
 const scenarios: Array<{ id: FirstDayScenario; titleKey: string; descKey: string; icon: IconName; tone: "slate" | "sage" | "amber" }> = [
   {
@@ -83,6 +86,38 @@ const policies = ref<Policy[]>([]);
 const scenario = ref<FirstDayScenario>("phone_unreachable");
 const downloadNotice = ref("");
 const DAY_PROGRESS_KEY = "digilegacy.firstDayProgress.v1";
+const copiedContacts = ref(false);
+let copiedContactsTimer: number | undefined;
+
+async function copyContacts() {
+  const lines = plan.value.contacts.map((contact) => {
+    const role = contact.isPrimary ? "（主要执行人）" : "";
+    return `${contact.name || "未命名"}${role}：电话 ${contact.phone || "未填写"} / 邮箱 ${contact.email || "未填写"}`;
+  });
+  const text = `家人联系方式\n${lines.join("\n")}`;
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+    else throw new Error("clipboard unavailable");
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try {
+      document.execCommand("copy");
+    } finally {
+      area.remove();
+    }
+  }
+  copiedContacts.value = true;
+  if (copiedContactsTimer) window.clearTimeout(copiedContactsTimer);
+  copiedContactsTimer = window.setTimeout(() => {
+    copiedContacts.value = false;
+  }, 1800);
+}
 const doneToday = ref<Record<string, number[]>>({});
 
 function loadTodayProgress(): Record<string, number[]> {
@@ -242,6 +277,10 @@ onMounted(() => {
   doneToday.value = loadTodayProgress();
   void load();
 });
+
+onBeforeUnmount(() => {
+  if (copiedContactsTimer) window.clearTimeout(copiedContactsTimer);
+});
 </script>
 
 <template>
@@ -319,7 +358,7 @@ onMounted(() => {
             {{ tf("firstDay.summary.title", { holder: plan.holderName || tf("firstDay.summary.holderFallback") }) }}
           </h2>
         </div>
-        <img class="fd-summary-art" src="/illustrations/first-day-family.webp" alt="" width="512" height="384" loading="lazy" />
+        <img v-art-tilt class="fd-summary-art" src="/illustrations/first-day-family.webp" alt="" width="512" height="384" loading="lazy" />
         <div class="fd-stats">
           <div class="fd-stat">
             <span>{{ tf("firstDay.stat.contacts") }}</span>
@@ -350,6 +389,9 @@ onMounted(() => {
       <section class="fd-section" aria-labelledby="fd-contacts-title">
         <div class="fd-section-head">
           <h2 id="fd-contacts-title">{{ tf("firstDay.contacts.title") }}</h2>
+          <button v-if="plan.contacts.length" type="button" class="fd-copy-btn" @click="copyContacts">
+            <AppIcon :name="copiedContacts ? 'check' : 'list'" :size="13" />{{ copiedContacts ? tf("firstDay.contacts.copied") : tf("firstDay.contacts.copy") }}
+          </button>
         </div>
         <p v-if="plan.contacts.length === 0" class="fd-empty-line">
           {{ tf("firstDay.contacts.empty") }}
@@ -829,6 +871,27 @@ onMounted(() => {
   margin: 0;
   font-size: clamp(22px, 2.2vw, 26px);
   line-height: 1.25;
+}
+
+.fd-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.fd-copy-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+  background: var(--accent-soft);
 }
 
 .fd-section-head p {

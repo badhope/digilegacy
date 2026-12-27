@@ -13,6 +13,10 @@ import type { Approval, AssetKind, DemoStatus, DemoTriggerResult, HandoffCheckup
 import type { IconName } from "@/shared/icons/paths";
 import { assetKindLabel } from "@/features/assets/model";
 import { loadOverview } from "./api";
+import HandoffScene from "./handoffScene/HandoffScene.vue";
+import { artTilt } from "@/shared/ui/artTilt";
+
+const vArtTilt = artTilt;
 
 const router = useRouter();
 const { t, locale } = useI18n();
@@ -540,7 +544,7 @@ onMounted(() => {
     </section>
 
     <section v-else-if="demo && !demo.hasData && data?.assetsTotal === 0" class="demo-panel is-welcome" aria-labelledby="demo-welcome-title">
-      <img class="demo-welcome-art" src="/illustrations/handoff-hero.webp" alt="" width="1200" height="900" loading="lazy" />
+      <img v-art-tilt class="demo-welcome-art" src="/illustrations/handoff-hero.webp" alt="" width="1200" height="900" loading="lazy" />
       <div>
         <span class="demo-kicker">{{ t("overview.demo.eyebrow") }}</span>
         <h2 id="demo-welcome-title">{{ t("overview.demo.welcomeTitle") }}</h2>
@@ -618,7 +622,7 @@ onMounted(() => {
           </div>
         </div>
 
-        <img class="hero-art" src="/illustrations/handoff-hero.webp" alt="" width="1200" height="900" />
+        <HandoffScene class="hero-art" :ariaLabel="t('overview.scene.label', { assets: data.assetsTotal, heirs: data.heirsTotal })" :hint="t('overview.scene.hint')" />
 
         <aside class="status-card" aria-labelledby="checkup-title">
           <div class="status-head">
@@ -1254,21 +1258,17 @@ onMounted(() => {
 
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 156px 356px;
+  grid-template-columns: minmax(0, 1fr) 268px 356px;
   gap: clamp(22px, 3vw, 44px);
   align-items: center;
   padding-bottom: 30px;
 }
 
 .hero-art {
-  display: block;
-  width: 156px;
-  height: 156px;
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  background: var(--surface-soft);
-  object-fit: cover;
-  box-shadow: var(--shadow-md);
+  width: 100%;
+  max-width: 268px;
+  justify-self: center;
+  margin: 0;
 }
 
 .hero-eyebrow {
@@ -2581,7 +2581,10 @@ onMounted(() => {
   }
 
   .hero-art {
-    display: none;
+    display: block;
+    width: min(100%, 300px);
+    max-width: 300px;
+    justify-self: start;
   }
 
   .demo-panel.is-welcome {

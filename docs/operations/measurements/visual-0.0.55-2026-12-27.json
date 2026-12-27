@@ -1,0 +1,29 @@
+{
+  "version": "0.0.55",
+  "generatedAt": "2026-12-27T06:19:36.021943+00:00",
+  "routes": {
+    "overview": {
+      "sw": 1440,
+      "iw": 1440,
+      "h": 2746,
+      "scene": "ready",
+      "ambient": "live",
+      "images": [],
+      "mobile": {
+        "sw": 390,
+        "iw": 390,
+        "stage": "n/a"
+      }
+    }
+  },
+  "uiAudit": {
+    "routeChecks": 48,
+    "failures": 0,
+    "modes": [
+      "light-desktop",
+      "dark-desktop",
+      "light-mobile"
+    ],
+    "evidence": "docs/operations/measurements/ui-audit-0.0.55-2026-12-27.json"
+  }
+}
