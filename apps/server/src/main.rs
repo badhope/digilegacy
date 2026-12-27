@@ -286,6 +286,7 @@ pub fn router(state: AppState) -> Router {
             "/api/v1/checkpoints",
             get(checkpoints_list).post(checkpoint_create),
         )
+        .route("/api/v1/checkpoints/import", post(checkpoint_import))
         .route("/api/v1/checkpoints/{id}/verify", post(checkpoint_verify))
         .route("/api/v1/checkpoints/{id}/restore", post(checkpoint_restore))
         .route(
@@ -854,6 +855,18 @@ async fn family_handoff_submit(
 }
 
 fn family_error_response(token: &str, error: &PlatformError) -> Response {
+    if error.code == "RATE_LIMITED" {
+        let retry_after = error
+            .details
+            .as_ref()
+            .and_then(|details| details.get("retryAfterSeconds"))
+            .and_then(Value::as_u64);
+        return family_html_response_with_retry(
+            StatusCode::TOO_MANY_REQUESTS,
+            family_passcode_page(token, &error.message),
+            retry_after,
+        );
+    }
     if error.code == "AUTH_REQUIRED" {
         let message = if error.message.contains("不正确") {
             "口令不正确，请重新输入。"
@@ -907,7 +920,15 @@ fn escape_family_text(value: &str) -> String {
 }
 
 fn family_html_response(status: StatusCode, html: String) -> Response {
-    Response::builder()
+    family_html_response_with_retry(status, html, None)
+}
+
+fn family_html_response_with_retry(
+    status: StatusCode,
+    html: String,
+    retry_after: Option<u64>,
+) -> Response {
+    let mut builder = Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
         .header(header::CACHE_CONTROL, "no-store")
@@ -918,11 +939,13 @@ fn family_html_response(status: StatusCode, html: String) -> Response {
         .header(
             "content-security-policy",
             "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
-        )
-        .body(Body::from(html))
-        .unwrap_or_else(|error| {
-            error_response(PlatformError::new("INTERNAL", error.to_string())).into_response()
-        })
+        );
+    if let Some(seconds) = retry_after {
+        builder = builder.header(header::RETRY_AFTER, seconds.max(1).to_string());
+    }
+    builder.body(Body::from(html)).unwrap_or_else(|error| {
+        error_response(PlatformError::new("INTERNAL", error.to_string())).into_response()
+    })
 }
 
 fn family_message_page(title: &str, message: &str) -> String {
@@ -1022,6 +1045,14 @@ async fn checkpoint_create(
     Json(input): Json<Value>,
 ) -> impl IntoResponse {
     dispatch(&state, "security.checkpoint.create", input, Some(&headers))
+}
+
+async fn checkpoint_import(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<Value>,
+) -> impl IntoResponse {
+    dispatch(&state, "security.checkpoint.import", input, Some(&headers))
 }
 
 async fn checkpoint_verify(
@@ -2156,6 +2187,108 @@ mod tests {
             .unwrap();
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["data"]["revoked"], 0);
+    }
+
+    #[tokio::test]
+    async fn family_passcode_failures_are_throttled_with_429_and_retry_after() {
+        let state = test_app_with_token(Some("test-token"));
+        let token = "T".repeat(43);
+        let digest: String = {
+            use sha2::{Digest, Sha256};
+            Sha256::digest(token.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect()
+        };
+        state
+            .app
+            .store()
+            .write(|conn| {
+                conn.execute(
+                    "INSERT INTO heirs (name,email,is_executor,created_at,updated_at)
+                     VALUES ('林若岚','sister@example.com',1,'now','now')",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT INTO handoff_links (token_hash, trigger_event_id, created_at)
+                     VALUES (?1, 1, '2026-12-25T10:00:00+08:00')",
+                    [&digest],
+                )?;
+                conn.execute(
+                    "UPDATE dms_config SET enabled=1, trigger_stage=4 WHERE id=1",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let saved = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/handoff/passcode")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .header(header::AUTHORIZATION, "Bearer test-token")
+                    .body(Body::from(r#"{"passcode":"246810"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(saved.status(), StatusCode::OK);
+
+        for attempt in 0..5 {
+            let response = router(state.clone())
+                .oneshot(
+                    Request::builder()
+                        .method("POST")
+                        .uri(format!("/family/{token}"))
+                        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                        .body(Body::from("code=000000"))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            if attempt < 4 {
+                assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+            } else {
+                assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+                let retry: u64 = response
+                    .headers()
+                    .get(header::RETRY_AFTER)
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+                    .parse()
+                    .unwrap();
+                assert!(retry > 0 && retry <= 900);
+                let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+                    .await
+                    .unwrap();
+                let html = String::from_utf8(bytes.to_vec()).unwrap();
+                assert!(html.contains("口令错误次数过多"));
+                assert!(!html.contains("<script"));
+                assert!(!html.contains("林若岚"));
+            }
+        }
+        let blocked = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/family/{token}"))
+                    .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .body(Body::from("code=246810"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(blocked.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert!(blocked.headers().get(header::RETRY_AFTER).is_some());
+        let bytes = axum::body::to_bytes(blocked.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(!html.contains("林若岚"));
+        let status = state.app.handoff_status(json!({})).unwrap();
+        assert_eq!(status["links"][0]["useCount"], 0);
     }
 
     #[tokio::test]

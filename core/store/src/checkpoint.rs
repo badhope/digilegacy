@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use digilegacy_security::backup::{create_backup, restore_backup, verify_backup};
+use digilegacy_security::backup::{create_backup, restore_backup, verify_backup, BackupManifest};
 
 use crate::{Result, Store, StoreError};
 
@@ -59,6 +59,60 @@ pub fn create_checkpoint(
         auto,
         db_path: info.db_path.to_string_lossy().to_string(),
         manifest_path: info.manifest_path.to_string_lossy().to_string(),
+    };
+    let bytes = serde_json::to_vec_pretty(&meta)
+        .map_err(|e| StoreError::State(format!("序列化检查点失败: {e}")))?;
+    fs::write(meta_path(dir, &id), bytes)?;
+    prune(dir)?;
+    Ok(meta)
+}
+
+/// Import an exported JSON backup package as a local checkpoint after
+/// checking its manifest, size, SHA-256 and (when present) HMAC tag.
+pub fn import_checkpoint(
+    dir: &Path,
+    manifest: &BackupManifest,
+    db_bytes: &[u8],
+    label: &str,
+    dek: Option<&[u8; 32]>,
+) -> Result<CheckpointMeta> {
+    if manifest.format != 1 {
+        return Err(StoreError::State("备份清单版本不支持".to_string()));
+    }
+    if manifest.size != db_bytes.len() as u64 {
+        return Err(StoreError::State("备份大小与清单不一致".to_string()));
+    }
+    if db_bytes.is_empty() {
+        return Err(StoreError::State("备份数据库为空".to_string()));
+    }
+    let checkpoint_dir = checkpoint_dir(dir);
+    fs::create_dir_all(&checkpoint_dir)
+        .map_err(|e| StoreError::State(format!("创建检查点目录失败: {e}")))?;
+    let id = Utc::now().format("%Y%m%d-%H%M%S-%f").to_string();
+    let temp_db = checkpoint_dir.join(format!(".import-{id}.db.tmp"));
+    let temp_manifest = checkpoint_dir.join(format!(".import-{id}.json.tmp"));
+    let manifest_bytes = serde_json::to_vec_pretty(manifest)
+        .map_err(|e| StoreError::State(format!("序列化导入清单失败: {e}")))?;
+    fs::write(&temp_db, db_bytes)?;
+    fs::write(&temp_manifest, &manifest_bytes)?;
+    if let Err(error) = verify_backup(&temp_db, &temp_manifest, dek) {
+        let _ = fs::remove_file(&temp_db);
+        let _ = fs::remove_file(&temp_manifest);
+        return Err(StoreError::State(format!("导入备份校验失败: {error}")));
+    }
+    let db_path = checkpoint_dir.join(format!("imported-{id}.db"));
+    let manifest_path = checkpoint_dir.join(format!("imported-{id}.backup.json"));
+    fs::rename(&temp_db, &db_path)?;
+    fs::rename(&temp_manifest, &manifest_path)?;
+    let meta = CheckpointMeta {
+        id: id.clone(),
+        label: label.chars().take(80).collect(),
+        created_at: Utc::now().to_rfc3339(),
+        schema_version: manifest.schema_version,
+        size: manifest.size,
+        auto: false,
+        db_path: db_path.to_string_lossy().to_string(),
+        manifest_path: manifest_path.to_string_lossy().to_string(),
     };
     let bytes = serde_json::to_vec_pretty(&meta)
         .map_err(|e| StoreError::State(format!("序列化检查点失败: {e}")))?;
@@ -220,6 +274,34 @@ mod tests {
         ));
         fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    #[test]
+    fn import_checkpoint_accepts_verified_backup_and_rejects_tampering() {
+        let dir = temp_dir("import");
+        let db = dir.join("live.db");
+        std::fs::write(&db, b"encrypted-backup-bytes").unwrap();
+        let dek = [4u8; 32];
+        let info = create_backup(&db, &dir.join("backups"), 22, Some(&dek)).unwrap();
+        let bytes = std::fs::read(&info.db_path).unwrap();
+        let meta = import_checkpoint(&dir, &info.manifest, &bytes, "导入备份", Some(&dek)).unwrap();
+        assert_eq!(meta.schema_version, 22);
+        assert_eq!(meta.label, "导入备份");
+        verify_checkpoint(&meta, Some(&dek)).unwrap();
+
+        let mut tampered = bytes.clone();
+        tampered[0] ^= 0xff;
+        assert!(import_checkpoint(&dir, &info.manifest, &tampered, "坏备份", Some(&dek)).is_err());
+        let mut wrong_size_manifest = info.manifest.clone();
+        wrong_size_manifest.size += 1;
+        assert!(
+            import_checkpoint(&dir, &wrong_size_manifest, &bytes, "大小不符", Some(&dek)).is_err()
+        );
+        let mut wrong_mac_manifest = info.manifest.clone();
+        wrong_mac_manifest.mac = Some("00".repeat(32));
+        assert!(
+            import_checkpoint(&dir, &wrong_mac_manifest, &bytes, "认证不符", Some(&dek)).is_err()
+        );
     }
 
     #[test]

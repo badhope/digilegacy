@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.0.56] - 2026-12-27
+
+### Added
+
+- **Family-link passcode throttle.** Each handoff link now tracks failed passcode attempts: five wrong attempts in a 15-minute window lock that link for 15 minutes. A locked link returns `RATE_LIMITED` / HTTP 429 with a `Retry-After` header and a zero-script HTML page that never leaks holder, heirs or assets; even the correct passcode is rejected while locked. Updating or clearing the passcode from the owner console resets the throttle; failure audits now include `locked=true|false`. The throttle is in-memory per server process (restart clears it) and does not replace strong family authentication.
+- **One-click JSON backup import.** New `security.checkpoint.import` command (`POST /api/v1/checkpoints/import`, write permission, unlock required, 70 commands / 23 tools / 93 schemas / 21 error codes). It decodes `databaseBase64` (128 MB cap), rejects malformed manifest/Base64, size or SHA-256 mismatch, invalid HMAC tag, empty database and schema mismatch against the live schema, saves the verified package as a local checkpoint, schedules a restore for the next service start, and audits `backup.import`. Settings → Security & data adds an "Import JSON backup" file picker with confirmation card, invalid-package error and the existing restart-pending banner; Chinese and English copy, mock client and OpenAPI updated.
+- **Browser quality gates and repeatable E2E tools.** `tools/visual/gate.py` starts an isolated server with a temporary vault, loads the sample family and checks 15 route/viewport combinations, overview WebGL `ready`/idle/drag frame diffs, 3D asset HTTP 200, reduced-motion and no-WebGL fallbacks, backup import + pending restore API, and the passcode throttle (401×4→429, `Retry-After`, no content leak). It now runs at the end of `tools/verify.sh`. `tools/visual/responsive_056.py` audits 16 routes × 320/360/414/768/1024/1440 widths plus dark spot checks (105 checks), including clipped interactive controls and topbar overlap; `tools/visual/smtp_trigger.py` verifies the real SMTP outbox path with a local capture server.
+
+### Changed
+
+- Budgets after the backup-import UI: entry 149.75/152 KB, SettingsView 23.88/47 KB, JS gzip total 220.83/222 KB, CSS 45.32/47 KB, all gzip 266.16/268 KB. Contracts: 70 commands / 23 tools / 93 schemas / 21 error codes; schema v22 / 34 tables unchanged.
+
+### Verified
+
+- `./tools/verify.sh` exits 0: **250 Rust + 159 Web tests (30 files)**, plus the new browser gate **PASS** (15 routes, WebGL idle diff 6.048 / drag diff 7.597, reduced-motion and no-WebGL fallbacks, checkpoint import + pending restore, passcode throttle).
+- Multi-width audit: **105/105 checks PASS** across 16 routes × 6 widths (320–1440) plus dark spot checks: zero horizontal overflow, zero clipped interactive controls, zero topbar overlap, zero console/page errors; evidence `responsive-0.0.56-2026-12-27.json` and `docs/assets/screenshots/0.0.56/03-responsive-320-768.png`.
+- Real SMTP + trigger E2E PASS: demo trigger enqueued 2 notifications; `notifications.send` delivered the executor email through the real SMTP client (captured message contains the `/family/<token>` URL from `DIGILEGACY_PUBLIC_URL`); the phone-only son row fails with a clear "not an email address" error instead of a fake send; opening the family link returned 200 with holder content; `trigger.checkin` reset the trigger stage to 0 and the same link returned 404. Evidence `smtp-trigger-0.0.56-2026-12-27.json`.
+- Backup import browser flow: invalid JSON shows the validation error without a confirmation; valid exported backup shows the confirmation, imports with notice "已导入备份…", shows the restart-pending banner and persists `pendingRestore` across a service restart; the imported checkpoint restore applied on restart. Screenshots `01-import-backup-confirm.png`, `02-import-backup-scheduled.png`.
+- Clean-host install drill PASS 14/14 steps (`install-0.0.56-2026-12-27.json`): a fresh temporary HOME/prefix/data unpacked the Linux release archive, installed, started, checked health/metrics, exported diagnostics, created and verified a checkpoint, uninstalled while preserving data, reinstalled and read the preserved database, then purged data.
+- Final release-server checks: live smoke **24/24 PASS** with axe 0 (`live-browser-0.0.56-2026-12-27.json`), passcode flow PASS (`passcode-0.0.56-2026-12-27.json`), browser gate PASS (`browser-gate-0.0.56-2026-12-27.json`), multi-width audit 105/105 (`responsive-0.0.56-2026-12-27.json`); link check 18 official URLs: 17 reachable, 1 NHC page HTTP 412 (`procedure-links-0.0.56-2026-12-27.json`).
+- Packages rebuilt: Linux tar.gz (`217417f251125d0d19a481030dcc00336d34c0c8961aa5fad34b91593f1de929`, 20,987,864 bytes), Windows portable zip (`3fb8298c92119637057ca3d5bd90878fee4a53359f5804b155409cdadba15274`, 26,073,722 bytes), Android APK versionCode 56 / versionName 0.0.56 (`f57fecf532e93722643d62eeaf57535aa203f7e29c0a05ea2c6a26a0e23fd9bb`, 8,688,719 bytes, v2/v3 signatures verified; embedded arm64 server SHA-256 `93e36165d47cec5b75d753d9b2464d052452f1b2ae286914207b1ffe8b26fd3f` matches the cross-compiled binary, embedded `index.html` matches `web/dist`). The Windows package ran in Wine: health 0.0.56 / 70 contracts / schema 22 / 34 tables; `security.init` succeeded; live smoke **24/24 PASS** with axe 0 (`windows056-wine-live-2026-12-27.json`), passcode flow PASS (`windows056-wine-passcode-2026-12-27.json`), checkpoint export→import returned scheduled with pending restore. Android remains build/sign/static verified only; native Windows double-click/SmartScreen/code signing and Android real-device install remain untested.
+- Static mock demo site rebuilt for 0.0.56: `packages/digilegacy-demo-site.zip` (1.4 MB, 107 files, `404.html` SPA fallback, UI-only demo data); not deployed because no public hosting target/authorization was provided in this environment.
+- Passcode throttle browser/HTTP: 4 wrong attempts return 401, 5th returns 429 with `Retry-After: 900` and no holder content, correct passcode returns 429 while locked; owner passcode update resets; Rust application + server tests cover lock expiry and 429 HTML.
+
+### Boundary
+
+- Passcode throttle lives in memory per process: restarting the server clears counters, and it is not a distributed rate limiter. A 6–12 digit passcode remains a soft second factor, not family account authentication.
+- Imported JSON backups must match the running schema and contain a valid SHA-256 (and HMAC when present); restore still applies only after a service restart. Backup files contain the encrypted database and should be stored like sensitive data. Max import size is 128 MB.
+- The SMTP E2E uses a local plaintext capture server, proving the outbox/attachment-free email path and link flow, not third-party deliverability. The sample son has only a phone number and the outbox marks his email row failed; SMS is not sent.
+- Multi-width audit runs against a headless browser without GPU; WebGL frame-diff gate runs on SwiftShader. Real device FPS and native Windows/Android acceptance remain outstanding.
+
 ## [0.0.55] - 2026-12-27
 
 ### Added

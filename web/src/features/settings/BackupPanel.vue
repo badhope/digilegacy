@@ -23,6 +23,8 @@ const restoreTargetId = ref("");
 const scheduled = ref<CheckpointRestore | null>(null);
 const notice = ref("");
 const actionError = ref("");
+const importPackage = ref<{ fileName: string; manifest: Record<string, unknown>; databaseBase64: string } | null>(null);
+const importing = ref(false);
 
 watch(
   data,
@@ -110,6 +112,68 @@ async function exportCheckpoint(item: Checkpoint) {
   }
 }
 
+function onImportFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  clearFeedback();
+  verifyResult.value = null;
+  restoreTargetId.value = "";
+  importPackage.value = null;
+  file
+    .text()
+    .then((text) => {
+      try {
+        const parsed = JSON.parse(text) as Record<string, unknown>;
+        if (
+          !parsed ||
+          typeof parsed !== "object" ||
+          typeof parsed.databaseBase64 !== "string" ||
+          !parsed.databaseBase64.trim() ||
+          !parsed.manifest ||
+          typeof parsed.manifest !== "object"
+        ) {
+          throw new Error("invalid backup package");
+        }
+        importPackage.value = {
+          fileName: file.name,
+          manifest: parsed.manifest as Record<string, unknown>,
+          databaseBase64: parsed.databaseBase64,
+        };
+      } catch {
+        actionError.value = t("backup.importInvalid");
+      }
+    })
+    .catch(() => {
+      actionError.value = t("backup.importInvalid");
+    });
+}
+
+async function confirmImport() {
+  if (!importPackage.value) return;
+  clearFeedback();
+  importing.value = true;
+  const pkg = importPackage.value;
+  try {
+    const envelope = await platformClient.importCheckpoint({
+      fileName: pkg.fileName,
+      manifest: pkg.manifest,
+      databaseBase64: pkg.databaseBase64,
+    });
+    if (!envelope.success || !envelope.data) {
+      actionError.value = errorText(envelope.code, envelope.message);
+      return;
+    }
+    scheduled.value = envelope.data;
+    importPackage.value = null;
+    notice.value = t("backup.imported", { label: envelope.data.label });
+    await reload();
+  } finally {
+    importing.value = false;
+  }
+}
+
 async function confirmRestore(item: Checkpoint) {
   clearFeedback();
   busyId.value = item.id;
@@ -163,6 +227,34 @@ async function confirmRestore(item: Checkpoint) {
         </AppButton>
       </div>
       <p class="backup-hint">{{ t("backup.hint") }}</p>
+    </div>
+
+    <div class="backup-import">
+      <label class="backup-label" for="backup-import-file">{{ t("backup.import") }}</label>
+      <input
+        id="backup-import-file"
+        class="backup-file"
+        type="file"
+        accept=".json,application/json"
+        :disabled="importing"
+        @change="onImportFile"
+      />
+      <p class="backup-hint">{{ t("backup.importHint") }}</p>
+    </div>
+
+    <div v-if="importPackage" class="backup-confirm backup-import-confirm" role="alert">
+      <div>
+        <strong>{{ t("backup.importTitle") }}</strong>
+        <p>{{ t("backup.importBody", { name: importPackage.fileName }) }}</p>
+      </div>
+      <div class="backup-confirm-actions">
+        <AppButton variant="secondary" size="sm" :disabled="importing" @click="importPackage = null">
+          {{ t("common.cancel") }}
+        </AppButton>
+        <AppButton variant="danger" size="sm" :disabled="importing" @click="confirmImport">
+          {{ importing ? t("backup.working") : t("backup.importConfirm") }}
+        </AppButton>
+      </div>
     </div>
 
     <div v-if="notice" class="backup-notice" role="status">{{ notice }}</div>
@@ -501,6 +593,34 @@ async function confirmRestore(item: Checkpoint) {
   color: var(--accent-strong);
   font-size: 14px;
   text-decoration: underline;
+}
+
+.backup-import {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.backup-file {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 14px;
+}
+
+.backup-file:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.backup-import-confirm {
+  margin-left: 0;
+  margin-bottom: 14px;
 }
 
 @media (max-width: 640px) {

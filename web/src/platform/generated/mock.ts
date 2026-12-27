@@ -1324,6 +1324,14 @@ const MOCK_DATA: Record<string, unknown> = {
     "databaseBase64": "ZGVtby1iYWNrdXA=",
     "size": 3584000,
     "sha256": "00"
+  },
+  "security.checkpoint.import": {
+    "scheduled": true,
+    "restartRequired": true,
+    "checkpointId": "20261227-120000-000000",
+    "label": "导入：digilegacy.backup.json",
+    "createdAt": "2026-12-27T12:00:00+08:00",
+    "schemaVersion": 22
   }
 };
 

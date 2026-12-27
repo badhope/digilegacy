@@ -1,0 +1,25 @@
+{
+  "title": "CheckpointImportInput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest",
+    "databaseBase64"
+  ],
+  "properties": {
+    "manifest": {
+      "type": "object"
+    },
+    "databaseBase64": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fileName": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

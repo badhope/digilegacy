@@ -524,6 +524,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         audit: true,
     },
     CommandSpec {
+        name: "security.checkpoint.import",
+        domain: "security",
+        permission: "write",
+        http: "POST /api/v1/checkpoints/import",
+        requires_unlock: true,
+        audit: true,
+    },
+    CommandSpec {
         name: "handoff.checkup",
         domain: "deliver",
         permission: "read",

@@ -327,6 +327,27 @@ function mockData(name: CommandName, args: Record<string, unknown>): unknown {
         manifest: { ...fixture.manifest, schemaVersion: item?.schemaVersion ?? 22 },
       };
     }
+    case COMMANDS.securityCheckpointImport: {
+      const manifest = (args.manifest ?? {}) as Record<string, unknown>;
+      const label = String(args.label ?? "").trim() || `导入：${String(args.fileName ?? "备份.json")}`;
+      const created: Checkpoint = {
+        id: `${now.replace(/[-:.TZ]/g, "").slice(0, 20)}-import`,
+        label,
+        createdAt: now,
+        schemaVersion: Number(manifest.schema_version ?? 22),
+        size: Number(manifest.size ?? 0),
+        auto: false,
+      };
+      mockCheckpoints.unshift(created);
+      return {
+        scheduled: true,
+        restartRequired: true,
+        checkpointId: created.id,
+        label: created.label,
+        createdAt: created.createdAt,
+        schemaVersion: created.schemaVersion,
+      } satisfies CheckpointRestore;
+    }
     default:
       return undefined;
   }
@@ -591,6 +612,8 @@ export const platformClient = {
   restoreCheckpoint: (id: string) =>
     write<CheckpointRestore>(COMMANDS.securityCheckpointRestore, { id }, ["checkpoints", "security"]),
   exportCheckpoint: (id: string) => invoke<CheckpointExport>(COMMANDS.securityCheckpointExport, { id }),
+  importCheckpoint: (payload: { fileName: string; label?: string; manifest: Record<string, unknown>; databaseBase64: string }) =>
+    write<CheckpointRestore>(COMMANDS.securityCheckpointImport, payload, ["checkpoints", "security"]),
   getSecurity: () => read<SecurityStatus>(COMMANDS.securityStatus, {}, "security"),
   listAudit: (args: Record<string, unknown> = {}) => read<AuditPage>(COMMANDS.auditList, args, "audit"),
   handoffCheckup: () => invoke<HandoffCheckup>(COMMANDS.handoffCheckup, {}),

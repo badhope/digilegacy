@@ -29,6 +29,7 @@ use digilegacy_foundation::PlatformError;
 use digilegacy_security::derive_domain_key;
 use digilegacy_security::keyring::FileKeyring;
 use digilegacy_store::{checkpoint, Store};
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -171,6 +172,7 @@ pub struct Application {
     config_key: Option<Zeroizing<[u8; 32]>>,
     db_key: Option<Zeroizing<[u8; 32]>>,
     unlock_guard: Arc<Mutex<UnlockGuard>>,
+    passcode_guard: Arc<Mutex<HashMap<String, handoff::PasscodeGuard>>>,
 }
 
 impl Application {
@@ -180,6 +182,7 @@ impl Application {
             config_key: None,
             db_key: None,
             unlock_guard: Arc::new(Mutex::new(UnlockGuard::default())),
+            passcode_guard: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -190,6 +193,7 @@ impl Application {
             config_key: Some(Zeroizing::new(key)),
             db_key: None,
             unlock_guard: Arc::new(Mutex::new(UnlockGuard::default())),
+            passcode_guard: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -248,6 +252,7 @@ impl Application {
             config_key,
             db_key,
             unlock_guard: Arc::new(Mutex::new(UnlockGuard::default())),
+            passcode_guard: Arc::new(Mutex::new(HashMap::new())),
         };
         policy::seed_if_empty(app.store()).map_err(|e| format!("政策库初始化失败: {e}"))?;
         app.seed_environment_connections()?;
@@ -344,6 +349,7 @@ impl Application {
             "security.checkpoint.verify" => self.checkpoint_verify(args),
             "security.checkpoint.restore" => self.checkpoint_restore(args),
             "security.checkpoint.export" => self.checkpoint_export(args),
+            "security.checkpoint.import" => self.checkpoint_import(args),
             "agent.runs.list" => self.runs_list(args),
             "agent.usage.summary" => self.usage_summary(args),
             "agent.runs.get" => self.runs_get(args),
@@ -1060,6 +1066,79 @@ impl Application {
         }))
     }
 
+    /// Validate an exported JSON backup package, import it as a local
+    /// checkpoint and schedule a restore for the next service start.
+    pub fn checkpoint_import(&self, args: Value) -> Result<Value, PlatformError> {
+        const MAX_IMPORT_BYTES: usize = 128 * 1024 * 1024;
+        let manifest_value = args
+            .get("manifest")
+            .cloned()
+            .ok_or_else(|| PlatformError::invalid_args("缺少备份清单 manifest"))?;
+        let manifest: digilegacy_security::backup::BackupManifest =
+            serde_json::from_value(manifest_value).map_err(|error| {
+                PlatformError::invalid_args(format!("备份清单格式无效: {error}"))
+            })?;
+        let database_base64 = args
+            .get("databaseBase64")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| PlatformError::invalid_args("缺少 databaseBase64"))?;
+        let db_bytes = BASE64_STANDARD
+            .decode(database_base64)
+            .map_err(|_| PlatformError::invalid_args("databaseBase64 不是有效的 Base64"))?;
+        if db_bytes.is_empty() || db_bytes.len() > MAX_IMPORT_BYTES {
+            return Err(PlatformError::invalid_args(
+                "备份数据库为空或超过 128 MB 上限",
+            ));
+        }
+        let current_schema = self
+            .store()
+            .schema_version()
+            .map_err(|error| PlatformError::new("INTERNAL", error.to_string()))?;
+        if manifest.schema_version != current_schema {
+            return Err(PlatformError::invalid_args(format!(
+                "备份 schema v{} 与当前 schema v{current_schema} 不一致，不能直接导入",
+                manifest.schema_version
+            )));
+        }
+        let file_name = args
+            .get("fileName")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("备份.json");
+        let label = args
+            .get("label")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("导入：{file_name}"));
+        let meta = checkpoint::import_checkpoint(
+            self.checkpoint_root(),
+            &manifest,
+            &db_bytes,
+            &label,
+            self.db_key.as_deref(),
+        )
+        .map_err(|error| PlatformError::invalid_args(format!("导入备份失败: {error}")))?;
+        let pending = checkpoint::schedule_restore(&meta, self.checkpoint_root())
+            .map_err(|error| PlatformError::new("INTERNAL", format!("安排恢复失败: {error}")))?;
+        self.audit(
+            "backup.import",
+            &format!("id={};scheduled={}", meta.id, pending.checkpoint_id),
+        )?;
+        Ok(json!({
+            "scheduled": true,
+            "restartRequired": true,
+            "checkpointId": meta.id,
+            "label": meta.label,
+            "createdAt": meta.created_at,
+            "schemaVersion": meta.schema_version,
+        }))
+    }
+
     pub fn checkpoint_export(&self, args: Value) -> Result<Value, PlatformError> {
         let id = checkpoint_id(&args)?;
         let meta = self.find_checkpoint(&id)?;
@@ -1131,6 +1210,15 @@ impl Application {
         self.unlock_guard
             .lock()
             .map_err(|_| PlatformError::new("INTERNAL", "解锁限速器不可用"))
+    }
+
+    pub(crate) fn passcode_guard(
+        &self,
+    ) -> Result<std::sync::MutexGuard<'_, HashMap<String, handoff::PasscodeGuard>>, PlatformError>
+    {
+        self.passcode_guard
+            .lock()
+            .map_err(|_| PlatformError::new("INTERNAL", "口令限速器不可用"))
     }
 
     /// Bootstrap the vault from the local CLI. This is deliberately absent from
@@ -1649,6 +1737,7 @@ mod tests {
             config_key: None,
             db_key: Some(Zeroizing::new(key)),
             unlock_guard: Arc::new(Mutex::new(UnlockGuard::default())),
+            passcode_guard: Arc::new(Mutex::new(HashMap::new())),
         };
 
         let meta = app.security_checkpoint("before-upgrade").unwrap();
@@ -2627,5 +2716,87 @@ mod tests {
             .dispatch("assets.list", json!({ "q": "云端家庭照片" }))
             .unwrap();
         page["items"][0]["id"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn checkpoint_import_validates_package_and_schedules_restore() {
+        let dir = std::env::temp_dir().join(format!(
+            "dgl_ckpt_import_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let key = [8u8; 32];
+        let store = Store::open(dir.join("live.db"), Some(&key)).unwrap();
+        let app = Application {
+            store: Arc::new(store),
+            config_key: None,
+            db_key: Some(Zeroizing::new(key)),
+            unlock_guard: Arc::new(Mutex::new(UnlockGuard::default())),
+            passcode_guard: Arc::new(Mutex::new(HashMap::new())),
+        };
+        let created = app
+            .dispatch("security.checkpoint.create", json!({ "label": "导出源" }))
+            .unwrap();
+        let id = created["id"].as_str().unwrap().to_string();
+        let exported = app
+            .dispatch("security.checkpoint.export", json!({ "id": id }))
+            .unwrap();
+        let imported = app
+            .dispatch(
+                "security.checkpoint.import",
+                json!({
+                    "fileName": exported["fileName"],
+                    "manifest": exported["manifest"],
+                    "databaseBase64": exported["databaseBase64"],
+                }),
+            )
+            .unwrap();
+        assert_eq!(imported["scheduled"], true);
+        assert_eq!(imported["restartRequired"], true);
+        assert_eq!(imported["schemaVersion"], 22);
+        let list = app.dispatch("security.checkpoint.list", json!({})).unwrap();
+        assert_eq!(list["items"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            list["pendingRestore"]["checkpointId"],
+            imported["checkpointId"]
+        );
+        let audit = app.audit_list(json!({})).unwrap().to_string();
+        assert!(audit.contains("backup.import"));
+
+        let bad_base64 = app
+            .dispatch(
+                "security.checkpoint.import",
+                json!({ "manifest": exported["manifest"], "databaseBase64": "!!!" }),
+            )
+            .unwrap_err();
+        assert_eq!(bad_base64.code, "INVALID_ARGS");
+        let mut wrong_schema = exported["manifest"].clone();
+        wrong_schema["schema_version"] = json!(21);
+        let bad_schema = app
+            .dispatch(
+                "security.checkpoint.import",
+                json!({
+                    "manifest": wrong_schema,
+                    "databaseBase64": exported["databaseBase64"],
+                }),
+            )
+            .unwrap_err();
+        assert_eq!(bad_schema.code, "INVALID_ARGS");
+        let mut tampered_manifest = exported["manifest"].clone();
+        tampered_manifest["mac"] = json!("00".repeat(32));
+        let bad_mac = app
+            .dispatch(
+                "security.checkpoint.import",
+                json!({
+                    "manifest": tampered_manifest,
+                    "databaseBase64": exported["databaseBase64"],
+                }),
+            )
+            .unwrap_err();
+        assert_eq!(bad_mac.code, "INVALID_ARGS");
     }
 }

@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.55）
+# Windows 与 Android 安装包（0.0.56）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -57,6 +57,14 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 (cd web && npm run build)
 ./tools/package/build_android.sh
 ```
+
+## 验证记录（0.0.56，2026-12-27）
+
+- 产物：`packages/digilegacy-0.0.56-windows-x86_64.zip`（25 MB / 26,073,722 字节，SHA-256 `3fb8298c92119637057ca3d5bd90878fee4a53359f5804b155409cdadba15274`）、`packages/digilegacy-0.0.56-android-arm64.apk`（8.3 MB / 8,688,719 字节，SHA-256 `f57fecf532e93722643d62eeaf57535aa203f7e29c0a05ea2c6a26a0e23fd9bb`）、`packages/digilegacy-0.0.56-linux-x86_64.tar.gz`（20 MB / 20,987,864 字节，SHA-256 `217417f251125d0d19a481030dcc00336d34c0c8961aa5fad34b91593f1de929`）；sidecar `.sha256` 一致。
+- 干净机安装演练：`tools/package/clean_drill.py --archive packages/digilegacy-0.0.56-linux-x86_64.tar.gz` **14/14 PASS**（`docs/operations/measurements/install-0.0.56-2026-12-27.json`）。
+- Android：versionCode 56 / versionName 0.0.56，minSdk 24 / targetSdk 34，仅 `arm64-v8a` 与 `INTERNET` 权限，v2/v3 签名通过；APK 内含重新交叉编译的 arm64 `libdigilegacy_server.so`（SHA-256 `93e36165d47cec5b75d753d9b2464d052452f1b2ae286914207b1ffe8b26fd3f`，与 `target-android` 产物一致）与最终 Web 包（`index.html` 哈希与 `web/dist` 一致，含 70 命令客户端、备份导入 UI、WebGL chunk/贴图/回退静帧）；仍无真机/模拟器安装条件，未做低端 Android WebGL FPS 基准。
+- Windows：0.0.56 PE32+ x86_64 `digilegacy-server.exe` / `cli.exe` / `mcp.exe` 重新交叉编译并打进便携 zip；导入表仅 Windows 系统 DLL + UCRT。解压后的 `server.exe` 在 Wine 12.0-rc2 中真实运行：`/api/v1/health` 返回 `version 0.0.56` / 70 契约 / schema 22 / 34 表；`security.init` 成功；Chromium 冒烟 **24/24 PASS**、axe 0（`windows056-wine-live-2026-12-27.json`）；领取口令流程 **PASS**（`windows056-wine-passcode-2026-12-27.json`）；检查点导出→导入返回 `scheduled=true` / schema 22 且列表出现 `pendingRestore`。
+- 新增验证口径：`tools/visual/gate.py` 已接入 `tools/verify.sh`（15 路由、WebGL/回退、备份导入、口令 401×4→429）；`responsive_056.py` 105/105；`smtp_trigger.py` PASS；仍明确未做原生 Windows 双击、默认浏览器打开与 SmartScreen、商业代码签名、Android 真机安装与低端 GPU FPS 基准。详见 `CHANGELOG.md` 0.0.56、`docs/operations/measurements/browser-gate-0.0.56-2026-12-27.json`、`responsive-0.0.56-2026-12-27.json`、`smtp-trigger-0.0.56-2026-12-27.json`、`install-0.0.56-2026-12-27.json`。
 
 ## 验证记录（0.0.55，2026-12-27）
 

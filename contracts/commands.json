@@ -1589,6 +1589,31 @@
       ]
     },
     {
+      "name": "security.checkpoint.import",
+      "domain": "security",
+      "summary": "导入 JSON 备份包，校验完整性后保存为检查点并安排重启恢复",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": false,
+      "input": "schemas/checkpoint.import.input.json",
+      "output": "schemas/checkpoint.import.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke security.checkpoint.import",
+        "http": "POST /api/v1/checkpoints/import",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
       "name": "handoff.checkup",
       "domain": "deliver",
       "summary": "对资产、继承人与演练做交接体检，输出健康分、问题清单与可审批的修复步骤",

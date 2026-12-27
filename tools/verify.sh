@@ -24,6 +24,9 @@ python3 -m py_compile \
   tools/visual/drill_scenario.py \
   tools/visual/first_day.py \
   tools/visual/procedures.py \
+  tools/visual/gate.py \
+  tools/visual/responsive_056.py \
+  tools/visual/smtp_trigger.py \
   tools/procedures/link_check.py
 
 echo "== rust =="
@@ -39,5 +42,9 @@ echo "== web =="
   npm run build
 )
 node tools/bench/web-budget.mjs
+
+echo "== browser gate =="
+cargo build -p digilegacy-server --quiet
+python3 tools/visual/gate.py --server-bin "${CARGO_TARGET_DIR:-target}/debug/digilegacy-server"
 
 echo "verify: OK"

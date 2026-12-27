@@ -79,3 +79,9 @@ moves far more pixels and should be reviewed.
 Do not refresh the baseline to hide a regression. If a change is intentional,
 update the baseline in the same commit as the UI change and say which shots
 changed in the commit message.
+
+## 0.0.56 additions
+
+- `gate.py` — self-started isolated-server browser gate; wired into `tools/verify.sh`. Covers 15 route/viewport checks, WebGL idle/drag, 3D assets, reduced-motion/no-WebGL fallbacks, backup import + pending restore, and passcode throttling.
+- `responsive_056.py` — 16 routes × 320/360/414/768/1024/1440 widths plus dark spot checks (105 checks), including clipped controls and topbar overlap.
+- `smtp_trigger.py` — local plaintext SMTP capture server + real `notifications.send`, family link and `trigger.checkin` end-to-end verification.

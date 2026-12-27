@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DigiLegacy Platform API",
-    "version": "0.0.55",
+    "version": "0.0.56",
     "description": "Generated from contracts/commands.json. Platform API for web, CLI, MCP and agents."
   },
   "servers": [
@@ -4019,6 +4019,70 @@
         ]
       }
     },
+    "/api/v1/checkpoints/import": {
+      "post": {
+        "operationId": "security.checkpoint.import",
+        "summary": "导入 JSON 备份包，校验完整性后保存为检查点并安排重启恢复",
+        "tags": [
+          "security"
+        ],
+        "x-command": "security.checkpoint.import",
+        "x-permission": "write",
+        "x-requires-unlock": true,
+        "x-audit": true,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/checkpoint.import.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/schemas/checkpoint.import.input"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/checkup": {
       "get": {
         "operationId": "handoff.checkup",
@@ -5362,6 +5426,67 @@
           },
           "sha256": {
             "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "checkpoint.import.input": {
+        "title": "CheckpointImportInput",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "manifest",
+          "databaseBase64"
+        ],
+        "properties": {
+          "manifest": {
+            "type": "object"
+          },
+          "databaseBase64": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "checkpoint.import.output": {
+        "title": "CheckpointImportResult",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheduled",
+          "restartRequired",
+          "checkpointId",
+          "label",
+          "createdAt",
+          "schemaVersion"
+        ],
+        "properties": {
+          "scheduled": {
+            "type": "boolean",
+            "const": true
+          },
+          "restartRequired": {
+            "type": "boolean",
+            "const": true
+          },
+          "checkpointId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"

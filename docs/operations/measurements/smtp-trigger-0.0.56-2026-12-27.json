@@ -1,0 +1,55 @@
+{
+  "version": "0.0.56",
+  "generatedAt": "2026-12-27T10:24:43.317030+00:00",
+  "smtpPort": 45465,
+  "checks": {
+    "trigger": {
+      "released": true,
+      "notifications": 2,
+      "events": 4,
+      "familyPathPresent": true
+    },
+    "send": {
+      "configured": true,
+      "errors": [
+        "2: 收件人不是有效邮箱地址"
+      ],
+      "failed": 1,
+      "pending": 0,
+      "sent": 1
+    },
+    "outbox": [
+      {
+        "recipient": "13800000002",
+        "role": "儿子",
+        "status": "failed"
+      },
+      {
+        "recipient": "xiaomei.lin@example.com",
+        "role": "执行人",
+        "status": "sent"
+      }
+    ],
+    "smtp": {
+      "messages": 1,
+      "recipientCommands": [
+        "RCPT TO:<xiaomei.lin@example.com>"
+      ],
+      "hasFamilyUrl": true,
+      "hasFamilyToken": true,
+      "hasSubjectMarker": true,
+      "bodySnippet": "当前登记的有效资产：6 项。请打开家人领取页查看资产清单、办理步骤与交付物。本页只读，不包含密码、私钥或恢复码，请仅转发给信任的家人。 / 家人领取页（只读，无需登录）：http://127.0.0.1:39149/family/HEYZeSAGDy1vjd90rOu8cWtQj6GPynNEmO-NdVZeB54"
+    },
+    "checkin": {
+      "status": "ok",
+      "triggerStage": 0,
+      "triggerStatus": "armed",
+      "linkBefore": 200,
+      "linkBeforeHasHolder": true,
+      "linkAfter": 404
+    },
+    "pass": true
+  },
+  "healthVersion": "0.0.55",
+  "pass": true
+}

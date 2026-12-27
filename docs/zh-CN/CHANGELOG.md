@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.0.56] - 2026-12-27
+
+### 新增
+
+- **家人领取口令防暴力尝试。** 每条领取链接独立记录失败次数：15 分钟内输错 5 次，该链接锁定 15 分钟。锁定期间返回 `RATE_LIMITED` / HTTP 429、`Retry-After` 响应头与零脚本 HTML 页面，不泄露持有人、继承人或资产；即使输入正确口令也会被拒绝。持有人在控制台更新或关闭口令会重置限速；失败审计增加 `locked=true|false`。限速为单进程内存状态（重启清零），不替代强身份认证。
+- **JSON 备份一键导回。** 新增 `security.checkpoint.import` 命令（`POST /api/v1/checkpoints/import`，写权限、需解锁；70 命令 / 23 工具 / 93 schema / 21 错误码）。校验 Base64（上限 128 MB）、清单格式、大小/SHA-256、HMAC 认证标签、空库与 schema 版本一致后，保存为本地检查点并安排下次启动恢复，写 `backup.import` 审计。设置 → 安全与数据新增「导入 JSON 备份」文件选择、二次确认、无效包提示与既有的“等待重启生效”横幅；中英文案、mock 与 OpenAPI 已同步。
+- **浏览器自动门禁与可复现 E2E。** `tools/visual/gate.py` 自动起隔离服务、初始化临时保险库并载入样例家庭，检查 15 个路由/视口组合、总览 WebGL ready/静止与拖拽帧差、3D 资源 HTTP 200、减少动效/无 WebGL 回退、备份导入与待恢复 API、口令限流（401×4→429、`Retry-After`、无内容泄露），已接入 `tools/verify.sh` 末尾。`tools/visual/responsive_056.py` 审计 16 路由 × 320/360/414/768/1024/1440 宽度与暗色抽查（105 项），含被裁切交互控件与顶栏重叠检查；`tools/visual/smtp_trigger.py` 用本地捕获 SMTP 服务验证真实发信链路。
+
+### 变更
+
+- 备份导入界面后的体积：入口 149.75/152 KB，SettingsView 23.88/47 KB，JS gzip 总 220.83/222 KB，CSS 45.32/47 KB，总 266.16/268 KB。契约 70 命令 / 23 工具 / 93 schema / 21 错误码；schema 仍 v22 / 34 表。
+
+### 验证
+
+- `./tools/verify.sh` 退出码 0：**250 Rust + 159 Web 测试（30 文件）**，并新增浏览器门禁 **PASS**（15 路由，WebGL 静止/拖拽帧差 6.048/7.597，减少动效与无 WebGL 回退，备份导入+待恢复，口令限流）。
+- 多宽度审计：16 路由 × 6 宽度（320–1440）加暗色抽查共 **105/105 通过**：零横向溢出、零被裁切交互控件、零顶栏重叠、零控制台/页面错误；证据 `responsive-0.0.56-2026-12-27.json` 与 `docs/assets/screenshots/0.0.56/03-responsive-320-768.png`。
+- 真实 SMTP + 触发链路 E2E PASS：演示触发写入 2 条通知；`notifications.send` 通过真实 SMTP 客户端向执行人邮箱发信，捕获邮件包含 `DIGILEGACY_PUBLIC_URL` 拼出的 `/family/<token>` 链接；仅有手机号的儿子一行以清晰“收件人不是有效邮箱地址”失败，而非伪造成功；签到前领取链接 200 且含持有人内容，`trigger.checkin` 将触发阶段重置为 0 且同一链接返回 404。证据 `smtp-trigger-0.0.56-2026-12-27.json`。
+- 备份导入浏览器流程：无效 JSON 提示错误且不出现确认；有效导出备份出现确认卡，导入后提示“已导入备份…”，出现等待重启横幅，`pendingRestore` 跨重启保留；测试检查点在重启后恢复生效。截图 `01-import-backup-confirm.png`、`02-import-backup-scheduled.png`。
+- 干净机安装演练 PASS 14/14 步（`install-0.0.56-2026-12-27.json`）：全新临时 HOME/前缀/数据目录解压 Linux 发布包、安装、启动、健康与指标、导出诊断、创建并校验检查点、卸载保留数据、重装读取保留数据库，最后清理数据目录。
+- 最终 release 服务端检查：live smoke **24/24 PASS**、axe 0（`live-browser-0.0.56-2026-12-27.json`），口令流程 PASS（`passcode-0.0.56-2026-12-27.json`），浏览器门禁 PASS（`browser-gate-0.0.56-2026-12-27.json`），多宽度审计 105/105（`responsive-0.0.56-2026-12-27.json`）；链接巡检 18 个官方 URL：17 可达，1 个国家卫健委页面 HTTP 412（`procedure-links-0.0.56-2026-12-27.json`）。
+- 三端包重建：Linux tar.gz（`217417f251125d0d19a481030dcc00336d34c0c8961aa5fad34b91593f1de929`，20,987,864 字节）、Windows 便携 zip（`3fb8298c92119637057ca3d5bd90878fee4a53359f5804b155409cdadba15274`，26,073,722 字节）、Android APK versionCode 56 / versionName 0.0.56（`f57fecf532e93722643d62eeaf57535aa203f7e29c0a05ea2c6a26a0e23fd9bb`，8,688,719 字节，v2/v3 签名通过；内嵌 arm64 server SHA-256 `93e36165d47cec5b75d753d9b2464d052452f1b2ae286914207b1ffe8b26fd3f` 与交叉编译产物一致，内嵌 `index.html` 与 `web/dist` 一致）。Windows 包在 Wine 实跑：health 0.0.56 / 70 契约 / schema 22 / 34 表；`security.init` 成功；live smoke **24/24 PASS**、axe 0（`windows056-wine-live-2026-12-27.json`）；口令流程 PASS（`windows056-wine-passcode-2026-12-27.json`）；检查点导出→导入返回 scheduled 且 pendingRestore 存在。Android 仍只做构建/签名/静态验证；原生 Windows 双击/SmartScreen/商业签名与 Android 真机安装仍未测。
+- 静态 mock 演示站已重建到 0.0.56：`packages/digilegacy-demo-site.zip`（1.4 MB，107 个文件，含 `404.html` SPA 回退，纯 UI 演示数据）；当前环境未提供公网托管目标/授权，因此未部署。
+- 口令限流浏览器/HTTP：连续 4 次错误 401，第 5 次 429 且 `Retry-After: 900`、无持有人内容；锁定期间正确口令仍 429；持有人在控制台更新口令后解除；Rust 应用层与服务端测试覆盖锁定过期与 429 HTML。
+
+### 边界
+
+- 口令限速为单进程内存状态：重启清零，不是分布式限流；6–12 位口令仍是软性二次确认，不是家属账号认证。
+- 导入的 JSON 备份必须匹配当前 schema 且 SHA-256（以及存在时的 HMAC）校验通过；恢复仍需重启服务后生效。备份包含加密数据库，应按敏感数据保存；导入上限 128 MB。
+- SMTP E2E 用本地明文捕获服务器验证 outbox 发信与链接链路，不代表第三方邮箱可达率；样例儿子只有手机号，outbox 的邮件行标记失败，不发短信。
+- 多宽度审计在无 GPU 的 headless 浏览器运行；WebGL 帧差门禁用 SwiftShader 验证。真机 FPS 与原生 Windows/Android 验收仍未做。
+
 ## [0.0.55] - 2026-12-27
 
 ### 新增
