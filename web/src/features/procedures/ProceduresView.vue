@@ -5,6 +5,7 @@ import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
+import { useI18n } from "@/platform/i18n";
 import {
   PROCEDURE_CATEGORIES,
   PROCEDURES,
@@ -38,6 +39,7 @@ const categoryIcons: Record<ProcedureCategory | "all", IconName> = {
 };
 
 const router = useRouter();
+const { isEnglish } = useI18n();
 const category = ref<ProcedureCategory | "all">("all");
 const filtered = computed(() => proceduresByCategory(category.value));
 const expanded = ref<string>(PROCEDURES[0]?.id ?? "");
@@ -124,17 +126,23 @@ function printPage() {
 <template>
   <div class="procedures-page">
     <PageHeader
-      eyebrow="官方办理路径"
-      title="政务、金融与身后事：先找对门，再跑一趟"
-      description="14 条官方路径：先办什么、带什么、去哪办、打哪个电话。生前应急与身后继承分开，只索引官方渠道。"
+      :eyebrow="isEnglish ? 'Official procedure paths' : '官方办理路径'"
+      :title="isEnglish ? 'Government, finance and after-death steps: find the right door first' : '政务、金融与身后事：先找对门，再跑一趟'"
+      :description="isEnglish ? '14 official paths: what to do first, what to bring, where to go and which hotline to call. Living emergencies stay separate from inheritance; official channels only.' : '14 条官方路径：先办什么、带什么、去哪办、打哪个电话。生前应急与身后继承分开，只索引官方渠道。'"
     >
       <template #actions>
         <AppButton variant="ghost" @click="router.push('/first-day')">
           <AppIcon name="arrow-right" :size="15" />
-          回第一天行动路径
+          {{ isEnglish ? "Back to first-day path" : "回第一天行动路径" }}
         </AppButton>
       </template>
     </PageHeader>
+
+    <p v-if="isEnglish" class="proc-lang-note" role="note">
+      <strong>Chinese reference content.</strong> The 14 official procedure guides below (steps, offices and
+      hotlines) are currently provided in Chinese only; official names and phone numbers are kept verbatim
+      to avoid translation mistakes.
+    </p>
 
     <section class="proc-guide" aria-label="怎么使用官方办理路径">
       <img v-art-tilt class="proc-guide-art" src="/illustrations/procedures-court.webp" alt="" width="512" height="384" />
@@ -904,5 +912,17 @@ function printPage() {
     break-inside: auto;
     box-shadow: none;
   }
+}
+
+.proc-lang-note {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.65;
 }
 </style>

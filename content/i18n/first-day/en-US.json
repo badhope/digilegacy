@@ -64,10 +64,10 @@
   "firstDay.actions.download": "Download first-day action sheet",
   "firstDay.actions.drill": "Run the drill",
   "firstDay.actions.quickCheck": "Start the 2-minute checkup",
-  "firstDay.actions.overview": "Load a sample family",
+  "firstDay.actions.overview": "Back to overview",
   "firstDay.download.notice": "First-day action sheet generated locally in the browser: zero scripts, works offline and prints cleanly.",
   "firstDay.empty.title": "No action path to order yet",
-  "firstDay.empty.desc": "Take the 2-minute checkup first, or load a sample family on the overview and come back for the first-day action sheet.",
+  "firstDay.empty.desc": "Take the 2-minute checkup, set up your plan and add assets, or load a sample family from the overview, then come back for the first-day action sheet.",
   "firstDay.warn.noHolder": "The holder name is empty, so the action sheet has no subject.",
   "firstDay.warn.noHeirs": "No heirs recorded, so the first call has no target.",
   "firstDay.warn.noPrimaryContact": "The primary executor has no phone or email; they may be unreachable.",
@@ -103,5 +103,13 @@
   "firstDay.procedures.details": "Steps & materials",
   "firstDay.today.progress": "{done}/{total} done",
   "firstDay.contacts.copy": "Copy contacts",
-  "firstDay.contacts.copied": "Contacts copied"
+  "firstDay.contacts.copied": "Contacts copied",
+  "firstDay.actions.planning": "Set up my plan",
+  "firstDay.contacts.phoneLabel": "Phone",
+  "firstDay.contacts.emailLabel": "Email",
+  "firstDay.copy.header": "Family contacts",
+  "firstDay.copy.line": "{name}{role}: phone {phone} / email {email}",
+  "firstDay.copy.primary": " (primary executor)",
+  "firstDay.copy.unnamed": "Unnamed",
+  "firstDay.copy.missing": "not provided"
 }

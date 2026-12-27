@@ -84,6 +84,9 @@ function toggleCurrent() {
 function removeSelected(id: string) {
   selected.value = selected.value.filter((item) => item.id !== id);
 }
+function scrollToCreate() {
+  document.querySelector(".panel-actions")?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
 async function submit() {
   submitError.value = "";
   if (!selected.value.length) {
@@ -179,7 +182,12 @@ function backToAssets() {
             <h2>{{ activeCategory ? categoryOf(activeCategory) : t("assets.discover.allCategories") }}</h2>
             <p>{{ t("assets.discover.selectHint") }}</p>
           </div>
-          <StatusPill tone="ready" :label="t('assets.discover.selected', { count: selectedCount })" />
+          <div class="panel-head-side">
+            <StatusPill tone="ready" :label="t('assets.discover.selected', { count: selectedCount })" />
+            <button v-if="selectedCount" type="button" class="link-button selected-jump" @click="scrollToCreate">
+              {{ t("assets.discover.goCreate") }}
+            </button>
+          </div>
         </div>
 
         <div class="discover-toolbar">
@@ -268,6 +276,9 @@ function backToAssets() {
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
 .panel-head h2 { margin: 0 0 5px; font-family: var(--font-display); font-size: clamp(23px, 2.4vw, 28px); font-weight: 500; }
 .panel-head p { margin: 0; color: var(--muted-strong); font-size: 14px; line-height: 1.55; }
+.panel-head-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.panel-head-side .selected-jump { min-height: 30px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+
 .discover-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .search-field { display: flex; align-items: center; gap: 9px; flex: 1; max-width: 420px; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); color: var(--muted); }
 .search-field input { width: 100%; height: 42px; border: 0; background: transparent; color: var(--ink); outline: none; font-size: 14.5px; }

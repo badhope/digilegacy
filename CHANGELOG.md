@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.0.59] - 2026-12-28
+
+### Fixed
+
+- **Command palette keyboard and readability.** Rows now have a 42 px minimum height and 14 px labels; ArrowDown/ArrowUp move through results, ArrowUp from the first row returns to the search box, typing while a row is focused jumps back to the search input and continues the query, and the ESC hint's accessible name includes `· ESC` (fixes axe `label-content-name-mismatch`). `CommandPalette.test.ts` now has 4 tests covering the keyboard flow.
+- **Phone drawer focus and scroll lock.** Opening the mobile drawer saves `document.body.style.overflow`, sets it to `hidden`, and restores it on close/unmount. Moving focus to `.rail-close` now retries across the CSS visibility transition instead of relying on one 40 ms attempt; three consecutive opens in Chromium all ended with focus on the close button and body scroll locked.
+- **Settings → Security & data.** Last backup time and audit timestamps are formatted in the current locale instead of showing raw ISO strings (raw value kept in `title`). The audit filter now lists all 31 event kinds plus "全部" and supports "加载更多" paging with a fix for totals that are an exact multiple of 20. The native browser `Choose File / No file chosen` input is replaced by a localized "选择 JSON 备份文件" button that opens the same hidden file input.
+- **Settings → Connections and local models.** Invalid endpoints are caught client-side and shown above the action buttons with `role="alert"` before any request; the server's `validate_external_url` wording is now "地址需以 http:// 或 https:// 开头". Built-in GGUF downloads now require a second confirmation showing the model size (e.g. 656 MB) with a Cancel option, preventing accidental large downloads.
+- **Planning readiness.** A missing heir email no longer leaves the page at "100% / 可以安心交给家人"; the header now reads `2 / 3 项已就绪 · 还差 1 步` with a warning step. The `executor` role is translated, and "暂停 7 天" is disabled when triggering is not enabled.
+- **Assets.** The create form hint no longer claims a platform write token is always required and scrolls into view when opened; discovery shows a "去创建 →" shortcut in the panel header after selection; platform jump touch targets grew from 22 to 28 px; missing-asset errors are localized on English pages.
+- **First day, checkup, policies, procedures and deliverables.** The QuickCheck blocked branch now really downloads the 2-minute emergency action card; English PageHeaders and honest "content currently in Chinese" notes were added to QuickCheck and Procedures; the policy library scrolls the detail into view on narrow screens with a "back to list" button and guards async selection with a sequence token; FirstDay labels, contact copying and empty-workspace CTAs are localized; an empty workspace's Deliverables page now explains that generation would only produce empty templates, disables the five generate buttons and labels cards "先添加资产".
+- **English honesty and localization.** Overview checkup summary, RunStart invalid-JSON errors (`role="alert"`), VaultSetup recovery-file text/aria, BackupPanel file button and audit dates are localized; places that remain Chinese-only (checkup findings, built-in MCP/Skill catalog, policy/procedure content) now say so explicitly instead of pretending otherwise.
+- **Backend timestamps and URL wording.** Handoff pack generation/trigger timestamps are converted to Beijing time (`YYYY-MM-DD HH:MM`, UTC+8) and labelled "（北京时间）"; connection URL validation text updated.
+
+### Changed
+
+- Version bumped to 0.0.59 across Cargo workspace, web packages, Android manifest (versionCode 59), OpenAPI contract, gate passcode and a new `tools/visual/responsive_059.py`. Size budgets adjusted to entry 154 / JS gzip 230 / CSS 48 / total gzip 279 KB (measured 153.11 / 228.37 / 47.06 / 275.43 KB).
+
+### Verified
+
+- `./tools/verify.sh` exits 0: **255 Rust + 161 Web tests (30 files)**, strict fmt/clippy, contracts 70 commands / 23 tools / 93 schemas / 21 error codes, browser gate PASS (15 routes, WebGL, fallbacks, backup import, passcode throttle, keyless local-model E2E, mobile Agent entry).
+- `tools/visual/responsive_059.py`: **121/121 PASS** (16 routes × 320/360/390/414/768/1024/1440 + dark spot checks).
+- Fix verification in Chromium: palette arrow keys/type-through, mobile drawer focus/scroll lock (3 opens), connection invalid-URL alert, audit options 32/handoff.access/20→22 rows load-more, formatted backup/audit timestamps, hidden native file input and file chooser, planning 2/3 readiness, discover "去创建", policies detail scroll/back button, QuickCheck blocked download (`digilegacy-first-day-林建国-20261228.html`), empty-workspace Deliverables gate (5 disabled buttons, "先添加资产"), local-model 656 MB confirmation/cancel, English notes on QuickCheck/Procedures/Overview/Harness, English missing-asset error, and debug-server handoff page Beijing time on 320/390 px with zero horizontal overflow.
+- Packages: Linux (21,089,409 B, sha256 `38622d25…a669d`), Windows (26,188,207 B, sha256 `32fd34e9…b50a`), Android (8,725,583 B, sha256 `cf08efd2…f368`, versionCode 59, v2/v3 signed, embedded server sha `45663255…a9d09`, embedded web index sha `e173f19f…cc197`) and demo site (1,459,755 B, sha256 `f94f0ab3…3a0f1`) rebuilt. Linux clean-host drill 14/14 PASS; Windows exe in Wine 12: health 0.0.59 / 70 contracts / schema 22 / 34 tables, live Chromium smoke 24/24 routes PASS with 0 axe violations (caught and fixed a missing `aria-label` on the hidden backup file input), CLI/MCP report 0.0.59. Evidence: `docs/operations/measurements/release-0.0.59-2026-12-28.json`.
+
+### Boundary
+
+- Checkup questions/report/action card, policy and procedure reference content, built-in MCP/Skill catalog names/descriptions and some backend API errors remain Chinese; English UI shows explicit notices rather than a full translation.
+- Local model download confirmation only prevents accidental downloads; real Ollama model quality/latency still needs a real small computer with a pulled model. Real family pilots, public demo hosting, native Windows double-click/SmartScreen/signing, Android device testing and professional legal/policy review remain outstanding.
+
 ## [0.0.58] - 2026-12-28
 
 ### Added

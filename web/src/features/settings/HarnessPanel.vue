@@ -9,7 +9,7 @@ import { useI18n } from "@/platform/i18n";
 import { useResource } from "@/platform/useResource";
 import type { AgentSkill, ConnectionItem, SkillUpsertInput } from "@/platform/types";
 
-const { locale } = useI18n();
+const { locale, isEnglish } = useI18n();
 const status = useResource(() => platformClient.harnessStatus());
 const connections = useResource(() => platformClient.listConnections());
 const skills = useResource(() => platformClient.listSkills());
@@ -399,6 +399,9 @@ function refreshAll() {
     <div id="builtin-mcp">
       <SectionCard :title="copy.catalogTitle">
         <p class="harness-hint">{{ copy.mcpOnly }}</p>
+        <p v-if="isEnglish" class="harness-hint">
+          Built-in MCP servers and skills below keep their Chinese names and descriptions from the local catalog; counts and controls are in English.
+        </p>
         <div class="builtin-list">
           <details v-for="entry in status.data.value?.builtinMcp ?? []" :key="entry.id" class="builtin-entry" :open="entry.id === 'digilegacy-platform'">
             <summary><strong>{{ entry.name }}</strong><span class="mono">{{ entry.source }} · {{ entry.transport }}</span></summary>

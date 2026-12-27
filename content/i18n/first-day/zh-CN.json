@@ -64,10 +64,10 @@
   "firstDay.actions.download": "下载第一天行动单",
   "firstDay.actions.drill": "去演练一遍",
   "firstDay.actions.quickCheck": "先做 2 分钟体检",
-  "firstDay.actions.overview": "回概览页载入样例",
+  "firstDay.actions.overview": "回概览页",
   "firstDay.download.notice": "第一天行动单已在浏览器本地生成：零脚本、可离线打开或打印。",
   "firstDay.empty.title": "还没有可排的行动路径",
-  "firstDay.empty.desc": "先做一次 2 分钟体检，或到概览页载入样例家庭，再回来生成第一天行动单。",
+  "firstDay.empty.desc": "先做一次 2 分钟体检、完善规划并登记资产，或到概览页载入样例家庭，再回来生成第一天行动单。",
   "firstDay.warn.noHolder": "还没写持有人称呼，行动单会缺主语。",
   "firstDay.warn.noHeirs": "还没登记继承人，第一步不知道打给谁。",
   "firstDay.warn.noPrimaryContact": "主要执行人没有电话或邮箱，出事时联系不上。",
@@ -103,5 +103,13 @@
   "firstDay.procedures.details": "办理步骤与材料",
   "firstDay.today.progress": "已完成 {done}/{total}",
   "firstDay.contacts.copy": "复制联系方式",
-  "firstDay.contacts.copied": "已复制联系方式"
+  "firstDay.contacts.copied": "已复制联系方式",
+  "firstDay.actions.planning": "完善我的规划",
+  "firstDay.contacts.phoneLabel": "电话",
+  "firstDay.contacts.emailLabel": "邮箱",
+  "firstDay.copy.header": "家人联系方式",
+  "firstDay.copy.line": "{name}{role}：电话 {phone} / 邮箱 {email}",
+  "firstDay.copy.primary": "（主要执行人）",
+  "firstDay.copy.unnamed": "未命名",
+  "firstDay.copy.missing": "未填写"
 }

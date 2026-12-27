@@ -26,6 +26,7 @@ const serviceError = ref("");
 const localModelNotice = ref("");
 const localModelError = ref("");
 const downloadingModelId = ref("");
+const confirmModelId = ref("");
 const activatingModelId = ref("");
 const hasWriteToken = ref(!!platformClient.getWriteToken());
 let localModelTimer: number | null = null;
@@ -64,6 +65,9 @@ const copy = computed(() =>
         root: "模型目录",
         download: "下载",
         downloading: "下载中",
+        confirmDownload: "将下载 {size} 的模型权重，占用磁盘和网络流量。",
+        confirm: "确认下载",
+        cancel: "取消",
         activate: "启用",
         activating: "启用中…",
         active: "已启用",
@@ -123,6 +127,9 @@ const copy = computed(() =>
         root: "Model directory",
         download: "Download",
         downloading: "Downloading",
+        confirmDownload: "This will download {size} of model weights and use disk space and bandwidth.",
+        confirm: "Confirm download",
+        cancel: "Cancel",
         activate: "Enable",
         activating: "Enabling…",
         active: "Enabled",
@@ -298,7 +305,18 @@ async function useService(service: LocalModelService) {
   }
 }
 
+function confirmDownloadText(item: LocalModelItem) {
+  return copy.value.confirmDownload.replace("{size}", formatBytes(item.sizeBytes));
+}
+
+function confirmLargeDownload(item: LocalModelItem) {
+  localModelNotice.value = "";
+  localModelError.value = "";
+  confirmModelId.value = item.id;
+}
+
 async function downloadLocalModel(item: LocalModelItem) {
+  confirmModelId.value = "";
   localModelNotice.value = "";
   localModelError.value = "";
   downloadingModelId.value = item.id;
@@ -478,15 +496,29 @@ onUnmounted(() => {
           <p v-if="item.error" class="connection-error">{{ item.error }}</p>
           <div class="local-model-actions">
             <span v-if="item.verified" class="model-verified">{{ copy.verified }}</span>
-            <button
-              v-if="item.status !== 'ready' && item.status !== 'downloading'"
-              type="button"
-              class="link-button"
-              :disabled="!hasWriteToken || downloadingModelId === item.id"
-              @click="downloadLocalModel(item)"
-            >
-              {{ item.status === 'failed' || item.status === 'partial' ? copy.retry : copy.download }}
-            </button>
+            <template v-if="item.status !== 'ready' && item.status !== 'downloading'">
+              <template v-if="confirmModelId === item.id">
+                <span class="model-download-confirm" role="status">{{ confirmDownloadText(item) }}</span>
+                <button
+                  type="button"
+                  class="link-button danger-link"
+                  :disabled="!hasWriteToken || downloadingModelId === item.id"
+                  @click="downloadLocalModel(item)"
+                >
+                  {{ copy.confirm }}
+                </button>
+                <button type="button" class="link-button" @click="confirmModelId = ''">{{ copy.cancel }}</button>
+              </template>
+              <button
+                v-else
+                type="button"
+                class="link-button"
+                :disabled="!hasWriteToken || downloadingModelId === item.id"
+                @click="confirmLargeDownload(item)"
+              >
+                {{ item.status === 'failed' || item.status === 'partial' ? copy.retry : copy.download }}
+              </button>
+            </template>
             <button
               v-if="item.status === 'ready' && !item.active"
               type="button"
@@ -567,4 +599,5 @@ onUnmounted(() => {
   .local-service-controls { align-items: stretch; }
   .solid-mini { width: 100%; }
 }
+.model-download-confirm { color: var(--ink-soft); font-size: 12.5px; line-height: 1.5; }
 </style>

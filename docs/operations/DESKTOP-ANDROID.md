@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.58）
+# Windows 与 Android 安装包（0.0.59）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -62,6 +62,15 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 (cd web && npm run build)
 ./tools/package/build_android.sh
 ```
+
+## 验证记录（0.0.59，2026-12-28）
+
+- 版本与契约：0.0.59；契约仍 70 命令 / 23 工具 / 93 schema / 21 错误码；schema v22 / 34 表不变。
+- `./tools/verify.sh` exit 0：**255 Rust + 161 Web（30 文件）**；`gate.py` PASS（15 路由、WebGL/回退、备份导入、口令限流、无 Key 本地模型 E2E、手机 Agent 入口）；`responsive_059.py` **121/121**；预算 entry 153.11/154、JS gzip 228.37/230、CSS 47.06/48、总 275.43/279 KB。
+- Windows 0.0.59 exe 在 Wine 12：`/api/v1/health` → version 0.0.59 / 70 契约 / schema 22 / 34 表；`live_smoke.py` **24/24 路由 PASS、axe 0 违规**（`windows059-wine-live-2026-12-28.json`）；`digilegacy-cli.exe --version` → 0.0.59；MCP `initialize` → version 0.0.59。本轮 Wine 冒烟在 `/settings/security` 发现并修复了备份导入隐藏文件输入缺少 `aria-label` 的 axe 级回归。
+- Linux 干净机安装演练：**14/14 PASS**（`install-0.0.59-2026-12-28.json`）。
+- Android：`build_android.sh --build` 默认 versionCode 59，打包 8,725,583 B APK（sha256 `cf08efd208bf218b1a405e9af2bb1942162ef1112c851cce39f40d513692f368`）；v2/v3 签名通过；内嵌 `lib/arm64-v8a/libdigilegacy_server.so` sha256 `4566325595340cad0ea1397b69a897c7f09a5d026d1408d9fb5df15cae3a9d09` 与 `target-android` 产物一致，内嵌 `web/index.html` sha256 `e173f19f659814c24c96f6e6581ee36b8cc1638ecac825ff118a00a7d6acc197` 与最终 `web/dist` 一致；仍无 Android 真机/模拟器安装条件。
+- 三端包与演示站（`release-0.0.59-2026-12-28.json`）：Linux 21,089,409 B sha256 `38622d25…a669d`；Windows 26,188,207 B sha256 `32fd34e9…b50a`；Android 如上；demo site 1,459,755 B sha256 `f94f0ab3…3a0f1`（mock UI，未部署）。
 
 ## 验证记录（0.0.58，2026-12-28）
 

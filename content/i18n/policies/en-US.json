@@ -53,5 +53,11 @@
   "policies.overview.unverified": "Unverified",
   "policies.overview.disputed": "Disputed",
   "policies.overview.loadedHint": "{count} loaded under the current filter",
-  "policies.overview.composition": "Provenance mix"
+  "policies.overview.composition": "Provenance mix",
+  "policies.notice.aria": "Policy library boundary",
+  "policies.notice.lead": "Read first: ",
+  "policies.notice.body": "Platform policies here are search leads only; most have not been individually verified. For steps you can follow, use the official procedure paths with official sources, verification dates and review dates: ",
+  "policies.notice.link": "Official procedure paths →",
+  "policies.notice.tail": ". Living emergencies and post-death inheritance are kept separate; do not use inheritance paperwork while the person is alive.",
+  "policies.backToList": "← Back to policy list"
 }

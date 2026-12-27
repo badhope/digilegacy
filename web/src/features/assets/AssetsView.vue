@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
@@ -175,6 +175,9 @@ function openCreate() {
   addMenuOpen.value = false;
   createNotice.value = "";
   createOpen.value = true;
+  void nextTick(() => {
+    document.querySelector(".asset-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 }
 
 function resetFilters() {
@@ -880,10 +883,10 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
 
 .platform-jump {
   display: inline-grid;
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   color: var(--muted);
   place-items: center;
 }

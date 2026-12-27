@@ -1,0 +1,89 @@
+{
+  "version": "0.0.59",
+  "tag": "v0.0.59",
+  "generatedAt": "2026-12-27T18:54:58.459571+00:00",
+  "packages": {
+    "linux": {
+      "file": "packages/digilegacy-0.0.59-linux-x86_64.tar.gz",
+      "bytes": 21089409,
+      "sha256": "38622d25e096138a2b443c365ec4593406000841f79b20cd829880a585da669d"
+    },
+    "windows": {
+      "file": "packages/digilegacy-0.0.59-windows-x86_64.zip",
+      "bytes": 26188207,
+      "sha256": "32fd34e9710761decb600b8f401429b36b16a6de278e909093c923a1f92ab50a"
+    },
+    "android": {
+      "file": "packages/digilegacy-0.0.59-android-arm64.apk",
+      "bytes": 8725583,
+      "sha256": "cf08efd208bf218b1a405e9af2bb1942162ef1112c851cce39f40d513692f368",
+      "versionCode": 59,
+      "versionName": "0.0.59",
+      "signature": "v2+v3 verified (apksigner)",
+      "embeddedServerSha256": "4566325595340cad0ea1397b69a897c7f09a5d026d1408d9fb5df15cae3a9d09",
+      "embeddedWebIndexSha256": "e173f19f659814c24c96f6e6581ee36b8cc1638ecac825ff118a00a7d6acc197"
+    },
+    "demoSite": {
+      "file": "packages/digilegacy-demo-site.zip",
+      "bytes": 1459755,
+      "sha256": "f94f0ab379ce2877dae2e1cd7662804823241398ce839ff0a844a4a4fc23a0f1"
+    }
+  },
+  "verification": {
+    "verify": "PASS (exit 0)",
+    "rustTests": 255,
+    "webTests": 161,
+    "webTestFiles": 30,
+    "contracts": {
+      "commands": 70,
+      "tools": 23,
+      "schemas": 93,
+      "errors": 21,
+      "schemaVersion": 22,
+      "tables": 34
+    },
+    "gate": {
+      "pass": true,
+      "routeChecks": 15,
+      "routeFailures": 0,
+      "webgl": true,
+      "fallbacks": true,
+      "api": true,
+      "localModel": true,
+      "mobileAgent": true,
+      "evidence": "docs/operations/measurements/browser-gate-0.0.59-2026-12-28.json"
+    },
+    "responsive": {
+      "pass": true,
+      "checks": 121,
+      "failures": 0,
+      "evidence": "docs/operations/measurements/responsive-0.0.59-2026-12-28.json"
+    },
+    "installDrill": {
+      "result": "PASS",
+      "steps": 14,
+      "evidence": "docs/operations/measurements/install-0.0.59-2026-12-28.json"
+    },
+    "wineLive": {
+      "result": "PASS",
+      "routes": 24,
+      "failures": 0,
+      "a11yViolationCount": 0,
+      "evidence": "docs/operations/measurements/windows059-wine-live-2026-12-28.json"
+    },
+    "budgets": {
+      "entryKB": 153.11,
+      "entryCapKB": 154,
+      "totalJsGzipKB": 228.37,
+      "totalJsGzipCapKB": 230,
+      "totalCssGzipKB": 47.06,
+      "totalCssGzipCapKB": 48,
+      "totalGzipKB": 275.43,
+      "totalGzipCapKB": 279
+    }
+  },
+  "notes": [
+    "0.0.59 polish pass: command palette keyboard/readability, phone drawer focus/scroll lock, settings timestamps/audit paging/localized backup chooser, client-side URL validation, GGUF download confirmation, planning readiness, discover shortcut, checkup blocked download, policy mobile scroll, empty-workspace deliverables gate, English honesty notices, Beijing handoff times.",
+    "No contract or schema changes in 0.0.59."
+  ]
+}

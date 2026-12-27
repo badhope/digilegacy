@@ -417,7 +417,7 @@ pub fn validate_external_url(url: &str) -> Result<String, String> {
     }
     let lower = u.to_ascii_lowercase();
     if !(lower.starts_with("https://") || lower.starts_with("http://")) {
-        return Err("仅允许打开 http/https 链接".to_string());
+        return Err("地址需以 http:// 或 https:// 开头".to_string());
     }
     let rest = &u[u.find("://").map(|i| i + 3).unwrap_or(u.len())..];
     if rest.is_empty() || rest.starts_with('/') {

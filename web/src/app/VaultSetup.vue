@@ -63,12 +63,12 @@ async function copyCode() {
 function downloadCode() {
   try {
     const text = [
-      "DigiLegacy 一次性恢复码",
+      t("vault.setup.recoveryFileTitle"),
       "",
       recoveryCode.value,
       "",
-      "用途：忘记主密码时解锁本机保险库。",
-      "请离线保存（纸质或密码管理器），不要发给他人，不要存在浏览器里。",
+      t("vault.setup.recoveryFileUse"),
+      t("vault.setup.recoveryFileSave"),
       "",
     ].join("\n");
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
@@ -131,7 +131,7 @@ function finish() {
         <h2>{{ t("vault.setup.recoveryTitle") }}</h2>
       </div>
       <p class="vault-setup-lead">{{ t("vault.setup.recoveryNote") }}</p>
-      <code class="vault-recovery-code" aria-label="recovery code">{{ recoveryCode }}</code>
+      <code class="vault-recovery-code" :aria-label="t('vault.setup.recoveryCodeAria')">{{ recoveryCode }}</code>
       <div class="vault-recovery-actions">
         <AppButton size="sm" @click="copyCode">
           {{ copied ? t("vault.setup.copied") : t("vault.setup.copy") }}

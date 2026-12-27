@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from "vue";
+import { computed, defineAsyncComponent, nextTick, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import PageHeader from "@/shared/ui/PageHeader.vue";
 import SectionCard from "@/shared/ui/SectionCard.vue";
@@ -11,7 +11,7 @@ import { useI18n } from "@/platform/i18n";
 import { useResource } from "@/platform/useResource";
 import { formatDateTime } from "@/shared/format";
 import { loadAudit, loadConnections, loadSecurity } from "./api";
-import type { ConnectionItem, ConnectionKind, ConnectionStatus, ConnectionUpsertInput } from "@/platform/types";
+import type { AuditItem, ConnectionItem, ConnectionKind, ConnectionStatus, ConnectionUpsertInput } from "@/platform/types";
 
 const route = useRoute();
 const router = useRouter();
@@ -26,8 +26,73 @@ function onVaultSetupDone() {
   ui.setupRequired = false;
   void reloadSecurity();
 }
+const AUDIT_KINDS = [
+  "asset.create",
+  "asset.update",
+  "asset.delete",
+  "asset.attachment.create",
+  "asset.attachment.delete",
+  "policy.provenance.set",
+  "policy.sync",
+  "deliver.export",
+  "deliver.handoff.passcode",
+  "deliver.handoff.revoke",
+  "handoff.access",
+  "handoff.passcode_failed",
+  "trigger.checkin",
+  "trigger.configure",
+  "trigger.evaluate",
+  "backup.create",
+  "backup.export",
+  "backup.import",
+  "backup.restore",
+  "connection.upsert",
+  "connection.test",
+  "connection.delete",
+  "security.init",
+  "security.unlock",
+  "security.lock",
+  "security.recover",
+  "demo.load",
+  "demo.reset",
+  "demo.trigger",
+  "agent.run.start",
+  "agent.approval.decide",
+];
 const auditKind = ref("");
 const audit = useResource(() => loadAudit({ limit: 20, ...(auditKind.value ? { kind: auditKind.value } : {}) }));
+const auditMore = ref<AuditItem[]>([]);
+const auditNextCursor = ref("");
+const auditMoreLoaded = ref(false);
+const auditMoreBusy = ref(false);
+const auditItems = computed(() => [...(audit.data.value?.items ?? []), ...auditMore.value]);
+const auditCursor = computed(() =>
+  auditMoreLoaded.value ? auditNextCursor.value : (audit.data.value?.nextCursor ?? ""),
+);
+function changeAuditKind() {
+  auditMore.value = [];
+  auditNextCursor.value = "";
+  auditMoreLoaded.value = false;
+  void audit.reload();
+}
+async function loadMoreAudit() {
+  if (auditMoreBusy.value || !auditCursor.value) return;
+  auditMoreBusy.value = true;
+  try {
+    const envelope = await loadAudit({
+      limit: 20,
+      cursor: auditCursor.value,
+      ...(auditKind.value ? { kind: auditKind.value } : {}),
+    });
+    if (envelope.success && envelope.data) {
+      auditMoreLoaded.value = true;
+      auditMore.value = [...auditMore.value, ...envelope.data.items];
+      auditNextCursor.value = envelope.data.nextCursor ?? "";
+    }
+  } finally {
+    auditMoreBusy.value = false;
+  }
+}
 const {
   data: connections,
   loading: connectionsLoading,
@@ -340,15 +405,41 @@ async function discoverModels() {
   }
 }
 
+function setConnectionFormError(message: string) {
+  connectionFormError.value = message;
+  void nextTick(() => {
+    document.querySelector(".connection-error")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+}
+
+const HTTP_CONNECTION_KINDS = new Set<ConnectionKind>([
+  "llm",
+  "policy",
+  "heartbeat",
+  "webhook",
+  "feishu",
+  "wecom",
+  "mcp",
+]);
+
 async function saveConnection() {
-  connectionSaving.value = true;
   connectionFormError.value = "";
   connectionNotice.value = "";
+  const endpoint = connectionForm.value.endpoint.trim();
+  if (!endpoint) {
+    setConnectionFormError(t("settings.connections.endpointRequired"));
+    return;
+  }
+  if (HTTP_CONNECTION_KINDS.has(connectionForm.value.kind) && !/^https?:\/\//i.test(endpoint)) {
+    setConnectionFormError(t("settings.connections.endpointInvalid"));
+    return;
+  }
+  connectionSaving.value = true;
   try {
     const payload: ConnectionUpsertInput = {
       kind: connectionForm.value.kind,
       label: connectionForm.value.label.trim() || "default",
-      endpoint: connectionForm.value.endpoint.trim(),
+      endpoint,
       token: connectionForm.value.token.trim() || undefined,
       enabled: connectionForm.value.enabled,
     };
@@ -363,19 +454,20 @@ async function saveConnection() {
     }
     const envelope = await platformClient.saveConnection(payload);
     if (!envelope.success || !envelope.data) {
-      connectionFormError.value =
+      setConnectionFormError(
         envelope.code === "CONFIG_KEY_MISSING"
           ? connectionCopy.value.configKeyMissing
           : envelope.code === "AUTH_REQUIRED" || envelope.code === "FORBIDDEN"
             ? connectionCopy.value.tokenRequired
-            : envelope.message || envelope.code;
+            : envelope.message || envelope.code,
+      );
       return;
     }
     connectionNotice.value = `${envelope.data.kind} / ${envelope.data.label} · ${t("common.ready")}`;
     connectionFormOpen.value = false;
     await refreshConnections();
   } catch (cause) {
-    connectionFormError.value = cause instanceof Error ? cause.message : "error";
+    setConnectionFormError(cause instanceof Error ? cause.message : t("error.generic"));
   } finally {
     connectionSaving.value = false;
   }
@@ -618,13 +710,13 @@ function go(section: Section) {
                 <span>{{ connectionCopy.enabled }}</span>
               </label>
             </div>
+            <p v-if="connectionFormError" class="connection-error" role="alert">{{ connectionFormError }}</p>
             <div class="connection-form-actions">
               <button type="button" class="link-button" @click="closeConnectionForm">{{ connectionCopy.cancel }}</button>
               <button type="submit" class="solid-button" :disabled="connectionSaving">
                 {{ connectionSaving ? connectionCopy.saving : connectionCopy.save }}
               </button>
             </div>
-            <p v-if="connectionFormError" class="connection-error">{{ connectionFormError }}</p>
           </form>
 
           <div v-if="connectionsLoading" class="empty-note">{{ t("common.loading") }}</div>
@@ -730,7 +822,7 @@ function go(section: Section) {
               <strong>{{ t("settings.security.data") }}</strong>
               <div class="setting-row">
                 <span>{{ t("settings.security.lastBackup") }}</span>
-                <strong class="mono">{{ security?.lastBackupAt || t("settings.security.none") }}</strong>
+                <strong class="mono">{{ security?.lastBackupAt ? formatDateTime(security.lastBackupAt, locale, true) : t("settings.security.none") }}</strong>
               </div>
               <p class="setting-hint">{{ t("settings.security.dataNote") }}</p>
             </div>
@@ -742,24 +834,16 @@ function go(section: Section) {
             <div class="audit-toolbar">
               <label class="select-field">
                 <span>{{ t("settings.audit.kind") }}</span>
-                <select v-model="auditKind" @change="audit.reload()">
+                <select v-model="auditKind" @change="changeAuditKind">
                   <option value="">{{ t("common.all") }}</option>
-                  <option value="asset.create">asset.create</option>
-                  <option value="asset.update">asset.update</option>
-                  <option value="policy.provenance.set">policy.provenance.set</option>
-                  <option value="deliver.export">deliver.export</option>
-                  <option value="trigger.checkin">trigger.checkin</option>
-                  <option value="asset.attachment.create">asset.attachment.create</option>
-                  <option value="asset.attachment.delete">asset.attachment.delete</option>
-                  <option value="backup.create">backup.create</option>
-                  <option value="backup.restore">backup.restore</option>
+                  <option v-for="kind in AUDIT_KINDS" :key="kind" :value="kind">{{ kind }}</option>
                 </select>
               </label>
               <span class="mono audit-total">{{ t("settings.audit.count", { count: audit.data.value?.total ?? 0 }) }}</span>
             </div>
             <div v-if="audit.loading.value" class="empty-note">{{ t("common.loading") }}</div>
             <div v-else-if="audit.error.value" class="empty-note">{{ audit.error.value }}</div>
-            <div v-else-if="!audit.data.value?.items.length" class="empty-note">{{ t("settings.tab.audit.empty") }}</div>
+            <div v-else-if="!auditItems.length" class="empty-note">{{ t("settings.tab.audit.empty") }}</div>
             <div v-else class="audit-table-wrap" tabindex="0">
               <table class="audit-table">
                 <thead>
@@ -772,8 +856,8 @@ function go(section: Section) {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="entry in audit.data.value.items" :key="entry.id">
-                    <td class="mono">{{ entry.at }}</td>
+                  <tr v-for="entry in auditItems" :key="entry.id">
+                    <td class="mono" :title="entry.at">{{ formatDateTime(entry.at, locale, true) }}</td>
                     <td class="mono">{{ entry.kind }}</td>
                     <td>{{ entry.subject }}</td>
                     <td><StatusPill :tone="entry.outcome === 'ok' ? 'ready' : 'planned'" :label="entry.outcome" /></td>
@@ -781,6 +865,11 @@ function go(section: Section) {
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <div v-if="auditCursor" class="audit-more">
+              <button type="button" class="link-button" :disabled="auditMoreBusy" @click="loadMoreAudit">
+                {{ auditMoreBusy ? t("common.loading") : t("common.loadMore") }}
+              </button>
             </div>
           </SectionCard>
         </div>
@@ -876,6 +965,8 @@ function go(section: Section) {
 .audit-table th { padding: 10px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 500; text-align: left; white-space: nowrap; }
 .audit-table td { padding: 11px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); vertical-align: middle; }
 .audit-table .hash-cell { color: var(--muted); }
+.audit-more { display: flex; justify-content: center; padding-top: 12px; }
+.audit-more .link-button { min-height: 36px; padding: 0 16px; }
 .llm-presets { display: grid; gap: 6px; }
 .llm-presets > span { color: var(--muted-strong); font-size: 13px; font-weight: 600; }
 .llm-preset-row { display: flex; flex-wrap: wrap; gap: 7px; }

@@ -10,7 +10,7 @@ import { platformClient } from "@/platform/client";
 import type { RunPlanUsage } from "@/platform/types";
 
 const router = useRouter();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const task = ref("");
 const stepsText = ref('[\n  { "tool": "app.overview", "args": {} }\n]');
 const submitting = ref(false);
@@ -27,7 +27,7 @@ function invalidatePlan() {
 }
 
 function formatTokens(value: number): string {
-  return new Intl.NumberFormat("zh-CN").format(value);
+  return new Intl.NumberFormat(locale.value).format(value);
 }
 
 function formatCny(micros: number): string {
@@ -69,15 +69,18 @@ async function generatePlan() {
 
 async function submit() {
   error.value = "";
-  let steps: Array<{ tool: string; args: Record<string, unknown> }>;
+  let parsed: unknown;
   try {
-    const parsed = JSON.parse(stepsText.value);
-    if (!Array.isArray(parsed)) throw new Error("steps 必须是数组");
-    steps = parsed;
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    parsed = JSON.parse(stepsText.value);
+  } catch {
+    error.value = t("runs.start.stepsInvalid");
     return;
   }
+  if (!Array.isArray(parsed)) {
+    error.value = t("runs.start.stepsArray");
+    return;
+  }
+  const steps = parsed as Array<{ tool: string; args: Record<string, unknown> }>;
   if (!task.value.trim()) {
     error.value = t("runs.start.taskRequired");
     return;
@@ -124,7 +127,7 @@ async function submit() {
         <p class="run-hint">{{ t("runs.start.hint") }}</p>
         <p v-if="planModel" class="run-plan-model mono">{{ t("runs.start.planModel", { model: planModel }) }}</p>
         <p v-if="planUsageLabel" class="run-plan-model mono">{{ planUsageLabel }}</p>
-        <div v-if="error" class="run-error">{{ error }}</div>
+        <div v-if="error" class="run-error" role="alert">{{ error }}</div>
         <div class="run-actions">
           <AppButton variant="primary" :disabled="submitting || planning" @click="submit">
             {{ submitting ? t("runs.start.submitting") : t("runs.start.submit") }}

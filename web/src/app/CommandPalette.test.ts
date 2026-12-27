@@ -81,4 +81,31 @@ describe("command palette", () => {
     expect(rows[0]).toContain("/procedures");
     wrapper.unmount();
   });
+
+  it("moves through rows with ArrowDown/ArrowUp and returns to the search input", async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes });
+    await router.push("/overview");
+    await router.isReady();
+    ui.paletteOpen = true;
+    const wrapper = mount(CommandPalette, { attachTo: document.body, global: { plugins: [router] } });
+    await nextTick();
+    await flushPromises();
+    const input = document.body.querySelector<HTMLInputElement>(".palette-head input")!;
+    expect(document.activeElement).toBe(input);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    const rows = [...document.body.querySelectorAll<HTMLButtonElement>(".palette-row")];
+    expect(document.activeElement).toBe(rows[0]);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(input);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(rows[0]);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true }));
+    await nextTick();
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("a");
+    wrapper.unmount();
+  });
 });

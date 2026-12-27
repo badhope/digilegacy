@@ -13,6 +13,7 @@ const router = useRouter();
 const { t, locale, toggleLocale } = useI18n();
 const { theme, toggleTheme } = useTheme();
 const panel = ref<HTMLElement | null>(null);
+const inputEl = ref<HTMLInputElement | null>(null);
 const query = ref("");
 
 const navItems: Array<{ path: string; labelKey: string; icon: IconName }> = [
@@ -122,8 +123,51 @@ function go(path: string) {
   close();
 }
 
+function paletteRows(): HTMLElement[] {
+  return panel.value ? Array.from(panel.value.querySelectorAll<HTMLElement>(".palette-row")) : [];
+}
+
+function focusRow(index: number): void {
+  const rows = paletteRows();
+  if (!rows.length) return;
+  const next = rows[(index + rows.length) % rows.length];
+  next.focus();
+  next.scrollIntoView?.({ block: "nearest" });
+}
+
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape" && ui.paletteOpen) close();
+  if (!ui.paletteOpen) return;
+  if (event.key === "Escape") {
+    close();
+    return;
+  }
+  const rows = paletteRows();
+  const active = document.activeElement;
+  const current = active instanceof HTMLElement ? rows.indexOf(active) : -1;
+  if (
+    current >= 0 &&
+    event.key.length === 1 &&
+    event.key !== " " &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey
+  ) {
+    // Keep keyboard flow: typing while a row is focused continues in the search box.
+    event.preventDefault();
+    inputEl.value?.focus();
+    query.value += event.key;
+    return;
+  }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  if (!rows.length) return;
+  event.preventDefault();
+  if (event.key === "ArrowDown") {
+    focusRow(current < 0 ? 0 : current + 1);
+  } else if (current <= 0) {
+    inputEl.value?.focus();
+  } else {
+    focusRow(current - 1);
+  }
 }
 
 useDialogFocus(computed(() => ui.paletteOpen), panel, "first");
@@ -147,12 +191,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
           <header class="palette-head">
             <AppIcon name="search" :size="18" />
             <input
+              ref="inputEl"
               v-model="query"
               type="search"
               :placeholder="t('command.placeholder')"
               :aria-label="t('command.title')"
+              aria-keyshortcuts="ArrowDown"
             />
-            <button class="esc-key mono" type="button" :aria-label="t('common.close')" @click="close">ESC</button>
+            <button class="esc-key mono" type="button" :aria-label="`${t('common.close')} · ESC`" @click="close">ESC</button>
           </header>
 
           <div class="palette-body">
@@ -237,12 +283,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 }
 
 .esc-key {
-  padding: 3px 6px;
+  padding: 4px 7px;
   border: 1px solid var(--line);
   border-radius: 5px;
   color: var(--muted);
-  font-size: 8px;
-  letter-spacing: 0.08em;
+  font-size: 10px;
+  letter-spacing: 0.06em;
 }
 
 .palette-body {
@@ -260,8 +306,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   padding: 5px 10px 7px;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 8px;
-  letter-spacing: 0.08em;
+  font-size: 10px;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
 }
 
@@ -270,12 +316,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   align-items: center;
   gap: 10px;
   width: 100%;
+  min-height: 42px;
   padding: 9px 10px;
   border-radius: var(--radius-sm);
   text-align: left;
 }
 
-.palette-row:hover {
+.palette-row:hover,
+.palette-row:focus-visible {
   background: var(--surface-soft);
 }
 
@@ -293,12 +341,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 .row-copy {
   flex: 1;
   color: var(--ink-soft);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .row-meta {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 10.5px;
 }
 
 .palette-empty {

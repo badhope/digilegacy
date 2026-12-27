@@ -6,12 +6,14 @@ import AppIcon from "@/shared/icons/AppIcon.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
 import ProgressRing from "@/shared/ui/ProgressRing.vue";
 import { platformClient } from "@/platform/client";
+import { useI18n } from "@/platform/i18n";
 import { saveBlob, saveText } from "@/platform/download";
 import type { AssetMutationInput, JobDetail } from "@/platform/types";
 import { EMPTY_QUICK_ANSWERS, evaluateQuickCheck, presenceLabel, credentialLabel, contactLabel, drillLabel, type QuickAnswers } from "./model";
 import { buildFirstDayPackHtml, firstDayPackFileName } from "./firstDayPack";
 
 const router = useRouter();
+const { isEnglish } = useI18n();
 
 const answers = reactive<QuickAnswers>({ ...EMPTY_QUICK_ANSWERS });
 const step = ref(0);
@@ -233,7 +235,8 @@ async function saveAndGenerate() {
   if (overview.data.assetsTotal > 0 || overview.data.heirsTotal > 0) {
     saveBusy.value = "";
     saveState.value = "blocked";
-    saveMessage.value = "当前工作区已经有资产或继承人；为避免覆盖已有记录，这次体检只下载第一天行动包，不自动写入。你可以到概览页继续补充。";
+    saveMessage.value = "当前工作区已经有资产或继承人；为避免覆盖已有记录，已为你下载「2 分钟体检应急行动卡」，不会自动写入。你可以到概览页继续补充。";
+    downloadFirstDayPack();
     return;
   }
 
@@ -285,17 +288,23 @@ async function saveAndGenerate() {
 <template>
   <div class="quick-check-page">
     <PageHeader
-      eyebrow="给爸妈的 2 分钟体检"
-      title="给爸妈做一次数字交接体检"
-      description="8 个问题，不填密码、不上传资料；先看风险，再下载一份家人拿得走的「2 分钟体检应急行动卡」（简版）。要按真实资产排当天顺序，用「第一天行动单」；长期保存用「离线家庭交接包」。"
+      :eyebrow="isEnglish ? '2-minute checkup for parents' : '给爸妈的 2 分钟体检'"
+      :title="isEnglish ? 'Run a 2-minute digital handoff checkup' : '给爸妈做一次数字交接体检'"
+      :description="isEnglish ? '8 questions, no passwords, nothing uploaded. See the risks first, then download a take-home emergency action card. Use the first-day path for real assets and the offline handoff pack for long-term keeping.' : '8 个问题，不填密码、不上传资料；先看风险，再下载一份家人拿得走的「2 分钟体检应急行动卡」（简版）。要按真实资产排当天顺序，用「第一天行动单」；长期保存用「离线家庭交接包」。'"
     >
       <template #actions>
         <AppButton variant="ghost" @click="router.push('/overview')">
           <AppIcon name="arrow-right" :size="15" />
-          回到概览
+          {{ isEnglish ? "Back to overview" : "回到概览" }}
         </AppButton>
       </template>
     </PageHeader>
+
+    <p v-if="isEnglish" class="qc-lang-note" role="note">
+      <strong>Chinese checkup content.</strong> The 8 questions, scoring details and downloadable action card are
+      currently written in Chinese only. You can still complete the checkup, save results, or use browser
+      translation while we prepare a full English edition.
+    </p>
 
     <section v-if="!finished" class="wizard-card" aria-labelledby="quick-question-title">
       <div class="wizard-top">
@@ -882,5 +891,17 @@ async function saveAndGenerate() {
   .action-buttons {
     width: 100%;
   }
+}
+
+.qc-lang-note {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.65;
 }
 </style>

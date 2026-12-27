@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, reactive, ref } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
@@ -17,6 +17,8 @@ const vArtTilt = artTilt;
 
 const { t, locale } = useI18n();
 const route = useRoute();
+const router = useRouter();
+const assetTotal = ref<number | null>(null);
 
 const kinds: Array<{ kind: "report" | "checklist" | "legal" | "toolkit" | "handoff"; key: string; descKey: string; icon: IconName }> = [
   { kind: "report", key: "deliverables.kind.report", descKey: "deliverables.kind.report.desc", icon: "file" },
@@ -178,7 +180,9 @@ onUnmounted(() => {
   streams.clear();
 });
 
-onMounted(() => {
+onMounted(async () => {
+  const envelope = await platformClient.listAssets({ limit: 1 });
+  if (envelope.success && envelope.data) assetTotal.value = envelope.data.total;
   if (route.hash !== "#drill") return;
   window.setTimeout(() => {
     const title = document.getElementById("drill-title");
@@ -196,7 +200,7 @@ onMounted(() => {
       :description="t('deliverables.description')"
     >
       <template #actions>
-        <AppButton variant="primary" :disabled="Boolean(busy) || bulkBusy" @click="generateAll">
+        <AppButton variant="primary" :disabled="Boolean(busy) || bulkBusy || assetTotal === 0" @click="generateAll">
           <AppIcon name="download" :size="15" />
           {{ bulkBusy ? t("deliverables.generatingAll") : t("deliverables.generateAll") }}
         </AppButton>
@@ -208,6 +212,17 @@ onMounted(() => {
       <p>{{ t("deliverables.boundary") }}</p>
     </div>
 
+    <div v-if="assetTotal === 0" class="deliverable-empty" role="status">
+      <div>
+        <strong>{{ t("deliverables.empty.title") }}</strong>
+        <p>{{ t("deliverables.empty.desc") }}</p>
+      </div>
+      <div class="deliverable-empty-actions">
+        <AppButton variant="primary" size="sm" @click="router.push('/assets')">{{ t("deliverables.empty.assets") }}</AppButton>
+        <AppButton variant="ghost" size="sm" @click="router.push('/overview')">{{ t("deliverables.empty.overview") }}</AppButton>
+      </div>
+    </div>
+
     <div class="deliverable-grid">
       <article v-for="(kind, index) in kinds" :key="kind.kind" class="deliverable-card" :class="{ 'deliverable-card-wide': kind.kind === 'handoff' }">
         <div class="deliverable-top">
@@ -215,7 +230,7 @@ onMounted(() => {
           <span class="deliverable-index" aria-hidden="true">0{{ index + 1 }}</span>
           <StatusPill
             :tone="results[kind.kind]?.status === 'succeeded' ? 'ready' : 'planned'"
-            :label="results[kind.kind]?.status === 'succeeded' ? t('deliverables.generated') : results[kind.kind] ? t('deliverables.generating') : t('deliverables.ready')"
+            :label="assetTotal === 0 ? t('deliverables.empty.badge') : results[kind.kind]?.status === 'succeeded' ? t('deliverables.generated') : results[kind.kind] ? t('deliverables.generating') : t('deliverables.ready')"
           />
         </div>
         <h2>{{ t(kind.key) }}</h2>
@@ -253,7 +268,7 @@ onMounted(() => {
           <AppButton
             variant="primary"
             size="sm"
-            :disabled="Boolean(busy)"
+            :disabled="Boolean(busy) || bulkBusy || assetTotal === 0"
             @click="generate(kind.kind)"
           >
             <AppIcon name="plus" :size="15" />
@@ -481,4 +496,9 @@ onMounted(() => {
     grid-template-columns: 1fr;
   }
 }
+.deliverable-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 18px; padding: 16px 18px; border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line)); border-radius: var(--radius-md); background: var(--accent-soft); }
+.deliverable-empty strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 15px; }
+.deliverable-empty p { margin: 0; max-width: 640px; color: var(--ink-soft); font-size: 13.5px; line-height: 1.65; }
+.deliverable-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 640px) { .deliverable-empty { padding: 14px; } .deliverable-empty-actions { width: 100%; } }
 </style>

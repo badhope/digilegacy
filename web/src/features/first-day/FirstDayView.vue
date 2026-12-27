@@ -90,11 +90,17 @@ const copiedContacts = ref(false);
 let copiedContactsTimer: number | undefined;
 
 async function copyContacts() {
+  const missing = tf("firstDay.copy.missing");
   const lines = plan.value.contacts.map((contact) => {
-    const role = contact.isPrimary ? "（主要执行人）" : "";
-    return `${contact.name || "未命名"}${role}：电话 ${contact.phone || "未填写"} / 邮箱 ${contact.email || "未填写"}`;
+    const role = contact.isPrimary ? tf("firstDay.copy.primary") : "";
+    return tf("firstDay.copy.line", {
+      name: contact.name || tf("firstDay.copy.unnamed"),
+      role,
+      phone: contact.phone || missing,
+      email: contact.email || missing,
+    });
   });
-  const text = `家人联系方式\n${lines.join("\n")}`;
+  const text = `${tf("firstDay.copy.header")}\n${lines.join("\n")}`;
   try {
     if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
     else throw new Error("clipboard unavailable");
@@ -320,7 +326,8 @@ onBeforeUnmount(() => {
         <template #action>
           <div class="fd-empty-actions">
             <AppButton variant="primary" @click="router.push('/quick-check')">{{ tf("firstDay.actions.quickCheck") }}</AppButton>
-            <AppButton variant="secondary" @click="router.push('/overview')">{{ tf("firstDay.actions.overview") }}</AppButton>
+            <AppButton variant="secondary" @click="router.push('/planning')">{{ tf("firstDay.actions.planning") }}</AppButton>
+            <AppButton variant="ghost" @click="router.push('/overview')">{{ tf("firstDay.actions.overview") }}</AppButton>
           </div>
         </template>
       </EmptyState>
@@ -412,10 +419,10 @@ onBeforeUnmount(() => {
                   <span v-if="contact.isPrimary" class="fd-chip is-primary">{{ tf("firstDay.contacts.primary") }}</span>
                   <span v-else class="fd-chip">{{ tf("firstDay.contacts.other") }}</span>
                 </div>
-                <p v-if="contact.phone"><AppIcon name="phone" :size="14" /><span>电话</span><a class="fd-phone-link" :href="`tel:${contact.phone}`">{{ contact.phone }}</a></p>
-                <p v-else class="is-missing-text"><AppIcon name="phone" :size="14" /><span>电话</span>{{ tf("firstDay.contacts.noPhone") }}</p>
-                <p v-if="contact.email"><AppIcon name="mail" :size="14" /><span>邮箱</span>{{ contact.email }}</p>
-                <p v-else class="is-missing-text"><AppIcon name="mail" :size="14" /><span>邮箱</span>{{ tf("firstDay.contacts.noEmail") }}</p>
+                <p v-if="contact.phone"><AppIcon name="phone" :size="14" /><span>{{ tf("firstDay.contacts.phoneLabel") }}</span><a class="fd-phone-link" :href="`tel:${contact.phone}`">{{ contact.phone }}</a></p>
+                <p v-else class="is-missing-text"><AppIcon name="phone" :size="14" /><span>{{ tf("firstDay.contacts.phoneLabel") }}</span>{{ tf("firstDay.contacts.noPhone") }}</p>
+                <p v-if="contact.email"><AppIcon name="mail" :size="14" /><span>{{ tf("firstDay.contacts.emailLabel") }}</span>{{ contact.email }}</p>
+                <p v-else class="is-missing-text"><AppIcon name="mail" :size="14" /><span>{{ tf("firstDay.contacts.emailLabel") }}</span>{{ tf("firstDay.contacts.noEmail") }}</p>
                 <p v-if="contact.missingContact" class="fd-missing-note">{{ tf("firstDay.contacts.missingContact") }}</p>
               </div>
             </div>

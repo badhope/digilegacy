@@ -23,6 +23,13 @@ const router = useRouter();
 const { t, locale } = useI18n();
 const assetId = computed(() => String(route.params.id ?? ""));
 const { data, loading, error, reload } = useResource(() => loadAsset(assetId.value));
+const errorText = computed(() => {
+  const raw = error.value ?? "";
+  if (locale.value === "en-US" && /^资产\s+\S+\s+不存在$/.test(raw.trim())) {
+    return "This asset no longer exists. It may have been deleted.";
+  }
+  return raw;
+});
 const editing = ref(false);
 const saving = ref(false);
 const saveError = ref("");
@@ -152,7 +159,7 @@ async function removeAsset() {
     <ErrorState
       v-else-if="error"
       :title="t('empty.title')"
-      :message="error"
+      :message="errorText"
       :retry-label="t('common.retry')"
       @retry="reload"
     />

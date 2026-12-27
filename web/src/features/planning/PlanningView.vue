@@ -34,7 +34,9 @@ const triggerStatus = computed(() => {
 });
 const triggerEnabled = computed(() => Boolean(data.value) && data.value?.trigger.status !== "off");
 const holderReady = computed(() => Boolean(data.value?.holder.name.trim()));
-const heirsReady = computed(() => heirCount.value > 0);
+// "Ready" must match the handoff checklist: an heir without an email cannot
+// receive the final notice, so heirs are only ready when everyone is reachable.
+const heirsReady = computed(() => heirCount.value > 0 && missingEmails.value === 0);
 const triggerPaused = computed(() => data.value?.trigger.status === "paused");
 const doneCount = computed(
   () => [holderReady.value, heirsReady.value, triggerEnabled.value].filter(Boolean).length,
@@ -65,12 +67,12 @@ const readinessSteps = computed(() => {
     {
       key: "heirs",
       label: t("planning.stage.heirs"),
-      note: heirsReady.value
+      note: heirCount.value
         ? missingEmails.value
           ? t("planning.stage.heirsWarn", { count: missingEmails.value })
           : t("planning.stage.heirsNote", { count: heirCount.value })
         : t("planning.stage.todo"),
-      state: heirsReady.value ? (missingEmails.value ? ("warn" as const) : ("done" as const)) : ("todo" as const),
+      state: !heirCount.value ? ("todo" as const) : missingEmails.value ? ("warn" as const) : ("done" as const),
     },
     {
       key: "trigger",
@@ -555,7 +557,7 @@ async function saveHeirs() {
                 <span class="heir-avatar">{{ heir.name.slice(0, 1) }}</span>
                 <span class="heir-copy">
                   <strong>{{ heir.name }}</strong>
-                  <small v-if="heir.role">{{ heir.role }}</small>
+                  <small v-if="heir.role">{{ heir.role === "executor" ? t("planning.heirs.executor") : heir.role }}</small>
                   <small v-if="heir.email">{{ heir.email }}</small>
                   <small v-else class="heir-contact-warning">{{ t("planning.heirs.emailMissing") }}</small>
                   <small v-if="heir.phone">{{ heir.phone }}</small>
@@ -621,7 +623,7 @@ async function saveHeirs() {
           <AppButton variant="ghost" size="sm" :disabled="triggerBusy" @click="saveTrigger()">
             {{ t("common.save") }}
           </AppButton>
-          <AppButton variant="ghost" size="sm" :disabled="triggerBusy" @click="togglePause">
+          <AppButton variant="ghost" size="sm" :disabled="triggerBusy || !triggerEnabled" @click="togglePause">
             {{ data.trigger.status === "paused" ? t("planning.trigger.resume") : t("planning.trigger.pause") }}
           </AppButton>
           <AppButton variant="ghost" size="sm" :disabled="triggerBusy" @click="evaluateTrigger">

@@ -295,7 +295,7 @@ function submit(keepGoing: boolean) {
 </template>
 
 <style scoped>
-.asset-editor { margin-bottom: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.asset-editor { margin-bottom: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); scroll-margin-top: 84px; }
 .editor-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .editor-head h2 { margin: 0 0 4px; font-size: 14px; }
 .editor-head p { margin: 0; color: var(--muted); font-size: 11px; }

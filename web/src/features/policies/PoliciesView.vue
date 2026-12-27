@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
@@ -33,6 +33,8 @@ const { data, loading, error, reload } = useResource(() =>
   }),
 );
 const selected = ref<Policy | null>(null);
+const listRef = ref<HTMLElement | null>(null);
+const detailRef = ref<HTMLElement | null>(null);
 const loadingMore = ref(false);
 const provenanceStatus = ref("unverified");
 const provenanceSource = ref("");
@@ -150,6 +152,18 @@ watch([query, category], () => {
   timer = setTimeout(() => reload(), 250);
 });
 
+function narrowPolicyLayout(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(max-width: 980px)").matches
+  );
+}
+
+function backToList() {
+  listRef.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 async function select(policy: Policy) {
   selected.value = policy;
   provenanceStatus.value = policy.provenance.status;
@@ -158,6 +172,12 @@ async function select(policy: Policy) {
   provenanceSaved.value = "";
   detailLoading.value = true;
   detailError.value = null;
+  if (narrowPolicyLayout()) {
+    // On phones the detail pane stacks below all loaded rows; follow the tap
+    // so selecting a policy does not look like a no-op.
+    await nextTick();
+    detailRef.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   const envelope = await platformClient.getPolicy(policy.id);
   detailLoading.value = false;
   if (!envelope.success || !envelope.data) {
@@ -256,11 +276,9 @@ function difficultyLevel(value: string | undefined): number {
   <div class="policies-page">
     <PageHeader :eyebrow="tp('policies.eyebrow')" :title="tp('policies.title')" :description="tp('policies.description')" />
 
-    <section class="policy-honesty" aria-label="政策库边界">
+    <section class="policy-honesty" :aria-label="tp('policies.notice.aria')">
       <div>
-        <strong>先看这里：</strong>本页平台政策只作检索线索，多数尚未逐条核实；要照着办的官方路径，请看带官方来源、核对日期与下次复核日期的
-        <RouterLink to="/procedures">官方办理路径 →</RouterLink>
-        。生前应急与身后继承已分开，不要把继承材料用在人还在世的时候。
+        <strong>{{ tp("policies.notice.lead") }}</strong>{{ tp("policies.notice.body") }}<RouterLink to="/procedures">{{ tp("policies.notice.link") }}</RouterLink>{{ tp("policies.notice.tail") }}
       </div>
     </section>
 
@@ -408,7 +426,7 @@ function difficultyLevel(value: string | undefined): number {
       </div>
 
       <div v-else class="policy-layout">
-        <aside class="policy-list" :aria-label="tp('policies.title')">
+        <aside ref="listRef" class="policy-list" :aria-label="tp('policies.title')">
           <button
             v-for="policy in items"
             :key="policy.id"
@@ -441,7 +459,10 @@ function difficultyLevel(value: string | undefined): number {
           </button>
         </aside>
 
-        <section class="policy-detail">
+        <section ref="detailRef" class="policy-detail">
+          <button v-if="selected" type="button" class="link-button detail-back" @click="backToList">
+            {{ tp("policies.backToList") }}
+          </button>
           <div v-if="detailLoading" class="detail-loading">
             <SkeletonBlock width="55%" height="26px" />
             <SkeletonBlock width="100%" height="120px" />
@@ -1494,4 +1515,23 @@ function difficultyLevel(value: string | undefined): number {
   }
 }
 
+
+.detail-back {
+  display: none;
+  align-items: center;
+  min-height: 34px;
+  margin-bottom: 10px;
+  padding: 0 4px;
+  font-size: 13.5px;
+}
+
+.policy-detail {
+  scroll-margin-top: 84px;
+}
+
+@media (max-width: 980px) {
+  .detail-back {
+    display: inline-flex;
+  }
+}
 </style>

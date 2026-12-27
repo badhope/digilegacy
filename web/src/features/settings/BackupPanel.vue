@@ -16,6 +16,7 @@ const { t, locale } = useI18n();
 const { data, loading, error, reload } = useResource(loadCheckpoints);
 const items = computed<Checkpoint[]>(() => data.value?.items ?? []);
 const label = ref("");
+const importInput = ref<HTMLInputElement | null>(null);
 const creating = ref(false);
 const busyId = ref("");
 const verifyResult = ref<{ id: string; verified: boolean } | null>(null);
@@ -230,15 +231,22 @@ async function confirmRestore(item: Checkpoint) {
     </div>
 
     <div class="backup-import">
-      <label class="backup-label" for="backup-import-file">{{ t("backup.import") }}</label>
+      <span class="backup-label">{{ t("backup.import") }}</span>
       <input
+        ref="importInput"
         id="backup-import-file"
         class="backup-file"
         type="file"
         accept=".json,application/json"
+        :aria-label="t('backup.chooseFile')"
         :disabled="importing"
+        tabindex="-1"
         @change="onImportFile"
       />
+      <button type="button" class="backup-file-button" :disabled="importing" @click="importInput?.click()">
+        <AppIcon name="deliverables" :size="16" />
+        {{ t("backup.chooseFile") }}
+      </button>
       <p class="backup-hint">{{ t("backup.importHint") }}</p>
     </div>
 
@@ -602,20 +610,46 @@ async function confirmRestore(item: Checkpoint) {
 }
 
 .backup-file {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-soft);
-  color: var(--ink-soft);
-  font: inherit;
-  font-size: 14px;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.backup-file:focus-visible {
+.backup-file-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-strong, var(--line));
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--fast, 0.15s) ease, background var(--fast, 0.15s) ease;
+}
+
+.backup-file-button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft, var(--surface-soft));
+}
+
+.backup-file-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.backup-file-button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .backup-import-confirm {

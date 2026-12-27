@@ -436,8 +436,15 @@ fn handoff_contacts(store: &Store) -> Result<Vec<HandoffContact>, PlatformError>
 /// Bodies come from the same renderer as the downloadable deliverables so the
 /// two can never drift; every holder-entered field is escaped.
 fn handoff_time(value: &str) -> String {
+    // Family-facing pages are Chinese and read by relatives in China; the
+    // database stores UTC, so show Beijing time explicitly instead of a raw
+    // "+00:00" timestamp that looks eight hours earlier than the owner's clock.
+    let offset = chrono::FixedOffset::east_opt(8 * 3600).expect("UTC+8 is a valid fixed offset");
     match chrono::DateTime::parse_from_rfc3339(value) {
-        Ok(parsed) => parsed.format("%Y-%m-%d %H:%M %:z").to_string(),
+        Ok(parsed) => parsed
+            .with_timezone(&offset)
+            .format("%Y-%m-%d %H:%M")
+            .to_string(),
         Err(_) => value.to_string(),
     }
 }
@@ -603,9 +610,9 @@ fn handoff_page_inner(
         "家人领取页"
     };
     let time_label = if offline {
-        "交接包生成时间"
+        "交接包生成时间（北京时间）"
     } else {
-        "触发交付时间"
+        "触发交付时间（北京时间）"
     };
     let boundary = if offline {
         "<li>这是<b>离线副本</b>：不依赖服务器，断网或换机也能打开；持有人之后修改或撤销不会自动更新到这份文件，请妥善保管并只交给信任的家人。</li>"
@@ -613,9 +620,9 @@ fn handoff_page_inner(
         "<li>此链接只读，持有人签到或手动撤销后会立即失效；请仅转发给信任的家人。</li>"
     };
     let footer = if offline {
-        format!("本页由 DigiLegacy 导出为离线家庭交接包 · 页面生成时间：{generated} · 离线副本不会随系统修改或撤销自动更新，请妥善保管")
+        format!("本页由 DigiLegacy 导出为离线家庭交接包 · 页面生成时间：{generated}（北京时间） · 离线副本不会随系统修改或撤销自动更新，请妥善保管")
     } else {
-        format!("本页由 DigiLegacy 在触发交付后生成 · 页面生成时间：{generated} · 链接持有人撤销或签到时即失效")
+        format!("本页由 DigiLegacy 在触发交付后生成 · 页面生成时间：{generated}（北京时间） · 链接持有人撤销或签到时即失效")
     };
     let html = format!(
         "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"referrer\" content=\"no-referrer\"><title>{page_title} · {holder}</title><style>{HANDOFF_CSS}</style></head><body><main class=\"page\">\

@@ -163,6 +163,43 @@ watch(
   },
 );
 
+// The rail animates from visibility:hidden, so focus() during the first tick is
+// ignored by browsers. Lock background scroll while open and move focus once
+// the drawer is actually visible, otherwise keyboard users land on <body>.
+let savedBodyOverflow: string | null = null;
+let drawerFocusTimer: number | undefined;
+watch(mobileOpen, (open) => {
+  if (typeof window === "undefined") return;
+  if (open) {
+    if (savedBodyOverflow === null) savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    if (drawerFocusTimer) window.clearTimeout(drawerFocusTimer);
+    let attempts = 0;
+    const moveFocusIntoRail = () => {
+      drawerFocusTimer = undefined;
+      if (!mobileOpen.value) return;
+      if (rail.value?.contains(document.activeElement)) return;
+      const close = rail.value?.querySelector<HTMLElement>(".rail-close");
+      close?.focus();
+      // The visibility transition can still reject focus on slower frames.
+      if (document.activeElement !== close && attempts < 6) {
+        attempts += 1;
+        drawerFocusTimer = window.setTimeout(moveFocusIntoRail, 50);
+      }
+    };
+    drawerFocusTimer = window.setTimeout(moveFocusIntoRail, 30);
+  } else {
+    if (drawerFocusTimer) {
+      window.clearTimeout(drawerFocusTimer);
+      drawerFocusTimer = undefined;
+    }
+    if (savedBodyOverflow !== null) {
+      document.body.style.overflow = savedBodyOverflow;
+      savedBodyOverflow = null;
+    }
+  }
+});
+
 onMounted(() => {
   window.addEventListener("resize", closeOnDesktop);
   window.addEventListener("keydown", onKeydown);
@@ -171,6 +208,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener("resize", closeOnDesktop);
   window.removeEventListener("keydown", onKeydown);
+  if (drawerFocusTimer) window.clearTimeout(drawerFocusTimer);
+  if (savedBodyOverflow !== null) document.body.style.overflow = savedBodyOverflow;
 });
 </script>
 

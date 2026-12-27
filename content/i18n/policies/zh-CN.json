@@ -53,5 +53,11 @@
   "policies.overview.unverified": "待核实",
   "policies.overview.disputed": "有争议",
   "policies.overview.loadedHint": "当前筛选载入 {count} 条",
-  "policies.overview.composition": "可信度构成"
+  "policies.overview.composition": "可信度构成",
+  "policies.notice.aria": "政策库边界",
+  "policies.notice.lead": "先看这里：",
+  "policies.notice.body": "本页平台政策只作检索线索，多数尚未逐条核实；要照着办的官方路径，请看带官方来源、核对日期与下次复核日期的",
+  "policies.notice.link": "官方办理路径 →",
+  "policies.notice.tail": "。生前应急与身后继承已分开，不要把继承材料用在人还在世的时候。",
+  "policies.backToList": "← 返回政策列表"
 }
