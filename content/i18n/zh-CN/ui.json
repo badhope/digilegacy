@@ -886,5 +886,18 @@
   "handoff.rules.firstOpen": "90 天内首开有效",
   "handoff.rules.idle": "30 天无访问失效",
   "handoff.rules.readonly": "只读 · 零脚本",
-  "handoff.details.summary": "查看链接规则与隐私边界"
+  "handoff.details.summary": "查看链接规则与隐私边界",
+  "deliverables.generateAll": "一键生成全部",
+  "deliverables.generatingAll": "正在生成全部…",
+  "deliverables.localTag": "本机生成 · 可打印",
+  "handoff.chain.label": "家人领取链路",
+  "handoff.chain.trigger": "触发链路",
+  "handoff.chain.gate": "只读领取页",
+  "handoff.chain.family": "家人打开",
+  "handoff.chain.triggerOn": "已启用",
+  "handoff.chain.triggerOff": "待配置",
+  "handoff.chain.triggerReleased": "已进入最终阶段",
+  "handoff.chain.gateOn": "口令保护 · 零脚本",
+  "handoff.chain.gateOff": "零脚本 · 只读",
+  "handoff.chain.familyNote": "不用注册 · 到期自动失效"
 }

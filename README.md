@@ -8,6 +8,8 @@ Self-hosted digital legacy planning for the accounts, files and property you lea
 
 ## What it covers
 
+- **Illustrated, 3D-rich visual layer and usable checklists (0.0.54).** Added 26 shared line icons and five 3D-style WebP scene illustrations used across the overview, procedures, first-day path, policy library and deliverables. Procedures expanded cards now have tickable step checklists with local per-path progress + clear; the first-day path's five today steps are checkable per scenario and contacts use real `tel:` links; the policy library adds platform color tiles, metric tiles with a difficulty meter and numbered procedural steps; deliverables adds per-kind colored icons, a one-click "Generate all" action and a three-step handoff chain status. 245 Rust + 152 Web tests pass, 24/24 live routes axe 0, 5 routes checked on desktop + 390 px with 0 overflow, 9/9 visual baselines pass (max 0.002%).
+
 - **Codebase audit and display declutter (0.0.53).** Removed the unused v5 legacy backup importer, dead Rust/TypeScript/i18n exports, the unused `MetricCard` component, and all retired settings redirects and automation aliases (they now return not-found). Procedures is a single-open accordion (8,254→2,669 px), FirstDay collapses policy and procedure details (4,844→3,505 px), Policies loads 20 rows at a time with auto-selection (10,203→1,942 px), and handoff rules fold into chips/details. 245 Rust + 149 Web tests pass; 24/24 live routes with 0 axe violations; Linux/Windows/Android 0.0.53 packages rebuilt.
 
 - **Assets.** A practical inventory of accounts, subscriptions, devices and other digital property, with the inheritance rules for each platform. Encrypted evidence attachments (2 MB each, up to 20 per asset) live inside the vault database.

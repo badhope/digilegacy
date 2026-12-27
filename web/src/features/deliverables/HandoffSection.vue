@@ -228,6 +228,43 @@ onMounted(() => {
     <p v-else-if="loading" class="handoff-empty">{{ t("handoff.loading") }}</p>
 
     <template v-else-if="status">
+      <ol class="handoff-chain" :aria-label="t('handoff.chain.label')">
+        <li class="handoff-chain-step" :class="{ 'is-done': status.released || status.triggerEnabled }">
+          <span class="handoff-chain-icon" aria-hidden="true"><AppIcon name="route" :size="18" /></span>
+          <div>
+            <span class="handoff-chain-num">01</span>
+            <strong>{{ t("handoff.chain.trigger") }}</strong>
+            <small>
+              {{
+                status.released
+                  ? t("handoff.chain.triggerReleased")
+                  : status.triggerEnabled
+                    ? t("handoff.chain.triggerOn")
+                    : t("handoff.chain.triggerOff")
+              }}
+            </small>
+          </div>
+        </li>
+        <li class="handoff-chain-arrow" aria-hidden="true"><AppIcon name="arrow-right" :size="16" /></li>
+        <li class="handoff-chain-step" :class="{ 'is-done': passcodeEnabled }">
+          <span class="handoff-chain-icon" aria-hidden="true"><AppIcon name="shield" :size="18" /></span>
+          <div>
+            <span class="handoff-chain-num">02</span>
+            <strong>{{ t("handoff.chain.gate") }}</strong>
+            <small>{{ passcodeEnabled ? t("handoff.chain.gateOn") : t("handoff.chain.gateOff") }}</small>
+          </div>
+        </li>
+        <li class="handoff-chain-arrow" aria-hidden="true"><AppIcon name="arrow-right" :size="16" /></li>
+        <li class="handoff-chain-step">
+          <span class="handoff-chain-icon" aria-hidden="true"><AppIcon name="users" :size="18" /></span>
+          <div>
+            <span class="handoff-chain-num">03</span>
+            <strong>{{ t("handoff.chain.family") }}</strong>
+            <small>{{ t("handoff.chain.familyNote") }}</small>
+          </div>
+        </li>
+      </ol>
+
       <div v-if="localOnly" class="handoff-local-warn" role="alert">
         <strong>{{ t("handoff.localOnly.title") }}</strong>
         <p>{{ t("handoff.localOnly.body") }}</p>
@@ -991,4 +1028,99 @@ onMounted(() => {
     padding: 16px;
   }
 }
+
+.handoff-chain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  margin: 16px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.handoff-chain-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--bg-elevated);
+}
+
+.handoff-chain-step.is-done {
+  border-color: color-mix(in srgb, var(--sage) 40%, var(--line));
+  background: var(--sage-soft);
+}
+
+.handoff-chain-icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  place-items: center;
+}
+
+.handoff-chain-step.is-done .handoff-chain-icon {
+  background: var(--surface);
+  color: var(--sage);
+}
+
+.handoff-chain-step > div {
+  min-width: 0;
+}
+
+.handoff-chain-num {
+  display: block;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+
+.handoff-chain-step strong {
+  display: block;
+  margin-top: 1px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.handoff-chain-step small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.handoff-chain-arrow {
+  display: grid;
+  color: var(--line-strong);
+  place-items: center;
+}
+
+@media (max-width: 760px) {
+  .handoff-chain {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .handoff-chain-arrow {
+    display: none;
+  }
+}
+
+@media print {
+  .handoff-chain {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 </style>

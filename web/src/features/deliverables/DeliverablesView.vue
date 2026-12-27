@@ -16,14 +16,15 @@ const { t, locale } = useI18n();
 const route = useRoute();
 
 const kinds: Array<{ kind: "report" | "checklist" | "legal" | "toolkit" | "handoff"; key: string; descKey: string; icon: IconName }> = [
-  { kind: "report", key: "deliverables.kind.report", descKey: "deliverables.kind.report.desc", icon: "deliverables" },
-  { kind: "checklist", key: "deliverables.kind.checklist", descKey: "deliverables.kind.checklist.desc", icon: "check" },
+  { kind: "report", key: "deliverables.kind.report", descKey: "deliverables.kind.report.desc", icon: "file" },
+  { kind: "checklist", key: "deliverables.kind.checklist", descKey: "deliverables.kind.checklist.desc", icon: "list" },
   { kind: "legal", key: "deliverables.kind.legal", descKey: "deliverables.kind.legal.desc", icon: "shield" },
-  { kind: "toolkit", key: "deliverables.kind.toolkit", descKey: "deliverables.kind.toolkit.desc", icon: "assets" },
-  { kind: "handoff", key: "deliverables.kind.handoff", descKey: "deliverables.kind.handoff.desc", icon: "shield" },
+  { kind: "toolkit", key: "deliverables.kind.toolkit", descKey: "deliverables.kind.toolkit.desc", icon: "box" },
+  { kind: "handoff", key: "deliverables.kind.handoff", descKey: "deliverables.kind.handoff.desc", icon: "layers" },
 ];
 
 const busy = ref<string | null>(null);
+const bulkBusy = ref(false);
 const errors = reactive<Record<string, string>>({});
 const results = reactive<Record<string, DeliverableExport | undefined>>({});
 const pollers = new Map<string, number>();
@@ -127,9 +128,7 @@ function startPoll(kind: string, jobId: string) {
   );
 }
 
-async function generate(kind: string) {
-  if (busy.value) return;
-  busy.value = kind;
+async function generateKind(kind: string) {
   errors[kind] = "";
   try {
     const envelope = await platformClient.exportDeliverable(kind, locale.value);
@@ -141,8 +140,31 @@ async function generate(kind: string) {
     if (envelope.data.status !== "succeeded") startPoll(kind, envelope.data.jobId);
   } catch (cause) {
     errors[kind] = cause instanceof Error ? cause.message : t("deliverables.error");
+  }
+}
+
+async function generate(kind: string) {
+  if (busy.value || bulkBusy.value) return;
+  busy.value = kind;
+  try {
+    await generateKind(kind);
   } finally {
     busy.value = null;
+  }
+}
+
+async function generateAll() {
+  if (busy.value || bulkBusy.value) return;
+  bulkBusy.value = true;
+  try {
+    for (const kind of kinds) {
+      if (results[kind.kind]?.status === "succeeded") continue;
+      busy.value = kind.kind;
+      await generateKind(kind.kind);
+    }
+  } finally {
+    busy.value = null;
+    bulkBusy.value = false;
   }
 }
 
@@ -169,17 +191,24 @@ onMounted(() => {
       :eyebrow="t('deliverables.eyebrow')"
       :title="t('deliverables.title')"
       :description="t('deliverables.description')"
-    />
+    >
+      <template #actions>
+        <AppButton variant="primary" :disabled="Boolean(busy) || bulkBusy" @click="generateAll">
+          <AppIcon name="download" :size="15" />
+          {{ bulkBusy ? t("deliverables.generatingAll") : t("deliverables.generateAll") }}
+        </AppButton>
+      </template>
+    </PageHeader>
 
     <div class="deliverable-lead">
-      <span class="deliverable-lead-icon" aria-hidden="true"><AppIcon name="info" :size="18" /></span>
+      <img class="deliverable-lead-art" src="/illustrations/deliverables-handoff.webp" alt="" width="512" height="384" loading="lazy" />
       <p>{{ t("deliverables.boundary") }}</p>
     </div>
 
     <div class="deliverable-grid">
       <article v-for="(kind, index) in kinds" :key="kind.kind" class="deliverable-card" :class="{ 'deliverable-card-wide': kind.kind === 'handoff' }">
         <div class="deliverable-top">
-          <span class="deliverable-icon"><AppIcon :name="kind.icon" :size="22" /></span>
+          <span class="deliverable-icon" :class="`is-${kind.kind}`"><AppIcon :name="kind.icon" :size="22" /></span>
           <span class="deliverable-index" aria-hidden="true">0{{ index + 1 }}</span>
           <StatusPill
             :tone="results[kind.kind]?.status === 'succeeded' ? 'ready' : 'planned'"
@@ -188,6 +217,10 @@ onMounted(() => {
         </div>
         <h2>{{ t(kind.key) }}</h2>
         <p class="deliverable-desc">{{ t(kind.descKey) }}</p>
+        <div class="deliverable-tags">
+          <span class="tag">HTML</span>
+          <span class="tag">{{ t("deliverables.localTag") }}</span>
+        </div>
 
         <div v-if="results[kind.kind]?.status === 'succeeded'" class="deliverable-result">
           <span class="mono">{{ results[kind.kind]?.fileName }}</span>
@@ -261,6 +294,33 @@ onMounted(() => {
   place-items: center;
 }
 
+.deliverable-lead-art {
+  display: block;
+  flex-shrink: 0;
+  width: 72px;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  object-fit: cover;
+}
+
+.deliverable-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.deliverable-tags .tag {
+  display: inline-flex;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+}
+
 .deliverable-lead p {
   margin: 2px 0 0;
   color: var(--ink-soft);
@@ -276,6 +336,31 @@ onMounted(() => {
 
 .deliverable-card-wide {
   grid-column: 1 / -1;
+}
+
+.deliverable-icon.is-report {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.deliverable-icon.is-checklist {
+  background: var(--sage-soft);
+  color: var(--sage);
+}
+
+.deliverable-icon.is-legal {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.deliverable-icon.is-toolkit {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.deliverable-icon.is-handoff {
+  background: var(--clay-soft);
+  color: var(--clay);
 }
 
 .deliverable-card {
@@ -305,12 +390,12 @@ onMounted(() => {
 .deliverable-icon {
   display: grid;
   flex-shrink: 0;
-  width: 46px;
-  height: 46px;
+  width: 50px;
+  height: 50px;
   border: 1px solid var(--line);
-  border-radius: 50%;
+  border-radius: 14px;
   background: var(--accent-soft);
-  color: var(--accent-strong);
+  color: var(--accent);
   place-items: center;
 }
 

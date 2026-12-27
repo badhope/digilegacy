@@ -1,0 +1,102 @@
+{
+  "version": "0.0.54",
+  "date": "2026-12-27",
+  "routes": {
+    "overview": {
+      "height": 2719,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "images": [
+        {
+          "src": "/illustrations/handoff-hero.webp",
+          "loaded": true,
+          "naturalWidth": 1200,
+          "visible": true
+        }
+      ],
+      "icons": 60,
+      "mobile": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": false
+      }
+    },
+    "procedures": {
+      "height": 2931,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "images": [
+        {
+          "src": "/illustrations/procedures-court.webp",
+          "loaded": true,
+          "naturalWidth": 512,
+          "visible": true
+        }
+      ],
+      "icons": 185,
+      "mobile": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": false
+      }
+    },
+    "first-day": {
+      "height": 3546,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "images": [
+        {
+          "src": "/illustrations/first-day-family.webp",
+          "loaded": true,
+          "naturalWidth": 512,
+          "visible": true
+        }
+      ],
+      "icons": 53,
+      "mobile": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": false
+      }
+    },
+    "policies": {
+      "height": 1983,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "images": [
+        {
+          "src": "/illustrations/policies-cards.webp",
+          "loaded": true,
+          "naturalWidth": 512,
+          "visible": true
+        }
+      ],
+      "icons": 53,
+      "mobile": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": false
+      }
+    },
+    "deliverables": {
+      "height": 2691,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "images": [
+        {
+          "src": "/illustrations/deliverables-handoff.webp",
+          "loaded": true,
+          "naturalWidth": 512,
+          "visible": true
+        }
+      ],
+      "icons": 39,
+      "mobile": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": false
+      }
+    }
+  },
+  "console_errors": []
+}

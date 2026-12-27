@@ -33,15 +33,46 @@ const router = useRouter();
 const { locale } = useI18n();
 const { tf } = useFirstDayI18n();
 
-const scenarios: Array<{ id: FirstDayScenario; titleKey: string; descKey: string }> = [
+import type { IconName } from "@/shared/icons/paths";
+
+const scenarios: Array<{ id: FirstDayScenario; titleKey: string; descKey: string; icon: IconName; tone: "slate" | "sage" | "amber" }> = [
   {
     id: "phone_unreachable",
     titleKey: "firstDay.scene.phone_unreachable.title",
     descKey: "firstDay.scene.phone_unreachable.desc",
+    icon: "phone",
+    tone: "slate",
   },
-  { id: "hospital", titleKey: "firstDay.scene.hospital.title", descKey: "firstDay.scene.hospital.desc" },
-  { id: "first_day", titleKey: "firstDay.scene.first_day.title", descKey: "firstDay.scene.first_day.desc" },
+  { id: "hospital", titleKey: "firstDay.scene.hospital.title", descKey: "firstDay.scene.hospital.desc", icon: "hospital", tone: "sage" },
+  { id: "first_day", titleKey: "firstDay.scene.first_day.title", descKey: "firstDay.scene.first_day.desc", icon: "leaf", tone: "amber" },
 ];
+
+const assetIcons: Record<string, IconName> = {
+  account: "wallet",
+  file: "folder",
+  device: "phone",
+  domain: "link",
+  subscription: "calendar",
+  physical: "box",
+  financial: "bank",
+  real_estate: "home",
+  vehicle: "route",
+  intellectual_property: "sparkle",
+  business: "building",
+  virtual_item: "layers",
+  membership: "list",
+  identity: "file",
+  other: "list",
+};
+
+function assetIcon(kind: string): IconName {
+  return assetIcons[kind] ?? "file";
+}
+
+function contactInitial(name: string): string {
+  const trimmed = name.trim();
+  return trimmed ? trimmed.slice(0, 1).toUpperCase() : "?";
+}
 
 const loading = ref(true);
 const error = ref("");
@@ -51,6 +82,42 @@ const assets = ref<Asset[]>([]);
 const policies = ref<Policy[]>([]);
 const scenario = ref<FirstDayScenario>("phone_unreachable");
 const downloadNotice = ref("");
+const DAY_PROGRESS_KEY = "digilegacy.firstDayProgress.v1";
+const doneToday = ref<Record<string, number[]>>({});
+
+function loadTodayProgress(): Record<string, number[]> {
+  try {
+    const raw = window.localStorage.getItem(DAY_PROGRESS_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const next: Record<string, number[]> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (Array.isArray(value)) {
+        next[key] = value.filter((index): index is number => Number.isInteger(index) && index >= 0);
+      }
+    }
+    return next;
+  } catch {
+    return {};
+  }
+}
+
+function isTodayDone(index: number) {
+  return (doneToday.value[scenario.value] ?? []).includes(index);
+}
+
+function toggleTodayStep(index: number) {
+  const current = doneToday.value[scenario.value] ?? [];
+  const next = current.includes(index) ? current.filter((value) => value !== index) : [...current, index].sort((a, b) => a - b);
+  const updated = { ...doneToday.value, [scenario.value]: next };
+  if (!next.length) delete updated[scenario.value];
+  doneToday.value = updated;
+  try {
+    window.localStorage.setItem(DAY_PROGRESS_KEY, JSON.stringify(updated));
+  } catch {
+    // Local checklist is a convenience; ignore storage failures.
+  }
+}
 
 const plan = computed(() =>
   buildFirstDayPlan({
@@ -69,6 +136,7 @@ const hasData = computed(
 const todaySteps = computed(() =>
   [1, 2, 3, 4, 5].map((index) => tf(`firstDay.today.${scenario.value}.${index}`)),
 );
+const todayDoneCount = computed(() => todaySteps.value.filter((_, index) => isTodayDone(index)).length);
 
 const scenarioProcedures = computed<ProcedureCard[]>(() => proceduresForScenario(scenario.value));
 const topProcedures = computed(() => scenarioProcedures.value.slice(0, 3));
@@ -170,7 +238,10 @@ function downloadSheet() {
   downloadNotice.value = tf("firstDay.download.notice");
 }
 
-onMounted(load);
+onMounted(() => {
+  doneToday.value = loadTodayProgress();
+  void load();
+});
 </script>
 
 <template>
@@ -229,8 +300,14 @@ onMounted(load);
             :aria-pressed="scenario === item.id"
             @click="scenario = item.id; downloadNotice = ''"
           >
-            <strong>{{ tf(item.titleKey) }}</strong>
-            <span>{{ tf(item.descKey) }}</span>
+            <span class="fd-scene-icon" :class="`is-${item.tone}`" aria-hidden="true">
+              <AppIcon :name="item.icon" :size="22" />
+            </span>
+            <span class="fd-scene-copy">
+              <strong>{{ tf(item.titleKey) }}</strong>
+              <span>{{ tf(item.descKey) }}</span>
+            </span>
+            <AppIcon class="fd-scene-arrow" name="chevron-right" :size="16" />
           </button>
         </div>
       </fieldset>
@@ -242,6 +319,7 @@ onMounted(load);
             {{ tf("firstDay.summary.title", { holder: plan.holderName || tf("firstDay.summary.holderFallback") }) }}
           </h2>
         </div>
+        <img class="fd-summary-art" src="/illustrations/first-day-family.webp" alt="" width="512" height="384" loading="lazy" />
         <div class="fd-stats">
           <div class="fd-stat">
             <span>{{ tf("firstDay.stat.contacts") }}</span>
@@ -284,16 +362,21 @@ onMounted(load);
             class="fd-contact"
             :class="{ 'is-primary': contact.isPrimary, 'is-missing': contact.missingContact }"
           >
-            <div class="fd-contact-head">
-              <strong>{{ contact.name || "—" }}</strong>
-              <span v-if="contact.isPrimary" class="fd-chip is-primary">{{ tf("firstDay.contacts.primary") }}</span>
-              <span v-else class="fd-chip">{{ tf("firstDay.contacts.other") }}</span>
+            <div class="fd-contact-top">
+              <span class="fd-contact-avatar" :class="{ 'is-primary': contact.isPrimary }" aria-hidden="true">{{ contactInitial(contact.name) }}</span>
+              <div class="fd-contact-body">
+                <div class="fd-contact-head">
+                  <strong>{{ contact.name || "—" }}</strong>
+                  <span v-if="contact.isPrimary" class="fd-chip is-primary">{{ tf("firstDay.contacts.primary") }}</span>
+                  <span v-else class="fd-chip">{{ tf("firstDay.contacts.other") }}</span>
+                </div>
+                <p v-if="contact.phone"><AppIcon name="phone" :size="14" /><span>电话</span><a class="fd-phone-link" :href="`tel:${contact.phone}`">{{ contact.phone }}</a></p>
+                <p v-else class="is-missing-text"><AppIcon name="phone" :size="14" /><span>电话</span>{{ tf("firstDay.contacts.noPhone") }}</p>
+                <p v-if="contact.email"><AppIcon name="mail" :size="14" /><span>邮箱</span>{{ contact.email }}</p>
+                <p v-else class="is-missing-text"><AppIcon name="mail" :size="14" /><span>邮箱</span>{{ tf("firstDay.contacts.noEmail") }}</p>
+                <p v-if="contact.missingContact" class="fd-missing-note">{{ tf("firstDay.contacts.missingContact") }}</p>
+              </div>
             </div>
-            <p v-if="contact.phone"><span>电话</span>{{ contact.phone }}</p>
-            <p v-else class="is-missing-text"><span>电话</span>{{ tf("firstDay.contacts.noPhone") }}</p>
-            <p v-if="contact.email"><span>邮箱</span>{{ contact.email }}</p>
-            <p v-else class="is-missing-text"><span>邮箱</span>{{ tf("firstDay.contacts.noEmail") }}</p>
-            <p v-if="contact.missingContact" class="fd-missing-note">{{ tf("firstDay.contacts.missingContact") }}</p>
           </article>
         </div>
       </section>
@@ -313,6 +396,7 @@ onMounted(load);
         <ol v-else class="fd-assets">
           <li v-for="(item, index) in plan.topAssets" :key="item.asset.id" class="fd-asset">
             <div class="fd-asset-head">
+              <span class="fd-asset-icon" aria-hidden="true"><AppIcon :name="assetIcon(item.asset.kind)" :size="20" /></span>
               <div class="fd-asset-title">
                 <span class="fd-rank">{{ String(index + 1).padStart(2, "0") }}</span>
                 <h3>{{ item.asset.name }}</h3>
@@ -325,13 +409,13 @@ onMounted(load);
             </div>
             <dl class="fd-facts">
               <div>
-                <dt>{{ tf("firstDay.assets.beneficiary") }}</dt>
+                <dt><AppIcon name="users" :size="13" />{{ tf("firstDay.assets.beneficiary") }}</dt>
                 <dd :class="{ 'is-missing-text': !item.asset.beneficiary.trim() }">
                   {{ item.asset.beneficiary.trim() || tf("firstDay.assets.beneficiaryMissing") }}
                 </dd>
               </div>
               <div>
-                <dt>{{ tf("firstDay.assets.credential") }}</dt>
+                <dt><AppIcon name="pin" :size="13" />{{ tf("firstDay.assets.credential") }}</dt>
                 <dd :class="{ 'is-missing-text': !item.credentialKnown }">
                   {{ item.credentialKnown ? item.asset.credentialLocation : tf("firstDay.assets.credentialMissing") }}
                 </dd>
@@ -385,11 +469,26 @@ onMounted(load);
       </section>
 
       <section class="fd-section fd-today" aria-labelledby="fd-today-title">
-        <h2 id="fd-today-title">{{ tf("firstDay.today.title") }}</h2>
+        <div class="fd-today-head">
+          <h2 id="fd-today-title">{{ tf("firstDay.today.title") }}</h2>
+          <span v-if="todayDoneCount" class="fd-today-progress">
+            <AppIcon name="check" :size="13" />{{ tf("firstDay.today.progress", { done: todayDoneCount, total: todaySteps.length }) }}
+          </span>
+        </div>
         <ol class="fd-steps">
-          <li v-for="(step, index) in todaySteps" :key="index">
-            <span class="fd-step-num">{{ index + 1 }}</span>
-            <span>{{ step }}</span>
+          <li v-for="(step, index) in todaySteps" :key="index" :class="{ 'is-done': isTodayDone(index) }">
+            <button
+              type="button"
+              class="fd-step-toggle"
+              :aria-pressed="isTodayDone(index)"
+              @click="toggleTodayStep(index)"
+            >
+              <span class="fd-step-num">
+                <AppIcon v-if="isTodayDone(index)" name="check" :size="14" />
+                <template v-else>{{ index + 1 }}</template>
+              </span>
+              <span class="fd-step-text">{{ step }}</span>
+            </button>
           </li>
         </ol>
       </section>
@@ -543,9 +642,9 @@ onMounted(load);
 
 .fd-scene {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 15px 16px;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 13px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -557,13 +656,47 @@ onMounted(load);
 }
 
 .fd-scene strong {
-  font-size: 16px;
+  font-size: 15.5px;
 }
 
-.fd-scene span {
+.fd-scene .fd-scene-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fd-scene .fd-scene-copy span {
   color: var(--muted-strong);
-  font-size: 13.5px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.fd-scene .fd-scene-icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  place-items: center;
+}
+
+.fd-scene .fd-scene-icon.is-sage {
+  background: var(--sage-soft);
+  color: var(--sage);
+}
+
+.fd-scene .fd-scene-icon.is-amber {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.fd-scene .fd-scene-arrow {
+  flex-shrink: 0;
+  color: var(--line-strong);
 }
 
 .fd-scene.active {
@@ -579,8 +712,8 @@ onMounted(load);
 
 .fd-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 132px minmax(0, 1.05fr);
+  gap: 18px;
   align-items: center;
   margin-top: 18px;
   padding: clamp(20px, 2.4vw, 30px);
@@ -603,6 +736,16 @@ onMounted(load);
   font-size: clamp(26px, 3vw, 36px);
   line-height: 1.25;
   font-weight: 500;
+}
+
+.fd-summary-art {
+  display: block;
+  width: 132px;
+  height: 108px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface-soft);
 }
 
 .fd-stats {
@@ -715,10 +858,39 @@ onMounted(load);
 }
 
 .fd-contact {
-  padding: 15px 16px;
+  padding: 13px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface-soft);
+}
+
+.fd-contact-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.fd-contact-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.fd-contact-avatar {
+  display: grid;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--surface-strong);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  place-items: center;
+}
+
+.fd-contact-avatar.is-primary {
+  background: var(--accent);
+  color: var(--surface);
 }
 
 .fd-contact.is-primary {
@@ -761,7 +933,9 @@ onMounted(load);
 
 .fd-contact p {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
   margin: 4px 0 0;
   color: var(--ink);
   font-size: 14px;
@@ -769,9 +943,21 @@ onMounted(load);
   word-break: break-word;
 }
 
+.fd-contact p :deep(svg) {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
 .fd-contact p span {
   flex-shrink: 0;
   color: var(--muted-strong);
+}
+
+.fd-phone-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 2px;
 }
 
 .fd-contact p.is-missing-text,
@@ -804,8 +990,18 @@ onMounted(load);
 .fd-asset-head {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+}
+
+.fd-asset-icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  place-items: center;
 }
 
 .fd-asset-title {
@@ -833,6 +1029,7 @@ onMounted(load);
 }
 
 .fd-open-asset {
+  margin-left: auto;
   flex-shrink: 0;
   color: var(--accent-strong);
   font-size: 13px;
@@ -863,6 +1060,9 @@ onMounted(load);
 }
 
 .fd-facts dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   color: var(--muted-strong);
   font-size: 12.5px;
 }
@@ -1015,17 +1215,58 @@ onMounted(load);
   list-style: none;
 }
 
-.fd-steps li {
+.fd-today-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  padding: 11px 14px;
+}
+
+.fd-today-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--sage-soft);
+  color: var(--sage);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.fd-steps li {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-soft);
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.fd-steps li.is-done {
+  border-color: color-mix(in srgb, var(--sage) 38%, var(--line));
+  background: var(--sage-soft);
+}
+
+.fd-step-toggle {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--ink);
+  font: inherit;
   font-size: 15px;
   line-height: 1.65;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fd-step-toggle:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
 }
 
 .fd-step-num {
@@ -1041,6 +1282,18 @@ onMounted(load);
   font-family: var(--font-display);
   font-size: 14px;
   font-weight: 600;
+}
+
+.fd-steps li.is-done .fd-step-num {
+  background: var(--sage);
+}
+
+.fd-steps li.is-done .fd-step-text {
+  color: var(--muted-strong);
+}
+
+.fd-step-text {
+  min-width: 0;
 }
 
 .fd-proc-notice {
@@ -1329,4 +1582,29 @@ onMounted(load);
     flex-direction: column;
   }
 }
+
+@media (max-width: 980px) {
+  .fd-summary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .fd-summary-art {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .fd-scene .fd-scene-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+  }
+
+  .fd-asset-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+}
+
 </style>

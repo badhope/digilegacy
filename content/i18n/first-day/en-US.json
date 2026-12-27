@@ -100,5 +100,6 @@
   "firstDay.stat.procedures": "Official paths",
   "firstDay.assets.policyAliveNote": "The person is alive: do not use inheritance or account-closing steps. Use the official paths below for medical settlement, bank/payment safety and the phone number.",
   "firstDay.procedures.nextReview": "Next review",
-  "firstDay.procedures.details": "Steps & materials"
+  "firstDay.procedures.details": "Steps & materials",
+  "firstDay.today.progress": "{done}/{total} done"
 }

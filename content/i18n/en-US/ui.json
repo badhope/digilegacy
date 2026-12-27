@@ -886,5 +886,18 @@
   "handoff.rules.firstOpen": "First open within 90 days",
   "handoff.rules.idle": "Expires after 30 idle days",
   "handoff.rules.readonly": "Read-only · zero script",
-  "handoff.details.summary": "Link rules & privacy boundary"
+  "handoff.details.summary": "Link rules & privacy boundary",
+  "deliverables.generateAll": "Generate all",
+  "deliverables.generatingAll": "Generating all…",
+  "deliverables.localTag": "On-device · printable",
+  "handoff.chain.label": "Family claim chain",
+  "handoff.chain.trigger": "Trigger chain",
+  "handoff.chain.gate": "Read-only claim page",
+  "handoff.chain.family": "Family opens",
+  "handoff.chain.triggerOn": "Enabled",
+  "handoff.chain.triggerOff": "Needs setup",
+  "handoff.chain.triggerReleased": "Released to final stage",
+  "handoff.chain.gateOn": "Passcode · zero script",
+  "handoff.chain.gateOff": "Zero script · read-only",
+  "handoff.chain.familyNote": "No sign-up · auto-expires"
 }

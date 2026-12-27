@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
@@ -15,11 +15,55 @@ import {
   procedureProvenanceTone,
   type ProcedureCategory,
 } from "./catalog";
+import type { IconName } from "@/shared/icons/paths";
+import {
+  loadProcedureProgress,
+  procedureDoneCount,
+  saveProcedureProgress,
+  toggleProcedureStep,
+  type ProcedureProgressMap,
+} from "./progress";
+
+const categoryIcons: Record<ProcedureCategory | "all", IconName> = {
+  all: "list",
+  government: "building",
+  finance: "bank",
+  platform: "phone",
+  legal: "scale",
+  funeral: "leaf",
+};
 
 const router = useRouter();
 const category = ref<ProcedureCategory | "all">("all");
 const filtered = computed(() => proceduresByCategory(category.value));
 const expanded = ref<string>(PROCEDURES[0]?.id ?? "");
+const doneSteps = ref<ProcedureProgressMap>({});
+
+onMounted(() => {
+  doneSteps.value = loadProcedureProgress(typeof window === "undefined" ? null : window.localStorage);
+});
+
+function isStepDone(id: string, index: number) {
+  return (doneSteps.value[id] ?? []).includes(index);
+}
+
+function doneCount(item: { id: string; steps: string[] }) {
+  return procedureDoneCount(doneSteps.value, item.id, item.steps.length);
+}
+
+function toggleStep(id: string, index: number) {
+  const stepCount = PROCEDURES.find((item) => item.id === id)?.steps.length ?? 0;
+  const updated = toggleProcedureStep(doneSteps.value, id, index, stepCount);
+  doneSteps.value = updated;
+  saveProcedureProgress(typeof window === "undefined" ? null : window.localStorage, updated);
+}
+
+function clearProgress(id: string) {
+  const updated = { ...doneSteps.value };
+  delete updated[id];
+  doneSteps.value = updated;
+  saveProcedureProgress(typeof window === "undefined" ? null : window.localStorage, updated);
+}
 
 function toggle(id: string) {
   expanded.value = expanded.value === id ? "" : id;
@@ -49,6 +93,18 @@ function printPage() {
       </template>
     </PageHeader>
 
+    <section class="proc-guide" aria-label="怎么使用官方办理路径">
+      <img class="proc-guide-art" src="/illustrations/procedures-court.webp" alt="" width="512" height="384" />
+      <div class="proc-guide-copy">
+        <div class="proc-guide-kicker"><AppIcon name="route" :size="15" />三步找到对的门</div>
+        <ol class="proc-guide-steps">
+          <li><span>1</span><div><strong>先确认场景</strong><small>人在世走生前应急，身故才走继承</small></div></li>
+          <li><span>2</span><div><strong>选对办理口</strong><small>政务、金融、通信、公证各走各的官方入口</small></div></li>
+          <li><span>3</span><div><strong>带齐材料再出发</strong><small>出发前拨官方电话确认材料与窗口</small></div></li>
+        </ol>
+      </div>
+    </section>
+
     <section class="proc-notice" aria-label="边界说明">
       <div>
         <strong>只索引官方渠道：</strong>不卖殡葬套餐、不做收费代办、不接商业“一条龙”；出发前请拨官方电话确认材料。
@@ -67,6 +123,7 @@ function printPage() {
           :aria-pressed="category === item.id"
           @click="category = item.id"
         >
+          <AppIcon :name="categoryIcons[item.id]" :size="15" />
           {{ item.label }}
         </button>
       </div>
@@ -79,6 +136,9 @@ function printPage() {
     <div class="proc-list">
       <article v-for="item in filtered" :key="item.id" class="proc-card" :class="{ 'is-open': expanded === item.id }">
         <header class="proc-card-head">
+          <span class="proc-tile" :class="`is-${item.category}`" aria-hidden="true">
+            <AppIcon :name="categoryIcons[item.category]" :size="20" />
+          </span>
           <div class="proc-heading">
             <div class="proc-title-row">
               <span class="proc-chip">{{ procedureCategoryLabel(item.category) }}</span>
@@ -88,6 +148,7 @@ function printPage() {
             <p class="proc-summary">{{ item.summary }}</p>
           </div>
           <div class="proc-head-actions">
+            <span v-if="doneCount(item)" class="proc-progress-chip"><AppIcon name="check" :size="12" />{{ doneCount(item) }}/{{ item.steps.length }} 已办</span>
             <StatusPill :tone="procedureProvenanceTone(item.provenance)" :label="procedureProvenanceLabel(item.provenance)" />
             <button
               type="button"
@@ -97,6 +158,7 @@ function printPage() {
               @click="toggle(item.id)"
             >
               {{ expanded === item.id ? "收起" : "展开步骤" }}
+              <AppIcon :name="expanded === item.id ? 'chevron-down' : 'chevron-right'" :size="14" />
             </button>
           </div>
         </header>
@@ -104,35 +166,49 @@ function printPage() {
         <div v-show="expanded === item.id" :id="`proc-details-${item.id}`" class="proc-details">
         <div class="proc-grid">
           <div class="proc-main">
-            <h3>先做这几步</h3>
+            <h3><AppIcon name="route" :size="15" />先做这几步</h3>
             <ol class="proc-steps">
               <li v-for="(step, index) in item.steps" :key="index">
-                <span class="proc-step-num">{{ index + 1 }}</span>
-                <span>{{ step }}</span>
+                <button
+                  type="button"
+                  class="proc-step"
+                  :class="{ 'is-done': isStepDone(item.id, index) }"
+                  :aria-pressed="isStepDone(item.id, index)"
+                  @click="toggleStep(item.id, index)"
+                >
+                  <span class="proc-step-num">
+                    <AppIcon v-if="isStepDone(item.id, index)" name="check" :size="13" />
+                    <template v-else>{{ index + 1 }}</template>
+                  </span>
+                  <span class="proc-step-text">{{ step }}</span>
+                </button>
               </li>
             </ol>
-            <h3>可能需要带</h3>
-            <p class="proc-materials">{{ item.materials }}</p>
+            <div class="proc-materials-head">
+              <h3><AppIcon name="folder" :size="15" />可能需要带</h3>
+              <button v-if="doneCount(item)" type="button" class="proc-clear" @click="clearProgress(item.id)">清空进度</button>
+            </div>
+            <p class="proc-materials"><AppIcon name="file" :size="15" /><span>{{ item.materials }}</span></p>
           </div>
           <aside class="proc-side">
             <div class="proc-fact">
-              <span>去哪办</span>
+              <span><AppIcon name="pin" :size="14" />去哪办</span>
               <strong>{{ item.officialEntry }}</strong>
             </div>
             <div class="proc-fact">
-              <span>官方电话</span>
+              <span><AppIcon name="phone" :size="14" />官方电话</span>
               <strong>{{ item.hotline }}</strong>
             </div>
             <div class="proc-fact">
-              <span>核对日期</span>
+              <span><AppIcon name="calendar" :size="14" />核对日期</span>
               <strong>{{ item.verifiedAt }}</strong>
             </div>
             <div class="proc-fact">
-              <span>下次复核</span>
+              <span><AppIcon name="clock" :size="14" />下次复核</span>
               <strong>{{ item.nextReviewAt }}</strong>
             </div>
             <div class="proc-sources">
-              <span>官方来源</span>
+              <span><AppIcon name="link" :size="14" />官方来源</span>
               <a
                 v-for="source in item.sources"
                 :key="source.url"
@@ -165,6 +241,83 @@ function printPage() {
   width: min(100%, 1080px);
   margin: 0 auto;
   padding-bottom: 28px;
+}
+
+.proc-guide {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(120deg, var(--surface) 0%, color-mix(in srgb, var(--accent-soft) 55%, var(--surface)) 100%);
+  box-shadow: var(--shadow-sm);
+}
+
+.proc-guide-art {
+  display: block;
+  width: 148px;
+  height: 112px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+
+.proc-guide-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.proc-guide-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proc-guide-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.proc-guide-steps li > span {
+  display: grid;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+  place-items: center;
+}
+
+.proc-guide-steps strong {
+  display: block;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.proc-guide-steps small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .proc-notice {
@@ -214,6 +367,9 @@ function printPage() {
 }
 
 .proc-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 36px;
   padding: 0 14px;
   border: 1px solid var(--line);
@@ -290,7 +446,57 @@ function printPage() {
 }
 
 .proc-heading {
+  flex: 1;
   min-width: 0;
+}
+
+.proc-tile {
+  display: grid;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  place-items: center;
+}
+
+.proc-tile.is-government {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.proc-tile.is-finance {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.proc-tile.is-platform {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.proc-tile.is-legal {
+  background: var(--clay-soft);
+  color: var(--clay);
+}
+
+.proc-tile.is-funeral {
+  background: var(--sage-soft);
+  color: var(--sage);
+}
+
+.proc-progress-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--sage-soft);
+  color: var(--sage);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .proc-head-actions {
@@ -301,8 +507,11 @@ function printPage() {
 }
 
 .proc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   height: 34px;
-  padding: 0 13px;
+  padding: 0 11px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
@@ -347,6 +556,9 @@ function printPage() {
 }
 
 .proc-main h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 14px 0 0;
   color: var(--muted-strong);
   font-size: 13px;
@@ -354,28 +566,84 @@ function printPage() {
   letter-spacing: 0.04em;
 }
 
+.proc-materials-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.proc-materials-head h3 {
+  margin: 0;
+}
+
+.proc-clear {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.proc-clear:hover {
+  color: var(--accent-strong);
+}
+
 .proc-main h3:first-child {
   margin-top: 0;
 }
 
 .proc-steps {
+  position: relative;
   display: grid;
   gap: 8px;
-  margin: 8px 0 0;
+  margin: 9px 0 0;
   padding: 0;
   list-style: none;
 }
 
+.proc-steps::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 12px;
+  width: 1.5px;
+  background: var(--line-strong);
+}
+
 .proc-steps li {
+  position: relative;
+}
+
+.proc-step {
   display: flex;
+  width: 100%;
   align-items: flex-start;
   gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
+  font: inherit;
   font-size: 14.5px;
   line-height: 1.65;
+  text-align: left;
+  cursor: pointer;
+}
+
+.proc-step:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
 }
 
 .proc-step-num {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -388,9 +656,22 @@ function printPage() {
   color: var(--accent-strong);
   font-size: 13px;
   font-weight: 700;
+  box-shadow: 0 0 0 4px var(--surface);
+}
+
+.proc-step.is-done .proc-step-num {
+  background: var(--sage);
+  color: var(--surface);
+}
+
+.proc-step.is-done .proc-step-text {
+  color: var(--muted);
 }
 
 .proc-materials {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 8px 0 0;
   padding: 10px 12px;
   border: 1px solid var(--line);
@@ -399,6 +680,12 @@ function printPage() {
   color: var(--ink);
   font-size: 14px;
   line-height: 1.65;
+}
+
+.proc-materials :deep(svg) {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--muted);
 }
 
 .proc-side {
@@ -413,7 +700,9 @@ function printPage() {
 
 .proc-fact span,
 .proc-sources span {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   margin-bottom: 2px;
   color: var(--muted-strong);
   font-size: 12.5px;
@@ -474,6 +763,26 @@ function printPage() {
 }
 
 @media (max-width: 760px) {
+  .proc-guide {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .proc-guide-art {
+    width: 92px;
+    height: 92px;
+  }
+
+  .proc-guide-steps {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .proc-guide-steps small {
+    display: none;
+  }
+
   .proc-grid {
     grid-template-columns: 1fr;
   }
@@ -484,15 +793,29 @@ function printPage() {
 
   .proc-head-actions {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .proc-tile {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
   }
 }
 
 @media print {
+  .proc-guide,
   .proc-toolbar,
   .proc-boundary,
-  .proc-toggle {
+  .proc-toggle,
+  .proc-clear,
+  .proc-progress-chip {
     display: none;
+  }
+
+  .proc-step.is-done .proc-step-text {
+    color: var(--ink);
   }
 
   .proc-details {

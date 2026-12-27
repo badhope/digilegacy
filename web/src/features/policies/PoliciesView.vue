@@ -218,6 +218,35 @@ function splitList(value: string): string[] {
     .map((item) => item.trim())
     .filter(Boolean);
 }
+
+function splitSteps(value: string | undefined): string[] {
+  if (!value) return [];
+  return value
+    .split(/\n+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+const PLATFORM_TONES = ["green", "red", "amber", "blue", "clay", "purple", "teal", "slate"] as const;
+
+function platformTone(policy: Policy): string {
+  const seed = `${policy.name}${policy.category}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return PLATFORM_TONES[hash % PLATFORM_TONES.length];
+}
+
+function platformInitial(policy: Policy): string {
+  return policy.name.trim().slice(0, 1).toUpperCase() || "P";
+}
+
+function difficultyLevel(value: string | undefined): number {
+  if (!value) return 0;
+  if (/困难|高|复杂/.test(value)) return 3;
+  if (/中/.test(value)) return 2;
+  if (/低|易|简单/.test(value)) return 1;
+  return 0;
+}
 </script>
 
 <template>
@@ -344,7 +373,7 @@ function splitList(value: string): string[] {
     <template v-else>
       <section v-if="items.length" class="policy-summary" aria-labelledby="policy-summary-title">
         <div class="summary-copy">
-          <span class="summary-mark" aria-hidden="true"><AppIcon name="database" :size="22" /></span>
+          <img class="summary-art" src="/illustrations/policies-cards.webp" alt="" width="512" height="384" loading="lazy" />
           <h2 id="policy-summary-title">{{ tp("policies.overview.title") }}</h2>
           <p>{{ tp("policies.overview.note") }}</p>
           <div class="summary-figures">
@@ -385,6 +414,7 @@ function splitList(value: string): string[] {
             :class="{ active: selected?.id === policy.id }"
             @click="select(policy)"
           >
+            <span class="platform-tile" :class="`is-${platformTone(policy)}`" aria-hidden="true">{{ platformInitial(policy) }}</span>
             <span class="policy-row-main">
               <strong>{{ policy.name }}</strong>
               <span>{{ policy.category }} <span v-if="policy.subtype">· {{ policy.subtype }}</span></span>
@@ -422,7 +452,8 @@ function splitList(value: string): string[] {
           />
           <template v-else-if="selected">
             <div class="detail-head">
-              <div>
+              <span class="platform-tile is-lg" :class="`is-${platformTone(selected)}`" aria-hidden="true">{{ platformInitial(selected) }}</span>
+              <div class="detail-title">
                 <p class="detail-kicker">{{ selected.category }}<span v-if="selected.subtype"> · {{ selected.subtype }}</span></p>
                 <h2>{{ selected.name }}</h2>
                 <p v-if="selected.nameEn" class="detail-en">{{ selected.nameEn }}</p>
@@ -434,42 +465,65 @@ function splitList(value: string): string[] {
             </div>
 
             <div class="detail-meta">
-              <div><span>{{ tp("policies.difficulty") }}</span><strong>{{ selected.estimatedDifficulty || "—" }}</strong></div>
-              <div><span>{{ tp("policies.time") }}</span><strong>{{ selected.estimatedTimeDays || "—" }}</strong></div>
-              <div><span>{{ tp("policies.category") }}</span><strong>{{ selected.category }}</strong></div>
-              <div><span>{{ tp("policies.form") }}</span><strong>{{ selected.inheritable ? "✓" : "—" }}</strong></div>
+              <div class="detail-meta-tile">
+                <span class="detail-meta-label"><AppIcon name="route" :size="14" />{{ tp("policies.difficulty") }}</span>
+                <strong>
+                  {{ selected.estimatedDifficulty || "—" }}
+                  <span v-if="difficultyLevel(selected.estimatedDifficulty)" class="difficulty-bars" aria-hidden="true">
+                    <i v-for="bar in 3" :key="bar" :class="{ 'is-on': bar <= difficultyLevel(selected.estimatedDifficulty) }" />
+                  </span>
+                </strong>
+              </div>
+              <div class="detail-meta-tile">
+                <span class="detail-meta-label"><AppIcon name="clock" :size="14" />{{ tp("policies.time") }}</span>
+                <strong>{{ selected.estimatedTimeDays || "—" }}</strong>
+              </div>
+              <div class="detail-meta-tile">
+                <span class="detail-meta-label"><AppIcon name="folder" :size="14" />{{ tp("policies.category") }}</span>
+                <strong>{{ selected.category }}</strong>
+              </div>
+              <div class="detail-meta-tile">
+                <span class="detail-meta-label"><AppIcon name="file" :size="14" />{{ tp("policies.form") }}</span>
+                <strong><AppIcon v-if="selected.inheritable" name="check" :size="15" /><template v-if="selected.inheritable">✓</template><template v-else>—</template></strong>
+              </div>
             </div>
 
             <section class="detail-block">
-              <h3>{{ tp("policies.documents") }}</h3>
-              <ul v-if="splitList(selected.requiredDocuments).length" class="detail-list">
-                <li v-for="item in splitList(selected.requiredDocuments)" :key="item">{{ item }}</li>
+              <h3><AppIcon name="folder" :size="16" />{{ tp("policies.documents") }}</h3>
+              <ul v-if="splitList(selected.requiredDocuments).length" class="detail-list detail-chips">
+                <li v-for="item in splitList(selected.requiredDocuments)" :key="item"><AppIcon name="file" :size="13" />{{ item }}</li>
               </ul>
               <p v-else class="muted">—</p>
             </section>
 
             <section class="detail-block">
-              <h3>{{ tp("policies.process") }}</h3>
-              <p class="pre-line">{{ selected.processDescription || "—" }}</p>
+              <h3><AppIcon name="route" :size="16" />{{ tp("policies.process") }}</h3>
+              <ol v-if="splitSteps(selected.processDescription).length" class="detail-steps">
+                <li v-for="(step, index) in splitSteps(selected.processDescription)" :key="index">
+                  <span>{{ index + 1 }}</span>
+                  <p>{{ step }}</p>
+                </li>
+              </ol>
+              <p v-else class="muted">—</p>
             </section>
 
             <section class="detail-block" v-if="selected.notes">
-              <h3>{{ tp("policies.notes") }}</h3>
+              <h3><AppIcon name="info" :size="16" />{{ tp("policies.notes") }}</h3>
               <p class="pre-line">{{ selected.notes }}</p>
             </section>
 
             <section class="detail-block" v-if="selected.riskWarnings">
-              <h3>{{ tp("policies.risk") }}</h3>
+              <h3><AppIcon name="alert" :size="16" />{{ tp("policies.risk") }}</h3>
               <p class="pre-line risk">{{ selected.riskWarnings }}</p>
             </section>
 
             <section class="detail-block" v-if="selected.monetizationPath">
-              <h3>{{ tp("policies.monetization") }}</h3>
+              <h3><AppIcon name="sparkle" :size="16" />{{ tp("policies.monetization") }}</h3>
               <p class="pre-line">{{ selected.monetizationPath }}</p>
             </section>
 
             <section class="detail-block source-block">
-              <h3>{{ tp("policies.source") }}</h3>
+              <h3><AppIcon name="shield" :size="16" />{{ tp("policies.source") }}</h3>
               <p>{{ tp(`policies.provenance.${selected.provenance.status}`) }} · {{ selected.dataSource || selected.provenance.note }}</p>
               <div class="source-actions">
                 <a
@@ -777,16 +831,46 @@ function splitList(value: string): string[] {
   gap: 5px;
 }
 
-.summary-mark {
-  display: grid;
-  width: 42px;
-  height: 42px;
+.summary-art {
+  display: block;
+  width: 92px;
+  height: 74px;
   margin-bottom: 4px;
-  border-radius: 50%;
-  background: var(--info-soft);
-  color: var(--info);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-soft);
+  object-fit: cover;
+}
+
+.platform-tile {
+  display: grid;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: #445a70;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
   place-items: center;
 }
+
+.platform-tile.is-lg {
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  font-size: 21px;
+}
+
+.platform-tile.is-green { background: #4b8b6b; }
+.platform-tile.is-red { background: #b85a4a; }
+.platform-tile.is-amber { background: #a87838; }
+.platform-tile.is-blue { background: #3c6a94; }
+.platform-tile.is-clay { background: #9a5e3e; }
+.platform-tile.is-purple { background: #6f5c8e; }
+.platform-tile.is-teal { background: #377a7a; }
+.platform-tile.is-slate { background: #445a70; }
 
 .summary-copy h2 {
   font-family: var(--font-display);
@@ -962,6 +1046,11 @@ function splitList(value: string): string[] {
   gap: 14px;
 }
 
+.detail-title {
+  flex: 1;
+  min-width: 0;
+}
+
 .detail-kicker {
   margin: 0 0 6px;
   color: var(--muted);
@@ -985,29 +1074,53 @@ function splitList(value: string): string[] {
 .detail-meta {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 9px;
   margin: 20px 0;
 }
 
-.detail-meta div {
-  padding: 12px 14px;
+.detail-meta-tile {
+  min-height: 76px;
+  padding: 11px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: 12px;
   background: var(--surface-soft);
 }
 
-.detail-meta span {
-  display: block;
+.detail-meta-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   margin-bottom: 5px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .detail-meta strong {
-  font-size: 16px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1.35;
 }
+
+.difficulty-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.difficulty-bars i {
+  display: block;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.difficulty-bars i:nth-child(1) { height: 7px; }
+.difficulty-bars i:nth-child(2) { height: 10px; }
+.difficulty-bars i:nth-child(3) { height: 13px; }
+.difficulty-bars i.is-on { background: var(--clay); }
 
 .detail-block {
   padding: 18px 0;
@@ -1015,10 +1128,74 @@ function splitList(value: string): string[] {
 }
 
 .detail-block h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0 0 8px;
   font-family: var(--font-display);
   font-size: 20px;
   font-weight: 500;
+}
+
+.detail-block h3 :deep(svg) {
+  color: var(--muted);
+}
+
+.detail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-left: 0;
+  list-style: none;
+}
+
+.detail-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.detail-steps {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.detail-steps li > span {
+  display: grid;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 700;
+  place-items: center;
+}
+
+.detail-steps p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14.5px;
+  line-height: 1.7;
 }
 
 .detail-block p,
@@ -1287,4 +1464,31 @@ function splitList(value: string): string[] {
     white-space: normal;
   }
 }
+
+@media (max-width: 640px) {
+  .platform-tile {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    font-size: 13px;
+  }
+
+  .platform-tile.is-lg {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    font-size: 18px;
+  }
+
+  .summary-art {
+    width: 74px;
+    height: 60px;
+  }
+
+  .detail-meta-tile {
+    min-height: 66px;
+    padding: 9px 10px;
+  }
+}
+
 </style>

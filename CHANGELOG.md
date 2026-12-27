@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.0.54] - 2026-12-27
+
+### Added
+
+- **Illustrated, 3D-rich visual layer.** Added 26 shared inline line icons (`phone`, `mail`, `pin`, `folder`, `calendar`, `route`, `download`, `key`, `link`, `wallet`, `home`, `heart`, `bank`, `building`, `users`, `message`, `leaf`, `scale`, `list`, `printer`, `sparkle`, `chevron-down`, `hospital`, `box`, `layers`, `cloud`) to `web/src/shared/icons/paths.ts`, and five 3D-style WebP scene illustrations (about 100 KB total) under `web/public/illustrations/` — handoff hero, government-hall court, first-day family, policy cards and handoff envelope. The overview hero, procedures guide strip, first-day summary, policies summary and deliverables lead strip now show them, with a subtle hover tilt that respects `prefers-reduced-motion`.
+- **Procedures becomes a usable checklist.** `/procedures` opens with a three-step guide strip ("confirm scenario → choose channel → prepare materials"), category filter chips with icons, and colored category icon tiles on every path card. Expanding a path shows a vertical step rail whose steps can be ticked off; progress is saved locally per path (`digilegacy.procedureProgress.v1`), summarized as a "x/y 已办" pill and can be cleared. Step normalization lives in `web/src/features/procedures/progress.ts` with three unit tests.
+- **First-day path gets a persistent today checklist and direct actions.** Scenario cards use tone icon tiles; the summary embeds the family illustration; contacts show initial avatars, icon lines and real `tel:` links; assets show kind icons and icon-labelled facts. The five "do today" steps are now checkable per scenario, saved in `digilegacy.firstDayProgress.v1` and summarized as "已完成 x/5".
+- **Policy library reads like an index, not a text dump.** Platform rows get eight-tone initial tiles; the summary carries the policy-cards illustration; the detail pane opens with a 50 px platform badge and four icon metric tiles (difficulty with a three-bar meter, estimated time, category, inheritance form); required materials become file chips and procedures are split into numbered steps.
+- **Deliverables: one-click generate all + visible handoff chain.** Kind cards use per-kind colored icon tiles plus HTML / local-generated / printable tags; the lead strip shows the handoff envelope illustration. A new **Generate all deliverables** button runs the five exports in sequence and skips already-succeeded ones. The handoff section now shows a three-step chain — trigger chain → read-only family claim page → family opens — with live state for released / trigger-enabled / passcode-enabled.
+
+### Changed
+
+- **Bundle budgets re-baselined for the visual layer.** Entry limit stays 152 KB (actual 147.53); route limit 44→45 KB (FirstDayView 44.17); total JS gzip 204→207 (205.55), CSS 42→44 (43.52), all gzip 245→251 (249.08). The five illustrations are static assets outside the gzip bundle budget.
+- No API, contract, schema or CLI/MCP change: still 69 commands / 23 tools / 91 schemas / 21 error codes, schema v22 / 34 tables.
+
+### Verified
+
+- `./tools/verify.sh` exits 0 after the budget update: **245 Rust + 152 Web tests (28 files)**, strict unused check clean; budgets OK.
+- Real Chromium against the 0.0.54 server on 1440×1000 and 390×844: five routes show loaded illustrations (`naturalWidth > 0`), zero horizontal overflow, zero console/page errors; live smoke **24/24 routes PASS** with axe 0 violations; passcode flow PASS. Evidence: `visual-0.0.54-2026-12-27.json`, `interaction-0.0.54-2026-12-27.json`, `live-browser-0.0.54-2026-12-27.json`, `passcode-0.0.54-2026-12-27.json`; screenshots `docs/assets/screenshots/0.0.54/`.
+- Interaction checks: ticking a procedure step → `1/3 已办`, survives reload, clears; first-day checklist → `已完成 1/5`, survives reload, `tel:13800000001` link present; policies 21 platform tiles / 4 detail metric tiles / 1 difficulty meter; deliverables chain 3 steps, one-click generate-all produced **5 downloadable files within 1 s**.
+- Visual regression baseline refreshed to 0.0.54; 9/9 shots pass (largest change 0.002%, overview-dark; the rest 0.000%).
+- Packages rebuilt: Linux tar.gz (`0ebb0e7ce3fdc3248a07fef68d638cb1953ac9bc23e7918291b694346bded135`, 19 MB), Windows portable zip (`40670b19f3c1c12c37ce1079e52b5bf8f67aa5815000c68fb4da28858c82bcc0`, 24 MB), Android APK versionCode 54 (`bbd525b1f28413bf1784e1a94f83c16159483775552188664741fe2cc681d1a8`, 7.3 MB, v2/v3 signatures verified). Windows 0.0.54 exe ran in Wine 12: health 0.0.54 / 69 contracts / schema 22 / 34 tables, live smoke 24/24 PASS with axe 0, passcode flow PASS (`windows054-wine-live-2026-12-27.json`, `windows054-wine-passcode-2026-12-27.json`). Android remains build/sign/static verified only (no device or emulator in this environment); Wine does not cover native Windows double-click, SmartScreen or code signing.
+
+### Boundary
+
+- Local checklists are browser-local conveniences only; they are not synced to the vault, not part of the audit trail and not legal proof of completion. The illustrations are generated 3D-style artwork, not screenshots of real government systems or platform pages.
+
 ## [0.0.53] - 2026-12-27
 
 ### Changed

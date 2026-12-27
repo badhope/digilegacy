@@ -153,6 +153,18 @@ textarea {
   background: var(--line);
 }
 
+img[src^="/illustrations/"] {
+  transform-origin: 50% 65%;
+  transition:
+    transform var(--normal) var(--ease),
+    box-shadow var(--normal) var(--ease);
+}
+
+img[src^="/illustrations/"]:hover {
+  transform: translateY(-2px) perspective(720px) rotateY(-4deg) rotateX(1.5deg);
+  box-shadow: var(--shadow-md);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -161,5 +173,9 @@ textarea {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  img[src^="/illustrations/"] {
+    transform: none !important;
   }
 }
