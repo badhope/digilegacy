@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="DigiLegacy">
+  <rect width="512" height="512" rx="112" fill="#1e241f"/>
+  <path d="M256 92L388 142V258c0 82-54 136-132 166-78-30-132-84-132-166V142z" fill="none" stroke="#f4f2ec" stroke-width="22" stroke-linejoin="round"/>
+  <circle cx="256" cy="232" r="30" fill="#f4f2ec"/>
+  <path d="M256 252v78" stroke="#f4f2ec" stroke-width="24" stroke-linecap="round"/>
+  <path d="M232 326h48" stroke="#f4f2ec" stroke-width="18" stroke-linecap="round"/>
+</svg>

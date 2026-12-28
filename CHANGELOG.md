@@ -7,6 +7,10 @@
 - **Bulk add is paged and keeps the import action in reach.** `/assets/discover` now shows 12 suggestions per page on desktop and 8 on phones with a “Show remaining N suggestions” button; items available to add are sorted before items already in the library, so the first page is not blocked by locked cards. Selecting any item opens a sticky selection bar under the top bar (selected count, Clear, Import N items, inline error) while the full chip tray stays at the bottom; the permanently disabled “Import 0 items” footer is gone. Search/category changes reset paging, and the empty state resets both search and category. Initial mobile page height drops from 2,876 px to 1,315 px.
 - **Settings → Connections puts the task first.** The saved-connection list with its “Connections” heading, Add connection and Refresh actions now sits at the top of the card; the local-model compatibility panel and the connection hand-off guide follow below instead of pushing the connection list past 2,000 px of introductory content.
 
+### Documentation
+
+- **README rewritten around the brand and product.** `README.md` and `README.zh-CN.md` were reduced from a 260-line changelog dump to a 122-line landing page: generated README banners in `docs/assets/brand/`, version/license/stack badges, six fresh 0.0.62 screenshots, six core capabilities, the current 0.0.62 install commands, security boundaries, a compact verification summary and repository layout. Version history now lives in `CHANGELOG.md`.
+
 ### Verified
 
 - `./tools/verify.sh` exits 0: **263 Rust + 161 Web tests (30 files)**, strict fmt/clippy, contracts 74/23/97/21, browser gate PASS (15 routes, WebGL, fallbacks, backup import, passcode throttle, keyless local-model E2E, mobile Agent entry), budget PASS (entry 155.47/156, JS gzip 239.77/240, CSS gzip 50.78/51, total 290.55/291 KB).
