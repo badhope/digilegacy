@@ -23,6 +23,8 @@ const selected = ref<DiscoverySuggestion[]>([]);
 const submitting = ref(false);
 const submitError = ref("");
 const result = ref<BulkCreateResult | null>(null);
+const pageSize = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 720px)").matches ? 8 : 12;
+const visibleCount = ref(pageSize);
 
 const loadDiscovery = () =>
   platformClient.discoverAssets({
@@ -31,13 +33,23 @@ const loadDiscovery = () =>
   });
 const { data, loading, error, reload } = useResource(loadDiscovery);
 let timer: ReturnType<typeof setTimeout> | undefined;
-watch(activeCategory, () => reload());
+watch(activeCategory, () => {
+  visibleCount.value = pageSize;
+  reload();
+});
 watch(query, () => {
+  visibleCount.value = pageSize;
+  submitError.value = "";
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => reload(), 250);
 });
 const categories = computed<DiscoveryCategory[]>(() => data.value?.categories ?? []);
 const suggestions = computed<DiscoverySuggestion[]>(() => data.value?.suggestions ?? []);
+const orderedSuggestions = computed(() =>
+  [...suggestions.value].sort((left, right) => Number(left.exists) - Number(right.exists)),
+);
+const visibleSuggestions = computed(() => orderedSuggestions.value.slice(0, visibleCount.value));
+const remainingSuggestions = computed(() => Math.max(0, orderedSuggestions.value.length - visibleCount.value));
 const catalogTotal = computed(() => data.value?.total ?? 36);
 const selectedCount = computed(() => selected.value.length);
 
@@ -61,6 +73,7 @@ function chooseCategory(id: string) {
 }
 function toggleSuggestion(suggestion: DiscoverySuggestion) {
   if (suggestion.exists) return;
+  submitError.value = "";
   if (isSelected(suggestion.id)) {
     selected.value = selected.value.filter((item) => item.id !== suggestion.id);
   } else {
@@ -68,6 +81,7 @@ function toggleSuggestion(suggestion: DiscoverySuggestion) {
   }
 }
 function toggleCurrent() {
+  submitError.value = "";
   const available = suggestions.value.filter((item) => !item.exists);
   const allSelected = available.length > 0 && available.every((item) => isSelected(item.id));
   if (allSelected) {
@@ -82,10 +96,22 @@ function toggleCurrent() {
   }
 }
 function removeSelected(id: string) {
+  submitError.value = "";
   selected.value = selected.value.filter((item) => item.id !== id);
 }
-function scrollToCreate() {
-  document.querySelector(".panel-actions")?.scrollIntoView({ behavior: "smooth", block: "center" });
+function clearSelected() {
+  submitError.value = "";
+  selected.value = [];
+}
+function showMoreSuggestions() {
+  visibleCount.value += pageSize;
+}
+function resetFilters() {
+  activeCategory.value = "";
+  query.value = "";
+  visibleCount.value = pageSize;
+  submitError.value = "";
+  void reload();
 }
 async function submit() {
   submitError.value = "";
@@ -123,6 +149,7 @@ function discoverMore() {
   query.value = "";
   selected.value = [];
   submitError.value = "";
+  visibleCount.value = pageSize;
   void reload();
 }
 function backToAssets() {
@@ -184,9 +211,6 @@ function backToAssets() {
           </div>
           <div class="panel-head-side">
             <StatusPill tone="ready" :label="t('assets.discover.selected', { count: selectedCount })" />
-            <button v-if="selectedCount" type="button" class="link-button selected-jump" @click="scrollToCreate">
-              {{ t("assets.discover.goCreate") }}
-            </button>
           </div>
         </div>
 
@@ -200,12 +224,23 @@ function backToAssets() {
           </AppButton>
         </div>
 
+        <div v-if="selectedCount" class="picked-bar" role="region" :aria-label="t('assets.discover.selectedBarAria')">
+          <div class="picked-bar-info">
+            <StatusPill tone="ready" :label="t('assets.discover.selected', { count: selectedCount })" />
+            <button type="button" class="link-button picked-clear" @click="clearSelected">{{ t("common.clear") }}</button>
+            <span v-if="submitError" class="action-error" role="alert">{{ submitError }}</span>
+          </div>
+          <AppButton variant="primary" size="sm" :disabled="submitting || !selectedCount" @click="submit">
+            {{ submitting ? t("assets.discover.creating") : t("assets.discover.create", { count: selectedCount }) }}
+          </AppButton>
+        </div>
+
         <div v-if="loading" class="suggestion-grid" aria-busy="true">
           <div v-for="index in 6" :key="index" class="suggestion-skeleton"><SkeletonBlock width="65%" height="16px" /><SkeletonBlock width="90%" height="12px" /></div>
         </div>
         <div v-else-if="suggestions.length" class="suggestion-grid">
           <div
-            v-for="suggestion in suggestions"
+            v-for="suggestion in visibleSuggestions"
             :key="suggestion.id"
             class="suggestion-card"
             :class="{ picked: isSelected(suggestion.id), exists: suggestion.exists }"
@@ -236,15 +271,20 @@ function backToAssets() {
             </a>
           </div>
         </div>
-        <div v-else class="empty-panel">
+        <div v-if="!loading && remainingSuggestions > 0" class="more-row">
+          <AppButton variant="ghost" size="sm" @click="showMoreSuggestions">
+            {{ t("assets.discover.showMore", { count: remainingSuggestions }) }}
+          </AppButton>
+        </div>
+        <div v-if="!loading && !suggestions.length" class="empty-panel">
           <p>{{ t("assets.discover.empty") }}</p>
-          <AppButton variant="secondary" size="sm" @click="query = ''; reload()">{{ t("common.all") }}</AppButton>
+          <AppButton variant="secondary" size="sm" @click="resetFilters">{{ t("common.all") }}</AppButton>
         </div>
 
         <div v-if="selectedCount" class="selected-tray">
           <div class="selected-tray-head">
             <strong>{{ t("assets.discover.selected", { count: selectedCount }) }}</strong>
-            <button type="button" class="link-button" @click="selected = []">{{ t("common.clear") }}</button>
+            <button type="button" class="link-button" @click="clearSelected">{{ t("common.clear") }}</button>
           </div>
           <div class="selected-chips">
             <button v-for="item in selected" :key="item.id" type="button" class="selected-chip" @click="removeSelected(item.id)">
@@ -254,12 +294,6 @@ function backToAssets() {
           </div>
         </div>
 
-        <div class="panel-actions">
-          <span v-if="submitError" class="action-error">{{ submitError }}</span>
-          <AppButton variant="primary" size="sm" :disabled="submitting || !selectedCount" @click="submit">
-            {{ submitting ? t("assets.discover.creating") : t("assets.discover.create", { count: selectedCount }) }}
-          </AppButton>
-        </div>
       </div>
     </template>
   </div>
@@ -277,7 +311,11 @@ function backToAssets() {
 .panel-head h2 { margin: 0 0 5px; font-family: var(--font-display); font-size: clamp(23px, 2.4vw, 28px); font-weight: 500; }
 .panel-head p { margin: 0; color: var(--muted-strong); font-size: 14px; line-height: 1.55; }
 .panel-head-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.panel-head-side .selected-jump { min-height: 30px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.picked-bar { position: sticky; top: calc(var(--topbar-h) + 8px); z-index: 12; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; padding: 8px 10px 8px 12px; border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: 14px; background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: var(--shadow-sm); backdrop-filter: blur(12px); }
+.picked-bar-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.picked-bar .picked-clear { min-height: 36px; padding: 0 6px; font-size: 13px; }
+.picked-bar .action-error { flex-basis: 100%; margin: 0; font-size: 12.5px; }
+.more-row { display: flex; justify-content: center; margin-top: 14px; }
 
 .discover-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .search-field { display: flex; align-items: center; gap: 9px; flex: 1; max-width: 420px; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); color: var(--muted); }
@@ -329,5 +367,8 @@ function backToAssets() {
   .suggestion-reason { font-size: 12px; line-height: 1.45; }
   .suggestion-jump { margin: 0 9px 8px 11px; min-height: 24px; padding: 1px 6px; font-size: 10.5px; }
   .check-mark { top: 10px; right: 10px; width: 18px; height: 18px; }
+  .picked-bar { top: calc(var(--topbar-h) + 4px); margin-bottom: 12px; padding: 7px 8px 7px 10px; border-radius: 12px; }
+  .picked-bar .picked-clear { min-height: 40px; }
+  .more-row { margin-top: 12px; }
 }
 </style>

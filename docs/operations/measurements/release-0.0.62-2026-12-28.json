@@ -1,0 +1,131 @@
+{
+  "version": "0.0.62",
+  "tag": "v0.0.62",
+  "generatedAt": "2026-12-28T14:12:20.054666+00:00",
+  "packages": {
+    "linux": {
+      "file": "packages/digilegacy-0.0.62-linux-x86_64.tar.gz",
+      "bytes": 21451625,
+      "sha256": "681b68b3b778bfeb30a9bdde919d8936ea29f6641314eaec3da9f204ffe22899"
+    },
+    "windows": {
+      "file": "packages/digilegacy-0.0.62-windows-x86_64.zip",
+      "bytes": 26594758,
+      "sha256": "ab7ed2bd867f3db5436fd9394ac8136e8b277e21d6f884465e262cd20e75d972"
+    },
+    "android": {
+      "file": "packages/digilegacy-0.0.62-android-arm64.apk",
+      "bytes": 8856834,
+      "sha256": "81ecdfb9787a3f46e646539d7d3c265bc3ec0e8877fc2b460244410cdaf521e9",
+      "versionCode": 62,
+      "versionName": "0.0.62",
+      "signature": "v2+v3 verified (apksigner)",
+      "embeddedServerSha256": "80d4522aedb1be58606bd2c81588dc20da2d68f12e23fca4d8470122d9313c1e",
+      "embeddedWebIndexSha256": "17eca1049bc096d7e6f1514c36449e6cb9e0c97bbac1b31ac1460ca61a1cd7ce"
+    },
+    "demoSite": {
+      "file": "packages/digilegacy-demo-site.zip",
+      "bytes": 1475923,
+      "sha256": "394f7626ef52718a2a6c752594a427d33a323f72309b89391ca1e7db0f808c7f"
+    }
+  },
+  "verification": {
+    "verify": "PASS (exit 0)",
+    "rustTests": 263,
+    "webTests": 161,
+    "webTestFiles": 30,
+    "contracts": {
+      "commands": 74,
+      "tools": 23,
+      "schemas": 97,
+      "errors": 21,
+      "schemaVersion": 22,
+      "tables": 34
+    },
+    "gate": {
+      "pass": true,
+      "routeChecks": 15,
+      "routeFailures": 0,
+      "webgl": true,
+      "fallbacks": true,
+      "api": true,
+      "localModel": true,
+      "mobileAgent": true,
+      "evidence": "docs/operations/measurements/browser-gate-0.0.62-2026-12-28.json"
+    },
+    "responsive": {
+      "pass": true,
+      "checks": 121,
+      "failures": 0,
+      "evidence": "docs/operations/measurements/responsive-0.0.62-2026-12-28.json"
+    },
+    "webBudget": {
+      "pass": true,
+      "entryKb": 155.47,
+      "jsGzipKb": 239.77,
+      "cssGzipKb": 50.78,
+      "totalGzipKb": 290.55
+    },
+    "cleanHostInstallDrill": {
+      "pass": true,
+      "steps": 14,
+      "evidence": "docs/operations/measurements/install-0.0.62-2026-12-28.json"
+    },
+    "windowsWine": {
+      "pass": true,
+      "routes": 24,
+      "failures": 0,
+      "a11yViolationCount": 0,
+      "healthVersion": "0.0.62",
+      "cliVersion": "0.0.62",
+      "mcpVersion": "0.0.62",
+      "evidence": "docs/operations/measurements/windows062-wine-live-2026-12-28.json"
+    },
+    "android": {
+      "versionCode": 62,
+      "versionName": "0.0.62",
+      "signature": "v2+v3 verified",
+      "embeddedServerMatches": true,
+      "embeddedWebIndexMatches": true,
+      "deviceTest": false
+    },
+    "uxAudit": {
+      "pass": true,
+      "heightsBeforeAfterPx": {
+        "discoverMobileInitial": [
+          2876,
+          1268
+        ],
+        "discoverMobileDemoDb": [
+          2876,
+          1315
+        ],
+        "discoverDesktopInitial": [
+          1948,
+          1152
+        ],
+        "settingsConnectionsMobile": [
+          2606,
+          2613
+        ]
+      },
+      "interactions": [
+        "discover paging 12 desktop / 8 mobile and show-more 12→24, 8→16",
+        "available suggestions sorted before already-added",
+        "sticky picked bar stays at 78px desktop / 74px phone while scrolling; inline failure; clear",
+        "empty search resets search and category",
+        "settings connections list/add/refresh moved to top of card"
+      ],
+      "widthsChecked": [
+        320,
+        360,
+        390,
+        768,
+        1024,
+        1280,
+        1440
+      ],
+      "pageErrors": 0
+    }
+  }
+}

@@ -30,6 +30,7 @@ python3 -m py_compile \
   tools/visual/responsive_059.py \
   tools/visual/responsive_060.py \
   tools/visual/responsive_061.py \
+  tools/visual/responsive_062.py \
   tools/visual/ollama_smoke.py \
   tools/visual/smtp_trigger.py \
   tools/procedures/link_check.py

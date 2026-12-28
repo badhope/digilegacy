@@ -574,6 +574,160 @@ function go(section: Section) {
 
       <div class="settings-content">
         <SectionCard v-if="active === 'connections'" :title="t('settings.tab.connections')" :subtitle="t('settings.tab.connections.note')">
+          <div class="connection-primary">
+            <div class="connection-toolbar">
+              <strong class="connection-toolbar-title">{{ t("settings.connections.savedTitle") }}</strong>
+              <div class="connection-toolbar-actions">
+                <button type="button" class="link-button" @click="openAddConnection">{{ connectionCopy.add }}</button>
+                <button type="button" class="link-button" @click="reloadConnections()">{{ t("common.refresh") }}</button>
+              </div>
+            </div>
+
+            <form v-if="connectionFormOpen" id="connection-form" class="connection-form" @submit.prevent="saveConnection">
+              <div class="connection-form-head">
+                <strong>{{ editingConnectionId ? connectionCopy.formTitleEdit : connectionCopy.formTitleAdd }}</strong>
+                <span v-if="editingConnectionId" class="mono">#{{ editingConnectionId }}</span>
+              </div>
+              <p v-if="editingConnectionId" class="setting-hint">{{ connectionCopy.editHint }}</p>
+              <div class="connection-form-grid">
+                <label>
+                  <span>{{ connectionCopy.kind }}</span>
+                  <select v-model="connectionForm.kind">
+                    <option v-for="kind in Object.keys(CONNECTION_KIND_LABELS) as ConnectionKind[]" :key="kind" :value="kind">
+                      {{ connectionKindLabel(kind) }}
+                    </option>
+                  </select>
+                </label>
+                <label>
+                  <span>{{ connectionCopy.name }}</span>
+                  <input v-model="connectionForm.label" maxlength="80" autocomplete="off" placeholder="default" />
+                </label>
+                <label class="connection-form-wide">
+                  <span>{{ connectionCopy.endpoint }}</span>
+                  <input v-model="connectionForm.endpoint" required autocomplete="off" :placeholder="isLlmKind ? 'http://127.0.0.1:11434/v1' : connectionCopy.endpointHint" />
+                  <small>{{ isLlmKind ? connectionCopy.llmHint : connectionCopy.endpointHint }}</small>
+                </label>
+                <div v-if="isLlmKind" class="connection-form-wide llm-presets">
+                  <span>{{ connectionCopy.llmPresets }}</span>
+                  <div class="llm-preset-row">
+                    <button
+                      v-for="preset in llmPresets"
+                      :key="preset.id"
+                      type="button"
+                      class="preset-chip"
+                      :class="{ active: connectionForm.endpoint.trim() === preset.endpoint }"
+                      @click="applyLlmPreset(preset.endpoint)"
+                    >
+                      {{ preset.label }}
+                    </button>
+                  </div>
+                </div>
+                <label v-if="isLlmKind" class="connection-form-wide">
+                  <span>{{ connectionCopy.model }}</span>
+                  <div class="model-picker-row">
+                    <select v-if="modelOptions.length" v-model="connectionForm.model" :required="isLlmKind">
+                      <option v-for="model in modelOptions" :key="model" :value="model">{{ model }}</option>
+                    </select>
+                    <input
+                      v-else
+                      v-model="connectionForm.model"
+                      :required="isLlmKind"
+                      maxlength="120"
+                      autocomplete="off"
+                      placeholder="qwen2.5:1.5b / agnes-3.0-flash"
+                    />
+                    <button
+                      type="button"
+                      class="link-button"
+                      :disabled="modelDiscoveryLoading || !connectionForm.endpoint.trim()"
+                      @click="discoverModels"
+                    >
+                      {{ modelDiscoveryLoading ? connectionCopy.discoveringModels : connectionCopy.discoverModels }}
+                    </button>
+                  </div>
+                  <small>{{ connectionCopy.modelHint }}</small>
+                  <small v-if="modelDiscoveryNotice" class="model-picker-note">{{ modelDiscoveryNotice }}</small>
+                </label>
+                <label>
+                  <span>{{ connectionCopy.token }}</span>
+                  <input
+                    v-model="connectionForm.token"
+                    type="password"
+                    autocomplete="new-password"
+                    :placeholder="isLlmKind ? connectionCopy.tokenPlaceholder : ''"
+                  />
+                  <small>{{ connectionCopy.tokenHint }}</small>
+                </label>
+                <label v-if="isMailKind">
+                  <span>{{ connectionCopy.username }}</span>
+                  <input v-model="connectionForm.username" autocomplete="off" />
+                </label>
+                <label v-if="isMailKind">
+                  <span>{{ connectionCopy.from }}</span>
+                  <input v-model="connectionForm.from" autocomplete="off" placeholder="digilegacy@example.com" />
+                </label>
+                <label v-if="isMailKind">
+                  <span>{{ connectionCopy.security }}</span>
+                  <select v-model="connectionForm.security">
+                    <option value="tls">TLS</option>
+                    <option value="starttls">STARTTLS</option>
+                    <option value="none">None</option>
+                  </select>
+                </label>
+                <label class="connection-check">
+                  <input v-model="connectionForm.enabled" type="checkbox" />
+                  <span>{{ connectionCopy.enabled }}</span>
+                </label>
+              </div>
+              <p v-if="connectionFormError" class="connection-error" role="alert">{{ connectionFormError }}</p>
+              <div class="connection-form-actions">
+                <button type="button" class="link-button" @click="closeConnectionForm">{{ connectionCopy.cancel }}</button>
+                <button type="submit" class="solid-button" :disabled="connectionSaving">
+                  {{ connectionSaving ? connectionCopy.saving : connectionCopy.save }}
+                </button>
+              </div>
+            </form>
+
+            <div v-if="connectionsLoading" class="empty-note">{{ t("common.loading") }}</div>
+            <div v-else-if="connectionsLoadError" class="empty-note">{{ connectionsLoadError }}</div>
+            <div v-else-if="!connections?.items.length" class="empty-note">{{ t("settings.connections.empty") }}</div>
+            <div v-else class="connection-list">
+              <div v-for="item in connections.items" :key="item.id" class="connection-row">
+                <div class="connection-main">
+                  <strong>{{ connectionKindLabel(item.kind) }}</strong>
+                  <span class="mono">{{ connectionSourceLabel(item) }}</span>
+                </div>
+                <StatusPill
+                  :tone="item.enabled ? connectionTone(item.lastStatus) : 'planned'"
+                  :label="connectionRowStatus(item)"
+                />
+                <span class="mono connection-checked">
+                  {{ item.lastCheckAt ? formatDateTime(item.lastCheckAt, locale) : "—" }}
+                </span>
+                <div class="connection-actions">
+                  <button
+                    type="button"
+                    class="link-button"
+                    :disabled="!item.enabled || testingId === item.id"
+                    @click="testConnection(item)"
+                  >
+                    {{ testingId === item.id ? connectionCopy.testing : connectionCopy.test }}
+                  </button>
+                  <button v-if="item.source === 'stored'" type="button" class="link-button" @click="openEditConnection(item)">
+                    {{ connectionCopy.edit }}
+                  </button>
+                  <button v-if="item.source === 'stored'" type="button" class="link-button danger-link" @click="removeConnection(item)">
+                    {{ connectionCopy.remove }}
+                  </button>
+                </div>
+                <p v-if="item.lastError" class="connection-error">{{ item.lastError }}</p>
+              </div>
+            </div>
+            <div v-if="connectionNotice" class="connection-notice">{{ connectionNotice }}</div>
+            <div v-if="connectionError" class="connection-error">{{ connectionError }}</div>
+
+          </div>
+
           <LocalModelsPanel @changed="reloadConnections()" />
 
           <div class="connection-guide">
@@ -608,154 +762,6 @@ function go(section: Section) {
             </div>
             <p v-if="guideNotice" class="connection-notice">{{ guideNotice }}</p>
           </div>
-
-          <div class="connection-toolbar">
-            <button type="button" class="link-button" @click="openAddConnection">{{ connectionCopy.add }}</button>
-            <button type="button" class="link-button" @click="reloadConnections()">{{ t("common.refresh") }}</button>
-          </div>
-
-          <form v-if="connectionFormOpen" id="connection-form" class="connection-form" @submit.prevent="saveConnection">
-            <div class="connection-form-head">
-              <strong>{{ editingConnectionId ? connectionCopy.formTitleEdit : connectionCopy.formTitleAdd }}</strong>
-              <span v-if="editingConnectionId" class="mono">#{{ editingConnectionId }}</span>
-            </div>
-            <p v-if="editingConnectionId" class="setting-hint">{{ connectionCopy.editHint }}</p>
-            <div class="connection-form-grid">
-              <label>
-                <span>{{ connectionCopy.kind }}</span>
-                <select v-model="connectionForm.kind">
-                  <option v-for="kind in Object.keys(CONNECTION_KIND_LABELS) as ConnectionKind[]" :key="kind" :value="kind">
-                    {{ connectionKindLabel(kind) }}
-                  </option>
-                </select>
-              </label>
-              <label>
-                <span>{{ connectionCopy.name }}</span>
-                <input v-model="connectionForm.label" maxlength="80" autocomplete="off" placeholder="default" />
-              </label>
-              <label class="connection-form-wide">
-                <span>{{ connectionCopy.endpoint }}</span>
-                <input v-model="connectionForm.endpoint" required autocomplete="off" :placeholder="isLlmKind ? 'http://127.0.0.1:11434/v1' : connectionCopy.endpointHint" />
-                <small>{{ isLlmKind ? connectionCopy.llmHint : connectionCopy.endpointHint }}</small>
-              </label>
-              <div v-if="isLlmKind" class="connection-form-wide llm-presets">
-                <span>{{ connectionCopy.llmPresets }}</span>
-                <div class="llm-preset-row">
-                  <button
-                    v-for="preset in llmPresets"
-                    :key="preset.id"
-                    type="button"
-                    class="preset-chip"
-                    :class="{ active: connectionForm.endpoint.trim() === preset.endpoint }"
-                    @click="applyLlmPreset(preset.endpoint)"
-                  >
-                    {{ preset.label }}
-                  </button>
-                </div>
-              </div>
-              <label v-if="isLlmKind" class="connection-form-wide">
-                <span>{{ connectionCopy.model }}</span>
-                <div class="model-picker-row">
-                  <select v-if="modelOptions.length" v-model="connectionForm.model" :required="isLlmKind">
-                    <option v-for="model in modelOptions" :key="model" :value="model">{{ model }}</option>
-                  </select>
-                  <input
-                    v-else
-                    v-model="connectionForm.model"
-                    :required="isLlmKind"
-                    maxlength="120"
-                    autocomplete="off"
-                    placeholder="qwen2.5:1.5b / agnes-3.0-flash"
-                  />
-                  <button
-                    type="button"
-                    class="link-button"
-                    :disabled="modelDiscoveryLoading || !connectionForm.endpoint.trim()"
-                    @click="discoverModels"
-                  >
-                    {{ modelDiscoveryLoading ? connectionCopy.discoveringModels : connectionCopy.discoverModels }}
-                  </button>
-                </div>
-                <small>{{ connectionCopy.modelHint }}</small>
-                <small v-if="modelDiscoveryNotice" class="model-picker-note">{{ modelDiscoveryNotice }}</small>
-              </label>
-              <label>
-                <span>{{ connectionCopy.token }}</span>
-                <input
-                  v-model="connectionForm.token"
-                  type="password"
-                  autocomplete="new-password"
-                  :placeholder="isLlmKind ? connectionCopy.tokenPlaceholder : ''"
-                />
-                <small>{{ connectionCopy.tokenHint }}</small>
-              </label>
-              <label v-if="isMailKind">
-                <span>{{ connectionCopy.username }}</span>
-                <input v-model="connectionForm.username" autocomplete="off" />
-              </label>
-              <label v-if="isMailKind">
-                <span>{{ connectionCopy.from }}</span>
-                <input v-model="connectionForm.from" autocomplete="off" placeholder="digilegacy@example.com" />
-              </label>
-              <label v-if="isMailKind">
-                <span>{{ connectionCopy.security }}</span>
-                <select v-model="connectionForm.security">
-                  <option value="tls">TLS</option>
-                  <option value="starttls">STARTTLS</option>
-                  <option value="none">None</option>
-                </select>
-              </label>
-              <label class="connection-check">
-                <input v-model="connectionForm.enabled" type="checkbox" />
-                <span>{{ connectionCopy.enabled }}</span>
-              </label>
-            </div>
-            <p v-if="connectionFormError" class="connection-error" role="alert">{{ connectionFormError }}</p>
-            <div class="connection-form-actions">
-              <button type="button" class="link-button" @click="closeConnectionForm">{{ connectionCopy.cancel }}</button>
-              <button type="submit" class="solid-button" :disabled="connectionSaving">
-                {{ connectionSaving ? connectionCopy.saving : connectionCopy.save }}
-              </button>
-            </div>
-          </form>
-
-          <div v-if="connectionsLoading" class="empty-note">{{ t("common.loading") }}</div>
-          <div v-else-if="connectionsLoadError" class="empty-note">{{ connectionsLoadError }}</div>
-          <div v-else-if="!connections?.items.length" class="empty-note">{{ t("settings.connections.empty") }}</div>
-          <div v-else class="connection-list">
-            <div v-for="item in connections.items" :key="item.id" class="connection-row">
-              <div class="connection-main">
-                <strong>{{ connectionKindLabel(item.kind) }}</strong>
-                <span class="mono">{{ connectionSourceLabel(item) }}</span>
-              </div>
-              <StatusPill
-                :tone="item.enabled ? connectionTone(item.lastStatus) : 'planned'"
-                :label="connectionRowStatus(item)"
-              />
-              <span class="mono connection-checked">
-                {{ item.lastCheckAt ? formatDateTime(item.lastCheckAt, locale) : "—" }}
-              </span>
-              <div class="connection-actions">
-                <button
-                  type="button"
-                  class="link-button"
-                  :disabled="!item.enabled || testingId === item.id"
-                  @click="testConnection(item)"
-                >
-                  {{ testingId === item.id ? connectionCopy.testing : connectionCopy.test }}
-                </button>
-                <button v-if="item.source === 'stored'" type="button" class="link-button" @click="openEditConnection(item)">
-                  {{ connectionCopy.edit }}
-                </button>
-                <button v-if="item.source === 'stored'" type="button" class="link-button danger-link" @click="removeConnection(item)">
-                  {{ connectionCopy.remove }}
-                </button>
-              </div>
-              <p v-if="item.lastError" class="connection-error">{{ item.lastError }}</p>
-            </div>
-          </div>
-          <div v-if="connectionNotice" class="connection-notice">{{ connectionNotice }}</div>
-          <div v-if="connectionError" class="connection-error">{{ connectionError }}</div>
         </SectionCard>
 
         <HarnessPanel v-else-if="active === 'harness'" />
@@ -1009,7 +1015,10 @@ function go(section: Section) {
   font-size: 14px;
 }
 
-.connection-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 0 8px; border-top: 1px solid var(--line); }
+.connection-primary { margin: 0 0 20px; }
+.connection-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 10px; }
+.connection-toolbar-title { color: var(--ink); font-size: 15px; font-weight: 700; }
+.connection-toolbar-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .connection-toolbar .setting-hint { margin: 0; }
 .connection-list { display: grid; gap: 0; border-top: 1px solid var(--line); }
 .connection-row { display: grid; grid-template-columns: minmax(150px, 1.5fr) auto auto auto; gap: 12px; align-items: center; padding: 15px 2px; border-bottom: 1px solid var(--line); min-width: 0; }
