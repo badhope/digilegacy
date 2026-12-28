@@ -571,6 +571,38 @@ pub const COMMANDS: &[CommandSpec] = &[
         requires_unlock: true,
         audit: true,
     },
+    CommandSpec {
+        name: "deliver.release.get",
+        domain: "deliver",
+        permission: "read",
+        http: "GET /api/v1/release",
+        requires_unlock: true,
+        audit: false,
+    },
+    CommandSpec {
+        name: "deliver.release.configure",
+        domain: "deliver",
+        permission: "write",
+        http: "PUT /api/v1/release",
+        requires_unlock: true,
+        audit: true,
+    },
+    CommandSpec {
+        name: "deliver.claim.get",
+        domain: "deliver",
+        permission: "read",
+        http: "GET /api/v1/claim",
+        requires_unlock: true,
+        audit: false,
+    },
+    CommandSpec {
+        name: "deliver.claim.update",
+        domain: "deliver",
+        permission: "write",
+        http: "PATCH /api/v1/claim/tasks/{id}",
+        requires_unlock: true,
+        audit: true,
+    },
 ];
 
 pub fn find(name: &str) -> Option<&'static CommandSpec> {

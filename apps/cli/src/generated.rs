@@ -71,6 +71,10 @@ pub const COMMAND_LINES: &[&str] = &[
     "invoke demo.load",
     "invoke demo.reset",
     "invoke demo.trigger",
+    "invoke deliver.release.get",
+    "invoke deliver.release.configure",
+    "invoke deliver.claim.get",
+    "invoke deliver.claim.update",
 ];
 
 pub fn print_help() {

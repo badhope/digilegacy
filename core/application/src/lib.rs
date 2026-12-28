@@ -333,6 +333,10 @@ impl Application {
             "deliver.handoff.list" => self.handoff_status(args),
             "deliver.handoff.revoke" => self.handoff_revoke(args),
             "deliver.handoff.passcode" => self.handoff_set_passcode(args),
+            "deliver.release.get" => self.release_status(args),
+            "deliver.release.configure" => self.configure_release(args),
+            "deliver.claim.get" => self.claim_case(args),
+            "deliver.claim.update" => self.claim_update(args),
             "handoff.checkup" => self.handoff_checkup(),
             "demo.status" => demo::status(self).map(|data| json!(data)),
             "demo.load" => demo::load(self).map(|data| json!(data)),
@@ -576,6 +580,7 @@ impl Application {
                     [&checked],
                 )?;
                 let revoked = digilegacy_domains::handoff::revoke_all_in(&tx, &checked)?;
+                digilegacy_domains::release::reset_round_in(&tx, &checked, true)?;
                 tx.commit()?;
                 Ok(revoked)
             })
@@ -2798,5 +2803,121 @@ mod tests {
             )
             .unwrap_err();
         assert_eq!(bad_mac.code, "INVALID_ARGS");
+    }
+    #[test]
+    fn trusted_release_gates_handoff_and_family_claim_center_updates() {
+        let app = app();
+        app.dispatch("demo.load", json!({})).unwrap();
+        let configured = app
+            .dispatch(
+                "deliver.release.configure",
+                json!({
+                    "enabled": true,
+                    "quorum": 1,
+                    "coolingHours": 0,
+                    "verifiers": [{
+                        "name": "王见证",
+                        "relation": "同事",
+                        "email": "witness@example.com"
+                    }]
+                }),
+            )
+            .unwrap();
+        assert_eq!(configured["enabled"], true);
+        let verify_path = configured["verifiers"][0]["verifyPath"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let token = verify_path.trim_start_matches("/verify/").to_string();
+
+        // Simulate a missed check-in and an elapsed wait period.
+        app.dispatch("trigger.configure", json!({ "enabled": true, "days": 1 }))
+            .unwrap();
+        let old = (chrono::Utc::now() - chrono::Duration::days(40)).to_rfc3339();
+        app.store()
+            .write(|conn| {
+                conn.execute(
+                    "UPDATE dms_config SET last_check_in=?1, triggered_at=?1, trigger_stage=1 WHERE id=1",
+                    [&old],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let after_eval = app.dispatch("trigger.evaluate", json!({})).unwrap();
+        assert_eq!(
+            after_eval["stage"], 3,
+            "stage 4 must wait for verifier + cooldown"
+        );
+        let handoff_before = app.dispatch("deliver.handoff.list", json!({})).unwrap();
+        assert_eq!(handoff_before["released"], false);
+        assert_eq!(handoff_before["links"].as_array().unwrap().len(), 0);
+
+        let decided = app.release_decide(&token, "confirm").unwrap();
+        assert_eq!(decided["state"], "released");
+        let handoff_after = app.dispatch("deliver.handoff.list", json!({})).unwrap();
+        assert_eq!(handoff_after["released"], true);
+        let link_id = handoff_after["links"][0]["id"].as_i64().unwrap();
+
+        // Pull the plaintext family token from the queued final notification.
+        let notifications = app.dispatch("notifications.list", json!({})).unwrap();
+        let bodies: Vec<String> = notifications["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|item| item["body"].as_str().map(ToOwned::to_owned))
+            .collect();
+        let family_token = bodies
+            .iter()
+            .flat_map(|body| body.split("/family/").skip(1))
+            .map(|rest| {
+                rest.chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+                    .collect::<String>()
+            })
+            .find(|candidate| candidate.len() == 43)
+            .expect("final notification contains a family token");
+
+        let html = app.family_handoff(&family_token).unwrap();
+        assert!(html.contains("认领案件中心"));
+        assert!(html.contains("查看认领包"));
+        assert!(html.contains("claimSecret"));
+        let secret = html
+            .split("name=\"claimSecret\" value=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .expect("claim secret embedded in family page")
+            .to_string();
+        assert_eq!(secret.len(), 43);
+        assert!(secret != family_token);
+
+        let claim = app.dispatch("deliver.claim.get", json!({})).unwrap();
+        let asset_id = claim["tasks"][0]["assetId"].as_str().unwrap().to_string();
+        let updated = app
+            .family_claim_submit(&family_token, &asset_id, "done", "已到账，办结", &secret)
+            .unwrap();
+        assert!(updated.contains("已办结"));
+        let case = app.dispatch("deliver.claim.get", json!({})).unwrap();
+        assert_eq!(case["done"], 1);
+        assert_eq!(case["tasks"][0]["status"], "done");
+        assert_eq!(case["tasks"][0]["updatedBy"], "family");
+
+        // Owner console update path + audit trail.
+        let owner = app
+            .dispatch(
+                "deliver.claim.update",
+                json!({ "id": asset_id, "status": "blocked", "assignee": "林晓梅", "note": "等待补充材料" }),
+            )
+            .unwrap();
+        assert_eq!(owner["counts"]["blocked"], 1);
+        assert_eq!(owner["tasks"][0]["assignee"], "林晓梅");
+        let audit = app
+            .dispatch("audit.list", json!({ "kind": "handoff.claim.update" }))
+            .unwrap();
+        assert!(audit["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["kind"] == "handoff.claim.update"));
+        let _ = link_id;
     }
 }

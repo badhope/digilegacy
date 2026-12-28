@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DigiLegacy Platform API",
-    "version": "0.0.59",
+    "version": "0.0.60",
     "description": "Generated from contracts/commands.json. Platform API for web, CLI, MCP and agents."
   },
   "servers": [
@@ -4382,6 +4382,251 @@
           }
         }
       }
+    },
+    "/api/v1/release": {
+      "get": {
+        "operationId": "deliver.release.get",
+        "summary": "读取可信释放配置与状态：见证人、确认数、冷却期与已释放状态",
+        "tags": [
+          "deliver"
+        ],
+        "x-command": "deliver.release.get",
+        "x-permission": "read",
+        "x-requires-unlock": true,
+        "x-audit": false,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/release.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "deliver.release.configure",
+        "summary": "设置可信释放：见证人名单、确认门槛与释放前冷却期",
+        "tags": [
+          "deliver"
+        ],
+        "x-command": "deliver.release.configure",
+        "x-permission": "write",
+        "x-requires-unlock": true,
+        "x-audit": true,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/release.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/schemas/release.configure.input"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/claim": {
+      "get": {
+        "operationId": "deliver.claim.get",
+        "summary": "读取家庭认领案件中心：逐资产认领包、任务进度与活动记录",
+        "tags": [
+          "deliver"
+        ],
+        "x-command": "deliver.claim.get",
+        "x-permission": "read",
+        "x-requires-unlock": true,
+        "x-audit": false,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/claim.case.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/claim/tasks/{id}": {
+      "patch": {
+        "operationId": "deliver.claim.update",
+        "summary": "更新某一资产的认领任务状态、负责人与办理备注",
+        "tags": [
+          "deliver"
+        ],
+        "x-command": "deliver.claim.update",
+        "x-permission": "write",
+        "x-requires-unlock": true,
+        "x-audit": true,
+        "responses": {
+          "200": {
+            "description": "DigiLegacy envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/schemas/claim.case.output"
+                    },
+                    "details": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/schemas/claim.task.update.input"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5644,6 +5889,294 @@
                 "type": "integer"
               }
             }
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "claim.case.output": {
+        "title": "ClaimCaseView",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "released",
+          "releaseState",
+          "total",
+          "done",
+          "counts",
+          "updatedAt",
+          "tasks",
+          "activity"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "preparing",
+              "active"
+            ]
+          },
+          "released": {
+            "type": "boolean"
+          },
+          "releaseState": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "done": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "todo",
+              "preparing",
+              "inProgress",
+              "done",
+              "blocked"
+            ],
+            "properties": {
+              "todo": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "preparing": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "inProgress": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "done": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "blocked": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "assetId",
+                "assetName",
+                "kind",
+                "platform",
+                "estimatedValue",
+                "beneficiary",
+                "beneficiaryContact",
+                "credentialLocation",
+                "assetNote",
+                "status",
+                "assignee",
+                "note",
+                "updatedAt",
+                "updatedBy",
+                "pack"
+              ],
+              "properties": {
+                "assetId": {
+                  "type": "string"
+                },
+                "assetName": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "platform": {
+                  "type": "string"
+                },
+                "estimatedValue": {
+                  "type": "string"
+                },
+                "beneficiary": {
+                  "type": "string"
+                },
+                "beneficiaryContact": {
+                  "type": "string"
+                },
+                "credentialLocation": {
+                  "type": "string"
+                },
+                "assetNote": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "todo",
+                    "preparing",
+                    "in_progress",
+                    "done",
+                    "blocked"
+                  ]
+                },
+                "assignee": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "updatedBy": {
+                  "type": "string"
+                },
+                "pack": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "hasPolicy",
+                    "policyName",
+                    "policyNameEn",
+                    "policyStatus",
+                    "policySourceUrl",
+                    "policyProvenanceNote",
+                    "requiredDocuments",
+                    "processSteps",
+                    "estimatedTime",
+                    "difficulty",
+                    "riskWarnings",
+                    "notes",
+                    "inheritanceFormUrl"
+                  ],
+                  "properties": {
+                    "hasPolicy": {
+                      "type": "boolean"
+                    },
+                    "policyName": {
+                      "type": "string"
+                    },
+                    "policyNameEn": {
+                      "type": "string"
+                    },
+                    "policyStatus": {
+                      "type": "string"
+                    },
+                    "policySourceUrl": {
+                      "type": "string"
+                    },
+                    "policyProvenanceNote": {
+                      "type": "string"
+                    },
+                    "requiredDocuments": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "processSteps": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "estimatedTime": {
+                      "type": "string"
+                    },
+                    "difficulty": {
+                      "type": "string"
+                    },
+                    "riskWarnings": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "inheritanceFormUrl": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "activity": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "by",
+                "assetId",
+                "assetName",
+                "status",
+                "note"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string"
+                },
+                "assetId": {
+                  "type": "string"
+                },
+                "assetName": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "claim.task.update.input": {
+        "title": "ClaimTaskUpdateInput",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "preparing",
+              "in_progress",
+              "done",
+              "blocked"
+            ]
+          },
+          "assignee": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"
@@ -7842,6 +8375,192 @@
           },
           "message": {
             "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "release.configure.input": {
+        "title": "ReleaseConfigureInput",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "quorum",
+          "coolingHours"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "quorum": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "coolingHours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 168
+          },
+          "verifiers": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "relation": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "email": {
+                  "type": "string",
+                  "maxLength": 254
+                },
+                "phone": {
+                  "type": "string",
+                  "maxLength": 160
+                }
+              }
+            }
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "release.output": {
+        "title": "ReleaseView",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "quorum",
+          "coolingHours",
+          "state",
+          "awaitingAt",
+          "readyAt",
+          "releaseAt",
+          "releasedAt",
+          "updatedAt",
+          "triggerStage",
+          "released",
+          "confirmedCount",
+          "declinedCount",
+          "verifierCount",
+          "verifiers",
+          "publicBaseUrl"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "quorum": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "coolingHours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 168
+          },
+          "state": {
+            "type": "string"
+          },
+          "awaitingAt": {
+            "type": "string"
+          },
+          "readyAt": {
+            "type": "string"
+          },
+          "releaseAt": {
+            "type": "string"
+          },
+          "releasedAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "triggerStage": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "released": {
+            "type": "boolean"
+          },
+          "confirmedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "declinedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verifierCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "publicBaseUrl": {
+            "type": "string"
+          },
+          "verifiers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "relation",
+                "email",
+                "phone",
+                "verifyPath",
+                "verifyUrl",
+                "confirmedAt",
+                "declinedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "relation": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": "string"
+                },
+                "verifyPath": {
+                  "type": "string"
+                },
+                "verifyUrl": {
+                  "type": "string"
+                },
+                "confirmedAt": {
+                  "type": "string"
+                },
+                "declinedAt": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"

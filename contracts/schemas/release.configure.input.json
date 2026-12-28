@@ -1,0 +1,60 @@
+{
+  "title": "ReleaseConfigureInput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "enabled",
+    "quorum",
+    "coolingHours"
+  ],
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "quorum": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
+    "coolingHours": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 168
+    },
+    "verifiers": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "relation": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 160
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

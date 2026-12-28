@@ -512,6 +512,9 @@ pub fn configure(store: &Store, input: &ConfigureInput) -> Result<Trigger, Domai
                     if clear_trigger { 1 } else { 0 }
                 ],
             )?;
+            if clear_trigger {
+                crate::release::reset_round_in(conn, &now.to_rfc3339(), false)?;
+            }
             insert_event(conn, &now.to_rfc3339(), "configure", 0, &detail)?;
             Ok(load_trigger(conn)?)
         })
@@ -534,10 +537,13 @@ pub fn evaluate(store: &Store) -> Result<Trigger, DomainError> {
                 let Some(started) = parse_time(&config.triggered_at) else {
                     return Ok(trigger_from(&config, now));
                 };
+                if config.stage >= 4 {
+                    return Ok(trigger_from(&config, now));
+                }
                 let elapsed = now.signed_duration_since(started);
-                let target = if elapsed
-                    >= Duration::days(config.stage1_days + config.stage2_days + config.stage3_days)
-                {
+                let total_due = elapsed
+                    >= Duration::days(config.stage1_days + config.stage2_days + config.stage3_days);
+                let target = if total_due {
                     4
                 } else if elapsed >= Duration::days(config.stage1_days + config.stage2_days) {
                     3
@@ -546,31 +552,56 @@ pub fn evaluate(store: &Store) -> Result<Trigger, DomainError> {
                 } else {
                     1
                 };
-                if target > config.stage {
-                    for stage in (config.stage + 1)..=target {
-                        let kind = match stage {
-                            2 => "stage2",
-                            3 => "stage3",
-                            4 => "final",
-                            _ => "stage1",
-                        };
-                        let detail = match stage {
-                            2 => "第一等待期结束，进入第二通知阶段",
-                            3 => "第二等待期结束，进入第三通知阶段",
-                            4 => "全部等待期结束，进入最终交付阶段",
-                            _ => "触发开始，进入第一等待阶段",
+                // Advance only the ordinary notification stages here (1..=3).
+                let stage_cap = target.min(3);
+                if stage_cap > config.stage {
+                    for stage in (config.stage + 1)..=stage_cap {
+                        let (kind, detail) = match stage {
+                            2 => ("stage2", "第一等待期结束，进入第二通知阶段"),
+                            3 => ("stage3", "第二等待期结束，进入第三通知阶段"),
+                            _ => ("stage1", "触发开始，进入第一等待阶段"),
                         };
                         insert_event(conn, &now.to_rfc3339(), kind, stage, detail)?;
-                        if stage == 4 {
-                            let event_id = conn.last_insert_rowid();
-                            notify::enqueue_final(conn, &now.to_rfc3339(), event_id)?;
-                        }
                     }
                     conn.execute(
                         "UPDATE dms_config SET trigger_stage=?1 WHERE id=1",
-                        params![target],
+                        params![stage_cap],
                     )?;
-                    config.stage = target;
+                    config.stage = stage_cap;
+                }
+                if total_due {
+                    // Stage 4 is gated by trusted release when verifiers are
+                    // configured; otherwise the legacy immediate handoff stays.
+                    match crate::release::gate_stage4_in(conn, &now.to_rfc3339())? {
+                        crate::release::Stage4Outcome::Legacy => {
+                            let at = now.to_rfc3339();
+                            insert_event(
+                                conn,
+                                &at,
+                                "final",
+                                4,
+                                "全部等待期结束，进入最终交付阶段",
+                            )?;
+                            let event_id = conn.last_insert_rowid();
+                            notify::enqueue_final(conn, &at, event_id)?;
+                            conn.execute("UPDATE dms_config SET trigger_stage=4 WHERE id=1", [])?;
+                            config.stage = 4;
+                        }
+                        crate::release::Stage4Outcome::Waiting => {
+                            // Keep the trigger at stage 3 while verifiers confirm
+                            // or the cooling window elapses.
+                            if config.stage < 3 {
+                                conn.execute(
+                                    "UPDATE dms_config SET trigger_stage=3 WHERE id=1",
+                                    [],
+                                )?;
+                                config.stage = 3;
+                            }
+                        }
+                        crate::release::Stage4Outcome::ReleasedNow => {
+                            config.stage = 4;
+                        }
+                    }
                 }
                 return Ok(trigger_from(&config, now));
             }

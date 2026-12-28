@@ -1735,6 +1735,105 @@
         "STORE_NOT_READY",
         "INTERNAL"
       ]
+    },
+    {
+      "name": "deliver.release.get",
+      "domain": "deliver",
+      "summary": "读取可信释放配置与状态：见证人、确认数、冷却期与已释放状态",
+      "permission": "read",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/release.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke deliver.release.get",
+        "http": "GET /api/v1/release",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": false,
+      "errors": [
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "deliver.release.configure",
+      "domain": "deliver",
+      "summary": "设置可信释放：见证人名单、确认门槛与释放前冷却期",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/release.configure.input.json",
+      "output": "schemas/release.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke deliver.release.configure",
+        "http": "PUT /api/v1/release",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "deliver.claim.get",
+      "domain": "deliver",
+      "summary": "读取家庭认领案件中心：逐资产认领包、任务进度与活动记录",
+      "permission": "read",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/claim.case.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke deliver.claim.get",
+        "http": "GET /api/v1/claim",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": false,
+      "errors": [
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "deliver.claim.update",
+      "domain": "deliver",
+      "summary": "更新某一资产的认领任务状态、负责人与办理备注",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": true,
+      "input": "schemas/claim.task.update.input.json",
+      "output": "schemas/claim.case.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke deliver.claim.update",
+        "http": "PATCH /api/v1/claim/tasks/{id}",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "NOT_FOUND",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
     }
   ]
 }

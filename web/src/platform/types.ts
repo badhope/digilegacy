@@ -836,3 +836,108 @@ export interface DemoTriggerResult {
   notifications: number;
   events: number;
 }
+
+export type ReleaseState = "idle" | "awaiting" | "cooldown" | "released" | "declined";
+
+export interface ReleaseVerifier {
+  id: string;
+  name: string;
+  relation: string;
+  email: string;
+  phone: string;
+  verifyPath: string;
+  verifyUrl: string;
+  confirmedAt: string;
+  declinedAt: string;
+}
+
+export interface ReleaseView {
+  enabled: boolean;
+  quorum: number;
+  coolingHours: number;
+  state: ReleaseState | string;
+  awaitingAt: string;
+  readyAt: string;
+  releaseAt: string;
+  releasedAt: string;
+  updatedAt: string;
+  triggerStage: number;
+  released: boolean;
+  confirmedCount: number;
+  declinedCount: number;
+  verifierCount: number;
+  verifiers: ReleaseVerifier[];
+  publicBaseUrl: string;
+}
+
+export interface ReleaseVerifierInput {
+  id?: string;
+  name: string;
+  relation?: string;
+  email?: string;
+  phone?: string;
+}
+
+export interface ReleaseConfigureInput {
+  enabled: boolean;
+  quorum: number;
+  coolingHours: number;
+  verifiers: ReleaseVerifierInput[];
+}
+
+export type ClaimTaskStatus = "todo" | "preparing" | "in_progress" | "done" | "blocked";
+
+export interface ClaimPack {
+  hasPolicy: boolean;
+  policyName: string;
+  policyNameEn: string;
+  policyStatus: string;
+  policySourceUrl: string;
+  policyProvenanceNote: string;
+  requiredDocuments: string[];
+  processSteps: string[];
+  estimatedTime: string;
+  difficulty: string;
+  riskWarnings: string;
+  notes: string;
+  inheritanceFormUrl: string;
+}
+
+export interface ClaimTask {
+  assetId: string;
+  assetName: string;
+  kind: string;
+  platform: string;
+  estimatedValue: string;
+  beneficiary: string;
+  beneficiaryContact: string;
+  credentialLocation: string;
+  assetNote: string;
+  status: ClaimTaskStatus;
+  assignee: string;
+  note: string;
+  updatedAt: string;
+  updatedBy: string;
+  pack: ClaimPack;
+}
+
+export interface ClaimActivity {
+  at: string;
+  by: string;
+  assetId: string;
+  assetName: string;
+  status: string;
+  note: string;
+}
+
+export interface ClaimCaseView {
+  status: string;
+  released: boolean;
+  releaseState: string;
+  total: number;
+  done: number;
+  counts: { todo: number; preparing: number; inProgress: number; done: number; blocked: number };
+  updatedAt: string;
+  tasks: ClaimTask[];
+  activity: ClaimActivity[];
+}

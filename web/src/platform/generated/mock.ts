@@ -1332,6 +1332,178 @@ const MOCK_DATA: Record<string, unknown> = {
     "label": "导入：digilegacy.backup.json",
     "createdAt": "2026-12-27T12:00:00+08:00",
     "schemaVersion": 22
+  },
+  "deliver.release.get": {
+    "enabled": true,
+    "quorum": 1,
+    "coolingHours": 72,
+    "state": "idle",
+    "awaitingAt": "",
+    "readyAt": "",
+    "releaseAt": "",
+    "releasedAt": "",
+    "updatedAt": "2026-12-28T10:00:00+08:00",
+    "triggerStage": 0,
+    "released": false,
+    "confirmedCount": 0,
+    "declinedCount": 0,
+    "verifierCount": 1,
+    "publicBaseUrl": "",
+    "verifiers": [
+      {
+        "id": "v1-a1b2c3d4e5f6",
+        "name": "王见证",
+        "relation": "同事",
+        "email": "witness@example.com",
+        "phone": "",
+        "verifyPath": "/verify/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ",
+        "verifyUrl": "/verify/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ",
+        "confirmedAt": "",
+        "declinedAt": ""
+      }
+    ]
+  },
+  "deliver.release.configure": {
+    "enabled": true,
+    "quorum": 1,
+    "coolingHours": 72,
+    "state": "idle",
+    "awaitingAt": "",
+    "readyAt": "",
+    "releaseAt": "",
+    "releasedAt": "",
+    "updatedAt": "2026-12-28T10:00:00+08:00",
+    "triggerStage": 0,
+    "released": false,
+    "confirmedCount": 0,
+    "declinedCount": 0,
+    "verifierCount": 1,
+    "publicBaseUrl": "",
+    "verifiers": [
+      {
+        "id": "v1-a1b2c3d4e5f6",
+        "name": "王见证",
+        "relation": "同事",
+        "email": "witness@example.com",
+        "phone": "",
+        "verifyPath": "/verify/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ",
+        "verifyUrl": "/verify/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ",
+        "confirmedAt": "",
+        "declinedAt": ""
+      }
+    ]
+  },
+  "deliver.claim.get": {
+    "status": "preparing",
+    "released": false,
+    "releaseState": "idle",
+    "total": 1,
+    "done": 0,
+    "counts": {
+      "todo": 1,
+      "preparing": 0,
+      "inProgress": 0,
+      "done": 0,
+      "blocked": 0
+    },
+    "updatedAt": "",
+    "tasks": [
+      {
+        "assetId": "1",
+        "assetName": "支付宝余额",
+        "kind": "account",
+        "platform": "支付宝",
+        "estimatedValue": "1200.00",
+        "beneficiary": "林晓梅",
+        "beneficiaryContact": "xiaomei@example.com",
+        "credentialLocation": "书房保险柜",
+        "assetNote": "",
+        "status": "todo",
+        "assignee": "",
+        "note": "",
+        "updatedAt": "",
+        "updatedBy": "",
+        "pack": {
+          "hasPolicy": true,
+          "policyName": "支付宝",
+          "policyNameEn": "Alipay",
+          "policyStatus": "unverified",
+          "policySourceUrl": "https://help.alipay.com",
+          "policyProvenanceNote": "该政策条目尚未经人工核实，请以平台最新官方要求为准。",
+          "requiredDocuments": [
+            "死亡证明",
+            "继承公证书",
+            "继承人身份证"
+          ],
+          "processSteps": [
+            "联系支付宝客服95188",
+            "提交余额、余额宝资金继承申请"
+          ],
+          "estimatedTime": "30-90天",
+          "difficulty": "中等",
+          "riskWarnings": "",
+          "notes": "",
+          "inheritanceFormUrl": ""
+        }
+      }
+    ],
+    "activity": []
+  },
+  "deliver.claim.update": {
+    "status": "preparing",
+    "released": false,
+    "releaseState": "idle",
+    "total": 1,
+    "done": 0,
+    "counts": {
+      "todo": 1,
+      "preparing": 0,
+      "inProgress": 0,
+      "done": 0,
+      "blocked": 0
+    },
+    "updatedAt": "",
+    "tasks": [
+      {
+        "assetId": "1",
+        "assetName": "支付宝余额",
+        "kind": "account",
+        "platform": "支付宝",
+        "estimatedValue": "1200.00",
+        "beneficiary": "林晓梅",
+        "beneficiaryContact": "xiaomei@example.com",
+        "credentialLocation": "书房保险柜",
+        "assetNote": "",
+        "status": "todo",
+        "assignee": "",
+        "note": "",
+        "updatedAt": "",
+        "updatedBy": "",
+        "pack": {
+          "hasPolicy": true,
+          "policyName": "支付宝",
+          "policyNameEn": "Alipay",
+          "policyStatus": "unverified",
+          "policySourceUrl": "https://help.alipay.com",
+          "policyProvenanceNote": "该政策条目尚未经人工核实，请以平台最新官方要求为准。",
+          "requiredDocuments": [
+            "死亡证明",
+            "继承公证书",
+            "继承人身份证"
+          ],
+          "processSteps": [
+            "联系支付宝客服95188",
+            "提交余额、余额宝资金继承申请"
+          ],
+          "estimatedTime": "30-90天",
+          "difficulty": "中等",
+          "riskWarnings": "",
+          "notes": "",
+          "inheritanceFormUrl": ""
+        }
+      }
+    ],
+    "activity": []
   }
 };
 

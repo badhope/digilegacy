@@ -5,10 +5,10 @@ use chrono::Utc;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
-use digilegacy_domains::{handoff, DomainError};
+use digilegacy_domains::{claim, handoff, release, DomainError};
 use digilegacy_foundation::PlatformError;
 
-use crate::{deliver, map_domain, Application};
+use crate::{deliver, map_domain, parse, Application};
 
 pub const PASSCODE_MAX_FAILURES: u32 = 5;
 pub const PASSCODE_WINDOW: Duration = Duration::from_secs(15 * 60);
@@ -132,6 +132,89 @@ impl Application {
         Ok(json!({ "passcodeEnabled": enabled, "updatedAt": at }))
     }
 
+    /// Owner-facing trusted-release view (verifier setup, confirmations, cooldown).
+    pub fn release_status(&self, _args: Value) -> Result<Value, PlatformError> {
+        release::view(self.store()).map_err(map_domain)
+    }
+
+    pub fn configure_release(&self, args: Value) -> Result<Value, PlatformError> {
+        let input: release::ConfigureInput = parse(args)?;
+        let view = release::configure(self.store(), &input).map_err(map_domain)?;
+        self.audit(
+            "release.configure",
+            &format!(
+                "enabled={};quorum={};coolingHours={};verifiers={}",
+                input.enabled,
+                input.quorum,
+                input.cooling_hours,
+                input.verifiers.len()
+            ),
+        )?;
+        Ok(view)
+    }
+
+    /// Claim case center: all active assets with packs and task progress.
+    pub fn claim_case(&self, _args: Value) -> Result<Value, PlatformError> {
+        claim::case_view(self.store()).map_err(map_domain)
+    }
+
+    pub fn claim_update(&self, args: Value) -> Result<Value, PlatformError> {
+        let input: claim::UpdateInput = parse(args)?;
+        let asset_id = input.id.clone();
+        let status = input.status.clone();
+        let case = claim::update_task(self.store(), &input, "owner").map_err(map_domain)?;
+        self.audit(
+            "claim.task.update",
+            &format!("asset={asset_id};status={status};by=owner"),
+        )?;
+        Ok(case)
+    }
+
+    pub fn release_prompt(&self, token: &str) -> Result<Value, PlatformError> {
+        release::public_prompt(self.store(), token).map_err(map_domain)
+    }
+
+    pub fn release_decide(&self, token: &str, decision: &str) -> Result<Value, PlatformError> {
+        let result = release::decide(self.store(), token, decision).map_err(map_domain)?;
+        let kind = if decision == "confirm" {
+            "release.verifier.confirm"
+        } else {
+            "release.verifier.decline"
+        };
+        let _ = self.audit(
+            kind,
+            &format!(
+                "verifier={};state={}",
+                result["verifierName"].as_str().unwrap_or("-"),
+                result["state"].as_str().unwrap_or("-")
+            ),
+        );
+        Ok(result)
+    }
+
+    /// Family claim update from the zero-script handoff page. The per-link
+    /// action secret is issued only inside the rendered page after passcode
+    /// verification; token resolution still enforces release/revoke/expiry.
+    pub fn family_claim_submit(
+        &self,
+        token: &str,
+        asset_id: &str,
+        status: &str,
+        note: &str,
+        secret: &str,
+    ) -> Result<String, PlatformError> {
+        let resolved = self.family_resolve(token)?;
+        claim::family_update(self.store(), resolved.id, secret, asset_id, status, note)
+            .map_err(map_domain)?;
+        let _ = self.audit(
+            "handoff.claim.update",
+            &format!("link={};asset={};status={}", resolved.id, asset_id, status),
+        );
+        let html =
+            deliver::handoff_page_with_link(self.store(), &resolved.created_at, resolved.id)?;
+        Ok(html)
+    }
+
     fn family_resolve(&self, token: &str) -> Result<handoff::Resolved, PlatformError> {
         let status = self.security_status()?;
         if status["locked"].as_bool() == Some(true) {
@@ -144,7 +227,8 @@ impl Application {
     }
 
     fn family_render(&self, resolved: &handoff::Resolved) -> Result<String, PlatformError> {
-        let html = deliver::handoff_page(self.store(), &resolved.created_at)?;
+        let html =
+            deliver::handoff_page_with_link(self.store(), &resolved.created_at, resolved.id)?;
         let at = Utc::now().to_rfc3339();
         let count = handoff::record_access(self.store(), resolved.id, &at).map_err(map_domain)?;
         let _ = self.audit(

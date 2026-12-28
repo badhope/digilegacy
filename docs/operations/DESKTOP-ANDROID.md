@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.59）
+# Windows 与 Android 安装包（0.0.60）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -62,6 +62,15 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 (cd web && npm run build)
 ./tools/package/build_android.sh
 ```
+
+## 验证记录（0.0.60，2026-12-28）
+
+- 版本与契约：0.0.60；契约 74 命令 / 23 工具 / 97 schema / 21 错误码；schema v22 / 34 表不变（可信释放、认领案件与 action secret 存 `app_settings` JSON）。
+- `./tools/verify.sh` exit 0：**263 Rust + 161 Web（30 文件）**；`gate.py` PASS（15 路由、WebGL/回退、备份导入、口令限流、无 Key 本地模型 E2E、手机 Agent 入口）；`responsive_060.py` **121/121**；预算 entry 154.18/155、JS gzip 235.39/236、CSS 48.44/49、总 283.83/285 KB。
+- Windows 0.0.60 exe 在 Wine 12：`/api/v1/health` → version 0.0.60 / 74 契约 / schema 22 / 34 表；`live_smoke.py` **24/24 路由 PASS、axe 0 违规**（`windows060-wine-live-2026-12-28.json`）；`digilegacy-cli.exe --version` → 0.0.60；MCP `initialize` → version 0.0.60。构建注意：交叉编译前需 `unset CC CXX CFLAGS` 并显式指定 `CC_x86_64_pc_windows_gnu` 等与 `X86_64_PC_WINDOWS_GNU_OPENSSL_DIR=/home/user/tools/openssl-win/mingw64`，否则 host gcc 会把 `ring`/`libsqlite3-sys` 的 C 对象编成 ELF。
+- Linux 干净机安装演练：**14/14 PASS**（`install-0.0.60-2026-12-28.json`）。
+- Android：`build_android.sh --build` 默认 versionCode 60；本轮用 JDK17 生成 APK（8,848,463 B，sha256 `bca1176f4cf586661bfeac879e5f648535e080551f8068ad908530706b21b25c`），v2/v3 签名通过；内嵌 `lib/arm64-v8a/libdigilegacy_server.so` sha256 `8dd498e2a7b7e37dff5dcbaa56818ac44ed6a48fb020f543c0d1d4cfe4c7c485` = `target-android` 产物，内嵌 `web/index.html` sha256 `7466fe8e3c36d12735e6878f7f99c5bf40e65b1e4cab4c440cac85a608195f49` = 最终 `web/dist`；仍无 Android 真机/模拟器安装条件。
+- 三端包与演示站（`release-0.0.60-2026-12-28.json`）：Linux 21,429,087 B sha256 `a0dbf60c…dfa9`；Windows 26,558,290 B sha256 `41d503fa…41d4`；Android 如上；demo site 1,468,653 B sha256 `e313a4a3…1850`（mock UI，未部署）。
 
 ## 验证记录（0.0.59，2026-12-28）
 

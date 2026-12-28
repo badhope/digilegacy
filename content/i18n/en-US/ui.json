@@ -926,5 +926,7 @@
   "deliverables.empty.desc": "Generating now would only produce empty templates. Add a few real assets (or load the sample workspace from Overview), then come back for the handoff report, inventory, legal template and toolkit.",
   "deliverables.empty.assets": "Add assets",
   "deliverables.empty.overview": "Back to overview",
-  "deliverables.empty.badge": "Add assets first"
+  "deliverables.empty.badge": "Add assets first",
+  "overview.demo.awaitingTitle": "Waiting for verifier confirmation",
+  "overview.demo.awaitingDesc": "Trusted release is enabled. Copy a verifier confirmation link from Deliverables → Trusted release; the family link opens only after enough verifiers confirm and the cooling window passes."
 }

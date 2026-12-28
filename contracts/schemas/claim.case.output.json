@@ -1,0 +1,253 @@
+{
+  "title": "ClaimCaseView",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "released",
+    "releaseState",
+    "total",
+    "done",
+    "counts",
+    "updatedAt",
+    "tasks",
+    "activity"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "empty",
+        "preparing",
+        "active"
+      ]
+    },
+    "released": {
+      "type": "boolean"
+    },
+    "releaseState": {
+      "type": "string"
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "done": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "todo",
+        "preparing",
+        "inProgress",
+        "done",
+        "blocked"
+      ],
+      "properties": {
+        "todo": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "preparing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inProgress": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "done": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blocked": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assetId",
+          "assetName",
+          "kind",
+          "platform",
+          "estimatedValue",
+          "beneficiary",
+          "beneficiaryContact",
+          "credentialLocation",
+          "assetNote",
+          "status",
+          "assignee",
+          "note",
+          "updatedAt",
+          "updatedBy",
+          "pack"
+        ],
+        "properties": {
+          "assetId": {
+            "type": "string"
+          },
+          "assetName": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "estimatedValue": {
+            "type": "string"
+          },
+          "beneficiary": {
+            "type": "string"
+          },
+          "beneficiaryContact": {
+            "type": "string"
+          },
+          "credentialLocation": {
+            "type": "string"
+          },
+          "assetNote": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "preparing",
+              "in_progress",
+              "done",
+              "blocked"
+            ]
+          },
+          "assignee": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "pack": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "hasPolicy",
+              "policyName",
+              "policyNameEn",
+              "policyStatus",
+              "policySourceUrl",
+              "policyProvenanceNote",
+              "requiredDocuments",
+              "processSteps",
+              "estimatedTime",
+              "difficulty",
+              "riskWarnings",
+              "notes",
+              "inheritanceFormUrl"
+            ],
+            "properties": {
+              "hasPolicy": {
+                "type": "boolean"
+              },
+              "policyName": {
+                "type": "string"
+              },
+              "policyNameEn": {
+                "type": "string"
+              },
+              "policyStatus": {
+                "type": "string"
+              },
+              "policySourceUrl": {
+                "type": "string"
+              },
+              "policyProvenanceNote": {
+                "type": "string"
+              },
+              "requiredDocuments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "processSteps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "estimatedTime": {
+                "type": "string"
+              },
+              "difficulty": {
+                "type": "string"
+              },
+              "riskWarnings": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "inheritanceFormUrl": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "activity": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at",
+          "by",
+          "assetId",
+          "assetName",
+          "status",
+          "note"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": "string"
+          },
+          "assetName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -459,38 +459,71 @@ pub fn trigger(app: &Application) -> Result<DemoTriggerResult, PlatformError> {
     app.store()
         .write(|conn| {
             let tx = conn.transaction()?;
-            tx.execute(
-                "UPDATE dms_config SET enabled=1, triggered_at=?1, trigger_stage=4, paused_until=''
-                 WHERE id=1",
-                params![now_clone],
-            )?;
-            let stages = [
-                (1_i64, "stage1", "演示模式：模拟签到超期，触发链启动"),
-                (2_i64, "stage2", "演示模式：模拟第一等待期结束，进入第二通知阶段"),
-                (3_i64, "stage3", "演示模式：模拟第二等待期结束，进入第三通知阶段"),
-                (4_i64, "final", "演示模式：模拟全部等待期结束，进入最终交付阶段"),
-            ];
-            let mut final_event_id = 0_i64;
-            for (stage, kind, detail) in stages {
+            let release_policy = digilegacy_domains::release::load_policy_in(&tx)?;
+            let trusted_active = release_policy.enabled && !release_policy.verifiers.is_empty();
+            if trusted_active {
+                // Trusted release: demo trigger stops at stage 3 and enters
+                // verifier confirmation (or continues an existing round).
                 tx.execute(
-                    "INSERT INTO trigger_events (created_at, kind, stage, detail) VALUES (?1,?2,?3,?4)",
-                    params![now_clone, kind, stage, detail],
+                    "UPDATE dms_config SET enabled=1, triggered_at=?1, trigger_stage=3, paused_until=''
+                     WHERE id=1",
+                    params![now_clone],
                 )?;
-                if stage == 4 {
-                    final_event_id = tx.last_insert_rowid();
+                let stages = [
+                    (1_i64, "stage1", "演示模式：模拟签到超期，触发链启动"),
+                    (2_i64, "stage2", "演示模式：模拟第一等待期结束，进入第二通知阶段"),
+                    (3_i64, "stage3", "演示模式：模拟第二等待期结束，进入第三通知阶段"),
+                ];
+                for (stage, kind, detail) in stages {
+                    tx.execute(
+                        "INSERT INTO trigger_events (created_at, kind, stage, detail) VALUES (?1,?2,?3,?4)",
+                        params![now_clone, kind, stage, detail],
+                    )?;
                 }
+                digilegacy_domains::release::gate_stage4_in(&tx, &now_clone)?;
+            } else {
+                tx.execute(
+                    "UPDATE dms_config SET enabled=1, triggered_at=?1, trigger_stage=4, paused_until=''
+                     WHERE id=1",
+                    params![now_clone],
+                )?;
+                let stages = [
+                    (1_i64, "stage1", "演示模式：模拟签到超期，触发链启动"),
+                    (2_i64, "stage2", "演示模式：模拟第一等待期结束，进入第二通知阶段"),
+                    (3_i64, "stage3", "演示模式：模拟第二等待期结束，进入第三通知阶段"),
+                    (4_i64, "final", "演示模式：模拟全部等待期结束，进入最终交付阶段"),
+                ];
+                let mut final_event_id = 0_i64;
+                for (stage, kind, detail) in stages {
+                    tx.execute(
+                        "INSERT INTO trigger_events (created_at, kind, stage, detail) VALUES (?1,?2,?3,?4)",
+                        params![now_clone, kind, stage, detail],
+                    )?;
+                    if stage == 4 {
+                        final_event_id = tx.last_insert_rowid();
+                    }
+                }
+                digilegacy_domains::notify::enqueue_final(&tx, &now_clone, final_event_id)?;
             }
-            digilegacy_domains::notify::enqueue_final(&tx, &now_clone, final_event_id)?;
             set_setting(&tx, DEMO_TRIGGERED_KEY, "1", &now_clone)?;
             tx.commit()?;
             Ok(())
         })
         .map_err(|error| internal(format!("模拟触发失败: {error}")))?;
     let family_path = current_family_path(app)?;
-    if family_path.is_empty() {
-        return Err(internal("模拟触发已写入，但未能生成家人领取链接"));
-    }
-    app.audit("demo.trigger", "stage4")?;
+    let released_at = if family_path.is_empty() {
+        String::new()
+    } else {
+        now.clone()
+    };
+    app.audit(
+        "demo.trigger",
+        if family_path.is_empty() {
+            "trusted-release-awaiting"
+        } else {
+            "stage4"
+        },
+    )?;
     let notifications = app
         .store()
         .read(|conn| count(conn, "SELECT count(*) FROM notification_outbox"))
@@ -500,8 +533,8 @@ pub fn trigger(app: &Application) -> Result<DemoTriggerResult, PlatformError> {
         .read(|conn| count(conn, "SELECT count(*) FROM trigger_events"))
         .map_err(|error| internal(error.to_string()))?;
     Ok(DemoTriggerResult {
-        triggered: true,
-        released_at: now,
+        triggered: !family_path.is_empty(),
+        released_at,
         family_path,
         notifications,
         events,

@@ -2,7 +2,10 @@ import { WRITE_TOKEN_KEY } from "./bootstrapToken";
 import { COMMAND_PERMISSION, COMMANDS, INVOKE_PATH, type CommandName } from "./generated/ipc";
 import { mockInvoke } from "./generated/mock";
 import { cachedQuery, clearQueryCache, invalidateQuery, queryCacheKey } from "./queryCache";
-import type { CheckupFixStep, HandoffCheckup, DemoStatus, DemoTriggerResult, DrillPage, DrillRecordInput, DrillRun, HandoffPasscodeResult, HandoffRevokeResult, HandoffStatus, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, Attachment, AttachmentPage, AttachmentContent, AttachmentDeleteResult, Checkpoint, CheckpointPage, CheckpointVerify, CheckpointRestore, CheckpointExport, LocalModelsPayload, LocalModelDiscovery, ConnectionKind,
+import type {
+  ReleaseView,
+  ReleaseConfigureInput,
+  ClaimCaseView, CheckupFixStep, HandoffCheckup, DemoStatus, DemoTriggerResult, DrillPage, DrillRecordInput, DrillRun, HandoffPasscodeResult, HandoffRevokeResult, HandoffStatus, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, Attachment, AttachmentPage, AttachmentContent, AttachmentDeleteResult, Checkpoint, CheckpointPage, CheckpointVerify, CheckpointRestore, CheckpointExport, LocalModelsPayload, LocalModelDiscovery, ConnectionKind,
   ConnectionItem,
   ConnectionUpsertInput,
   ConnectionDeleteResult, ConnectionPage, ConnectionTestResult, DiscoveryResult, HarnessStatus, AgentSkillPage, AgentSkill, SkillUpsertInput, SkillDeleteResult, BulkCreateResult, AuditPage, CheckinResult, DeliverableExport, Envelope, JobDetail, NotificationPage, NotificationSendResult, Overview, Plan, PoliciesPage, Policy, PolicyCandidate, PolicyCandidatePage, PolicySyncResult, RunDetail, RunPlan, SecurityStatus, Trigger, TriggerEventPage } from "./types";
@@ -570,6 +573,12 @@ export const platformClient = {
   recordDrill: (args: DrillRecordInput) =>
     write<DrillRun>(COMMANDS.drillsRecord, { ...args } as Record<string, unknown>, ["drills", "overview"]),
   handoffStatus: () => read<HandoffStatus>(COMMANDS.deliverHandoffList, {}, "handoff"),
+  getRelease: () => read<ReleaseView>(COMMANDS.deliverReleaseGet, {}, "release"),
+  configureRelease: (input: ReleaseConfigureInput) =>
+    write<ReleaseView>(COMMANDS.deliverReleaseConfigure, { ...input } as unknown as Record<string, unknown>, ["release", "handoff", "overview"]),
+  getClaimCase: () => read<ClaimCaseView>(COMMANDS.deliverClaimGet, {}, "claim"),
+  updateClaimTask: (input: { id: string; status: string; assignee?: string; note?: string }) =>
+    write<ClaimCaseView>(COMMANDS.deliverClaimUpdate, input, ["claim", "handoff", "overview"]),
   revokeHandoff: () =>
     write<HandoffRevokeResult>(COMMANDS.deliverHandoffRevoke, {}, ["handoff", "overview", "audit"]),
   setHandoffPasscode: (passcode: string) =>

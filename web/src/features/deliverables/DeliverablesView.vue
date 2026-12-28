@@ -7,6 +7,8 @@ import PageHeader from "@/shared/ui/PageHeader.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import DrillSection from "./DrillSection.vue";
 import HandoffSection from "./HandoffSection.vue";
+import TrustedReleasePanel from "./TrustedReleasePanel.vue";
+import ClaimCasePanel from "./ClaimCasePanel.vue";
 import { useI18n } from "@/platform/i18n";
 import { platformClient } from "@/platform/client";
 import type { DeliverableExport, JobDetail } from "@/platform/types";
@@ -222,6 +224,9 @@ onMounted(async () => {
         <AppButton variant="ghost" size="sm" @click="router.push('/overview')">{{ t("deliverables.empty.overview") }}</AppButton>
       </div>
     </div>
+
+    <TrustedReleasePanel />
+    <ClaimCasePanel />
 
     <div class="deliverable-grid">
       <article v-for="(kind, index) in kinds" :key="kind.kind" class="deliverable-card" :class="{ 'deliverable-card-wide': kind.kind === 'handoff' }">

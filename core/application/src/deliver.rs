@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::Utc;
+use digilegacy_domains::claim;
 use digilegacy_domains::policy::{self, Policy};
 use digilegacy_foundation::PlatformError;
 use digilegacy_render::{escape_html, render_page};
@@ -397,7 +398,7 @@ fn build_body(
     Ok((title, body))
 }
 
-const HANDOFF_CSS: &str = r##"*{box-sizing:border-box}body{margin:0;background:#f2f4f1;color:#182330;font-family:system-ui,-apple-system,'Noto Sans SC','PingFang SC',sans-serif;line-height:1.78;-webkit-font-smoothing:antialiased}.page{max-width:920px;margin:0 auto;padding:30px 18px 72px}.eyebrow{margin:0 0 8px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#5a6775}.card{border:1px solid #e3e7e2;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(32,37,31,.04),0 10px 28px rgba(32,37,31,.05)}.hero{padding:26px 26px 24px;background:radial-gradient(circle at 0% 0%,#eaf0f5 0,transparent 55%),#ffffff}.hero h1{font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:34px;font-weight:800;line-height:1.25;margin:0;letter-spacing:-.03em}.lede{margin:10px 0 0;color:#344054;font-size:15px;max-width:660px}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(170px,1.45fr);gap:10px;margin:22px 0 0}.stat{display:flex;flex-direction:column;gap:2px;padding:14px 14px 12px;border:1px solid #e3e7e2;border-radius:12px;background:#f1f4f0}.stat span{color:#5a6775;font-size:12px}.stat strong{font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.035em;color:#182330}.stat small{font-size:12px;color:#5a6775;font-weight:400;margin-left:3px}.stat.time strong{font-size:17px;line-height:1.4;font-family:inherit;font-weight:600;margin-top:5px}.toc{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}.toc a{display:inline-block;padding:6px 11px;border:1px solid #cfd6cf;border-radius:8px;background:#ffffff;color:#344054;font-size:12.5px;text-decoration:none}.toc a:hover{border-color:#24415f;color:#1c344e}.notice{margin:18px 0 0;padding:18px 20px;border:1px solid #e3d3b8;border-left:4px solid #84561d;border-radius:12px;background:#faf2e5}.notice h2{margin:0 0 10px;border:0;padding:0;font-size:17px;font-family:inherit;letter-spacing:0}.notice ul{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px;margin:0;padding-left:18px}.notice li{margin:0;font-size:13.5px;line-height:1.72}.block{margin-top:34px;scroll-margin-top:16px}.block-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}.block-head .num{display:grid;flex-shrink:0;width:34px;height:34px;border-radius:50%;background:#24415f;color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:600;place-items:center}.block-head h2{margin:0;padding:0;border:0;font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:23px;line-height:1.3}h2{font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:21px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid #dde2dd}h3{font-size:17px;margin:20px 0 6px}.muted{color:#5a6775;font-size:13.5px}.lead{margin:0 0 16px;color:#344054;font-size:14.5px}.meta{margin:0;color:#5a6775;font-size:14px}.kind-bars{display:flex;flex-direction:column;gap:9px;padding:18px 20px}.kind-row{display:grid;grid-template-columns:minmax(86px,7em) minmax(0,1fr) 28px;align-items:center;gap:12px}.kind-name{font-size:13.5px;color:#344054}.kind-track{height:11px;border-radius:999px;background:#e4e9e3;overflow:hidden}.kind-fill{display:block;height:100%;border-radius:999px;background:#24415f}.kind-row:nth-child(4n+2) .kind-fill{background:#6f8e7d}.kind-row:nth-child(4n+3) .kind-fill{background:#b47e48}.kind-row:nth-child(4n+4) .kind-fill{background:#2f5f7a}.kind-count{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;text-align:right;color:#344054}.deliverable-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}.deliv-card{display:flex;align-items:baseline;gap:10px;padding:14px 16px;border:1px solid #e3e7e2;border-radius:12px;background:#ffffff;text-decoration:none;color:#182330}.deliv-card:hover{border-color:#24415f}.deliv-card span{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#5a6775}.deliv-card strong{font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:16px;font-weight:500}.deliv-card em{display:block;margin-top:3px;color:#5a6775;font-size:12.5px;font-style:normal}.deliv-card div{display:flex;flex-direction:column}.deliverable .card{padding:14px 16px;margin:10px 0}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all}table{width:100%;border-collapse:collapse;background:#ffffff;border:1px solid #e3e7e2;border-radius:12px;overflow:hidden;font-size:14px}th,td{padding:11px 12px;text-align:left;vertical-align:top;border-bottom:1px solid #e3e7e2}th{background:#f1f4f0;font-weight:600;font-size:13px;color:#344054}tr:last-child td{border-bottom:0}.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}.table-wrap table{min-width:680px}th{white-space:nowrap}.deliverable{margin-top:30px;padding:22px 24px;border:1px solid #e3e7e2;border-radius:14px;background:#ffffff;scroll-margin-top:16px}.deliverable>h2{margin:0 0 6px;padding:0 0 10px;border-bottom:2px solid #e3e7e2;font-size:24px;line-height:1.3}.deliverable h2{border-bottom:0}.deliverable section{margin-top:20px}.deliverable .card{background:#f1f4f0;border-color:#e3e7e2;box-shadow:none}footer{margin-top:44px;padding-top:16px;border-top:1px solid #dde2dd;color:#5a6775;font-size:13px}@media (max-width:700px){.page{padding:18px 12px 48px}.hero{padding:20px 18px}.hero h1{font-size:26px}.stats{grid-template-columns:1fr 1fr}.stat:nth-child(3),.stat.time{grid-column:1/-1}.stat strong{font-size:26px}.stat.time strong{font-size:16px}.notice{padding:15px 16px}.notice ul{grid-template-columns:1fr}.deliverable-grid{grid-template-columns:1fr}.block-head h2{font-size:20px}.deliverable{padding:18px 16px}.deliverable>h2{font-size:21px}th,td{padding:9px 9px;font-size:13px}.kind-bars{padding:15px 16px}}@media print{body{background:#fff}.page{padding:0;max-width:none}.hero{box-shadow:none}.toc,.deliverable-grid{display:none}.notice{background:#fff}.card,.deliverable,table{break-inside:avoid}.deliverable{break-before:page;border:0;padding:0}.deliverable:first-of-type{break-before:auto}}"##;
+const HANDOFF_CSS: &str = r##"*{box-sizing:border-box}body{margin:0;background:#f2f4f1;color:#182330;font-family:system-ui,-apple-system,'Noto Sans SC','PingFang SC',sans-serif;line-height:1.78;-webkit-font-smoothing:antialiased}.page{max-width:920px;margin:0 auto;padding:30px 18px 72px}.eyebrow{margin:0 0 8px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#5a6775}.card{border:1px solid #e3e7e2;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(32,37,31,.04),0 10px 28px rgba(32,37,31,.05)}.hero{padding:26px 26px 24px;background:radial-gradient(circle at 0% 0%,#eaf0f5 0,transparent 55%),#ffffff}.hero h1{font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:34px;font-weight:800;line-height:1.25;margin:0;letter-spacing:-.03em}.lede{margin:10px 0 0;color:#344054;font-size:15px;max-width:660px}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(170px,1.45fr);gap:10px;margin:22px 0 0}.stat{display:flex;flex-direction:column;gap:2px;padding:14px 14px 12px;border:1px solid #e3e7e2;border-radius:12px;background:#f1f4f0}.stat span{color:#5a6775;font-size:12px}.stat strong{font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.035em;color:#182330}.stat small{font-size:12px;color:#5a6775;font-weight:400;margin-left:3px}.stat.time strong{font-size:17px;line-height:1.4;font-family:inherit;font-weight:600;margin-top:5px}.toc{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}.toc a{display:inline-block;padding:6px 11px;border:1px solid #cfd6cf;border-radius:8px;background:#ffffff;color:#344054;font-size:12.5px;text-decoration:none}.toc a:hover{border-color:#24415f;color:#1c344e}.notice{margin:18px 0 0;padding:18px 20px;border:1px solid #e3d3b8;border-left:4px solid #84561d;border-radius:12px;background:#faf2e5}.notice h2{margin:0 0 10px;border:0;padding:0;font-size:17px;font-family:inherit;letter-spacing:0}.notice ul{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px;margin:0;padding-left:18px}.notice li{margin:0;font-size:13.5px;line-height:1.72}.block{margin-top:34px;scroll-margin-top:16px}.block-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}.block-head .num{display:grid;flex-shrink:0;width:34px;height:34px;border-radius:50%;background:#24415f;color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:600;place-items:center}.block-head h2{margin:0;padding:0;border:0;font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:23px;line-height:1.3}h2{font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:21px;margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid #dde2dd}h3{font-size:17px;margin:20px 0 6px}.muted{color:#5a6775;font-size:13.5px}.lead{margin:0 0 16px;color:#344054;font-size:14.5px}.meta{margin:0;color:#5a6775;font-size:14px}.kind-bars{display:flex;flex-direction:column;gap:9px;padding:18px 20px}.kind-row{display:grid;grid-template-columns:minmax(86px,7em) minmax(0,1fr) 28px;align-items:center;gap:12px}.kind-name{font-size:13.5px;color:#344054}.kind-track{height:11px;border-radius:999px;background:#e4e9e3;overflow:hidden}.kind-fill{display:block;height:100%;border-radius:999px;background:#24415f}.kind-row:nth-child(4n+2) .kind-fill{background:#6f8e7d}.kind-row:nth-child(4n+3) .kind-fill{background:#b47e48}.kind-row:nth-child(4n+4) .kind-fill{background:#2f5f7a}.kind-count{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;text-align:right;color:#344054}.deliverable-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}.deliv-card{display:flex;align-items:baseline;gap:10px;padding:14px 16px;border:1px solid #e3e7e2;border-radius:12px;background:#ffffff;text-decoration:none;color:#182330}.deliv-card:hover{border-color:#24415f}.deliv-card span{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#5a6775}.deliv-card strong{font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif;font-size:16px;font-weight:500}.deliv-card em{display:block;margin-top:3px;color:#5a6775;font-size:12.5px;font-style:normal}.deliv-card div{display:flex;flex-direction:column}.deliverable .card{padding:14px 16px;margin:10px 0}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all}table{width:100%;border-collapse:collapse;background:#ffffff;border:1px solid #e3e7e2;border-radius:12px;overflow:hidden;font-size:14px}th,td{padding:11px 12px;text-align:left;vertical-align:top;border-bottom:1px solid #e3e7e2}th{background:#f1f4f0;font-weight:600;font-size:13px;color:#344054}tr:last-child td{border-bottom:0}.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}.table-wrap table{min-width:680px}th{white-space:nowrap}.deliverable{margin-top:30px;padding:22px 24px;border:1px solid #e3e7e2;border-radius:14px;background:#ffffff;scroll-margin-top:16px}.deliverable>h2{margin:0 0 6px;padding:0 0 10px;border-bottom:2px solid #e3e7e2;font-size:24px;line-height:1.3}.deliverable h2{border-bottom:0}.deliverable section{margin-top:20px}.deliverable .card{background:#f1f4f0;border-color:#e3e7e2;box-shadow:none}footer{margin-top:44px;padding-top:16px;border-top:1px solid #dde2dd;color:#5a6775;font-size:13px}@media (max-width:700px){.page{padding:18px 12px 48px}.hero{padding:20px 18px}.hero h1{font-size:26px}.stats{grid-template-columns:1fr 1fr}.stat:nth-child(3),.stat.time{grid-column:1/-1}.stat strong{font-size:26px}.stat.time strong{font-size:16px}.notice{padding:15px 16px}.notice ul{grid-template-columns:1fr}.deliverable-grid{grid-template-columns:1fr}.block-head h2{font-size:20px}.deliverable{padding:18px 16px}.deliverable>h2{font-size:21px}th,td{padding:9px 9px;font-size:13px}.kind-bars{padding:15px 16px}}.claim-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin:0 0 12px;padding:12px 16px;border:1px solid #e3e7e2;border-radius:12px;background:#f1f4f0}.claim-summary strong{font-size:22px;color:#182330}.claim-summary span{font-size:13px;color:#344054}.claim-grid{display:flex;flex-direction:column;gap:12px}.claim-card{padding:16px 18px;border:1px solid #e3e7e2;border-radius:14px;background:#fff;scroll-margin-top:16px}.claim-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.claim-head h3{margin:0 0 4px;font-size:18px}.claim-meta{margin:0;color:#5a6775;font-size:13px}.claim-status{flex:0 0 auto;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#eef2f6;color:#344054;white-space:nowrap}.status-preparing{background:#faf2e5;color:#7a4c17}.status-in_progress{background:#eaf0f5;color:#24415f}.status-done{background:#e8f2ec;color:#1f5c3a}.status-blocked{background:#fbece8;color:#9a3412}.claim-line{margin:8px 0 0;font-size:13.5px}.claim-note{padding:8px 10px;border-left:3px solid #24415f;background:#f5f7f9;border-radius:6px}.pack{margin:12px 0 0;padding:10px 12px;border:1px solid #e3e7e2;border-radius:10px;background:#f8faf8}.pack summary{cursor:pointer;font-weight:600;color:#24415f;font-size:14px}.pack-policy{font-size:13.5px}.pack h4{margin:12px 0 4px;font-size:13.5px;color:#344054}.pack-list{margin:0;padding-left:20px;font-size:13.5px}.pack-steps{margin:0;padding-left:22px;font-size:13.5px}.pack-link{margin:8px 0 0;font-size:13px}.pack-link a{color:#24415f;font-weight:600}.pack-risk{margin:8px 0 0;padding:8px 10px;border-left:3px solid #84561d;background:#faf2e5;border-radius:6px;font-size:13px}.badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:600}.badge.verified{background:#e8f2ec;color:#1f5c3a}.badge.unverified{background:#faf2e5;color:#7a4c17}.claim-form{display:grid;grid-template-columns:minmax(130px,180px) minmax(0,1fr) auto;align-items:end;gap:10px;margin-top:12px;padding-top:12px;border-top:1px dashed #dde2dd}.claim-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5a6775}.claim-form select,.claim-form textarea{width:100%;padding:8px 9px;border:1px solid #cfd6cf;border-radius:8px;background:#fff;color:#182330;font:inherit;font-size:13.5px}.claim-form textarea{resize:vertical;min-height:40px}.claim-submit{padding:9px 14px;border:1px solid #24415f;border-radius:8px;background:#24415f;color:#fff;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}.claim-submit:hover{background:#1c344e}@media (max-width:700px){.claim-form{grid-template-columns:1fr}.claim-card{padding:14px}.claim-head h3{font-size:16.5px}}@media print{body{background:#fff}.page{padding:0;max-width:none}.hero{box-shadow:none}.toc,.deliverable-grid{display:none}.notice{background:#fff}.card,.deliverable,table,.claim-card{break-inside:avoid}.deliverable{break-before:page;border:0;padding:0}.deliverable:first-of-type{break-before:auto}.claim-form{display:none}}"##;
 
 struct HandoffContact {
     name: String,
@@ -517,19 +518,221 @@ fn handoff_asset_bars(assets: &[AssetLine]) -> String {
 }
 
 pub fn handoff_page(store: &Store, released_at: &str) -> Result<String, PlatformError> {
-    handoff_page_inner(store, released_at, false)
+    handoff_page_inner(store, released_at, false, None)
+}
+
+/// Live family page with the per-link claim action secret, so zero-script
+/// progress forms keep working after the passcode gate.
+pub fn handoff_page_with_link(
+    store: &Store,
+    released_at: &str,
+    link_id: i64,
+) -> Result<String, PlatformError> {
+    handoff_page_inner(store, released_at, false, Some(link_id))
 }
 
 /// Self-contained copy the holder can keep, print or hand over offline.
 /// Unlike the bearer link it never expires, so its boundary copy says so.
 pub fn handoff_offline_page(store: &Store, generated_at: &str) -> Result<String, PlatformError> {
-    handoff_page_inner(store, generated_at, true)
+    handoff_page_inner(store, generated_at, true, None)
+}
+
+fn claim_status_zh(status: &str) -> &'static str {
+    match status {
+        "preparing" => "材料准备中",
+        "in_progress" => "办理中",
+        "done" => "已办结",
+        "blocked" => "受阻",
+        _ => "待准备",
+    }
+}
+
+/// Execute-ready claim packs for the family page. Each asset gets its own
+/// policy-derived document checklist, ordered steps, official links and (when
+/// rendered for a live link) a zero-script form to update status/notes.
+fn claim_page_section(
+    store: &Store,
+    link_id: Option<i64>,
+) -> Result<(String, usize, usize), PlatformError> {
+    let case = claim::case_view(store)
+        .map_err(|error| PlatformError::new("INTERNAL", format!("读取认领案件失败: {error}")))?;
+    let tasks = case["tasks"].as_array().cloned().unwrap_or_default();
+    let total = tasks.len();
+    let done = case["done"].as_u64().unwrap_or(0) as usize;
+    if total == 0 {
+        return Ok((
+            "<p class=\"muted\">持有人尚未登记有效资产，暂无可生成的认领包。</p>".to_string(),
+            0,
+            0,
+        ));
+    }
+    let secret = match link_id {
+        Some(id) => Some(claim::ensure_family_secret(store, id).map_err(|error| {
+            PlatformError::new("INTERNAL", format!("生成认领页面凭证失败: {error}"))
+        })?),
+        None => None,
+    };
+    let mut html = String::from(
+        "<p class=\"lead\">每项资产一份认领包：先看材料清单，再按步骤办理，最后把进度和备注留在本页。进度只保存在持有人自己的数据库里。</p>",
+    );
+    html.push_str(&format!(
+        "<div class=\"claim-summary\"><strong>{done}/{total}</strong><span>已办结</span><span class=\"muted\">状态统计：待准备 {todo} · 准备中 {preparing} · 办理中 {progress} · 受阻 {blocked}</span></div>",
+        todo = case["counts"]["todo"].as_i64().unwrap_or(0),
+        preparing = case["counts"]["preparing"].as_i64().unwrap_or(0),
+        progress = case["counts"]["inProgress"].as_i64().unwrap_or(0),
+        blocked = case["counts"]["blocked"].as_i64().unwrap_or(0),
+    ));
+    html.push_str("<div class=\"claim-grid\">");
+    for task in &tasks {
+        let asset_id = task["assetId"].as_str().unwrap_or("");
+        let name = escape_html(task["assetName"].as_str().unwrap_or("未命名资产"));
+        let platform = escape_html(task["platform"].as_str().unwrap_or(""));
+        let kind = asset_kind_label(task["kind"].as_str().unwrap_or("other"), "zh-CN");
+        let status = task["status"].as_str().unwrap_or("todo");
+        let note = task["note"].as_str().unwrap_or("");
+        let assignee = task["assignee"].as_str().unwrap_or("");
+        let beneficiary = task["beneficiary"].as_str().unwrap_or("");
+        let credential = task["credentialLocation"].as_str().unwrap_or("");
+        let pack = &task["pack"];
+        let policy_name = pack["policyName"].as_str().unwrap_or("");
+        let verified = pack["policyStatus"].as_str() == Some("verified");
+        let docs = pack["requiredDocuments"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let steps = pack["processSteps"].as_array().cloned().unwrap_or_default();
+        let mut card = String::new();
+        card.push_str(&format!(
+            "<article class=\"claim-card\" id=\"claim-{asset_id}\"><header class=\"claim-head\"><div><h3>{name}</h3><p class=\"claim-meta\">{platform} · {kind}{beneficiary}</p></div><span class=\"claim-status status-{status}\">{label}</span></header>",
+            beneficiary = if beneficiary.trim().is_empty() {
+                String::new()
+            } else {
+                format!(" · 受益人：{}", escape_html(beneficiary))
+            },
+            label = claim_status_zh(status),
+        ));
+        if !credential.trim().is_empty() {
+            card.push_str(&format!(
+                "<p class=\"claim-line\"><b>凭证位置：</b>{}</p>",
+                escape_html(credential)
+            ));
+        }
+        card.push_str("<details class=\"pack\"><summary>查看认领包：所需材料与办理步骤</summary>");
+        if pack["hasPolicy"].as_bool() == Some(true) {
+            card.push_str(&format!(
+                "<p class=\"pack-policy\"><b>匹配政策：</b>{} <span class=\"badge {tone}\">{tone_label}</span>{time}{difficulty}</p>",
+                escape_html(policy_name),
+                tone = if verified { "verified" } else { "unverified" },
+                tone_label = if verified { "已人工核实" } else { "尚未人工核实" },
+                time = if pack["estimatedTime"].as_str().unwrap_or("").is_empty() {
+                    String::new()
+                } else {
+                    format!(" · 预计 {}", escape_html(pack["estimatedTime"].as_str().unwrap_or("")))
+                },
+                difficulty = if pack["difficulty"].as_str().unwrap_or("").is_empty() {
+                    String::new()
+                } else {
+                    format!(" · 难度 {}", escape_html(pack["difficulty"].as_str().unwrap_or("")))
+                },
+            ));
+        } else {
+            card.push_str("<p class=\"pack-policy muted\"><b>暂未匹配到政策条目：</b>按通用官方渠道核实并记录工单。</p>");
+        }
+        card.push_str("<h4>所需材料</h4><ul class=\"pack-list\">");
+        for doc in &docs {
+            card.push_str(&format!(
+                "<li>{}</li>",
+                escape_html(doc.as_str().unwrap_or(""))
+            ));
+        }
+        card.push_str("</ul><h4>办理步骤</h4><ol class=\"pack-steps\">");
+        for step in &steps {
+            card.push_str(&format!(
+                "<li>{}</li>",
+                escape_html(step.as_str().unwrap_or(""))
+            ));
+        }
+        card.push_str("</ol>");
+        if let Some(url) = pack["policySourceUrl"].as_str().and_then(safe_url) {
+            card.push_str(&format!(
+                "<p class=\"pack-link\"><a href=\"{}\" target=\"_blank\" rel=\"noreferrer\">打开官方政策/帮助入口</a></p>",
+                escape_html(url)
+            ));
+        }
+        if let Some(url) = pack["inheritanceFormUrl"].as_str().and_then(safe_url) {
+            card.push_str(&format!(
+                "<p class=\"pack-link\"><a href=\"{}\" target=\"_blank\" rel=\"noreferrer\">官方表格/入口</a></p>",
+                escape_html(url)
+            ));
+        }
+        if !pack["riskWarnings"]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .is_empty()
+        {
+            card.push_str(&format!(
+                "<p class=\"pack-risk\"><b>风险提示：</b>{}</p>",
+                escape_html(pack["riskWarnings"].as_str().unwrap_or("").trim())
+            ));
+        }
+        if !pack["policyProvenanceNote"]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .is_empty()
+        {
+            card.push_str(&format!(
+                "<p class=\"muted\">{}</p>",
+                escape_html(pack["policyProvenanceNote"].as_str().unwrap_or("").trim())
+            ));
+        }
+        card.push_str("</details>");
+        if !note.trim().is_empty() {
+            card.push_str(&format!(
+                "<p class=\"claim-line claim-note\"><b>办理备注：</b>{}</p>",
+                escape_html(note.trim())
+            ));
+        }
+        if !assignee.trim().is_empty() {
+            card.push_str(&format!(
+                "<p class=\"claim-line\"><b>负责人：</b>{}</p>",
+                escape_html(assignee.trim())
+            ));
+        }
+        if let Some(secret) = &secret {
+            let mut options = String::new();
+            for (value, label) in [
+                ("todo", "待准备"),
+                ("preparing", "材料准备中"),
+                ("in_progress", "办理中"),
+                ("done", "已办结"),
+                ("blocked", "受阻"),
+            ] {
+                options.push_str(&format!(
+                    "<option value=\"{value}\"{}>{label}</option>",
+                    if value == status { " selected" } else { "" }
+                ));
+            }
+            let note_esc = escape_html(note);
+            let secret_esc = escape_html(secret);
+            let asset_esc = escape_html(asset_id);
+            card.push_str(&format!(
+                "<form method=\"post\" action=\"\" class=\"claim-form\"><input type=\"hidden\" name=\"claimSecret\" value=\"{secret_esc}\"><input type=\"hidden\" name=\"assetId\" value=\"{asset_esc}\"><label>办理进度<select name=\"status\">{options}</select></label><label>办理备注<textarea name=\"note\" rows=\"2\" maxlength=\"500\" placeholder=\"例如：已联系客服，工单号/缺什么材料\">{note_esc}</textarea></label><button type=\"submit\" class=\"claim-submit\">更新进度</button></form>"
+            ));
+        }
+        card.push_str("</article>");
+        html.push_str(&card);
+    }
+    html.push_str("</div>");
+    Ok((html, done, total))
 }
 
 fn handoff_page_inner(
     store: &Store,
     released_at: &str,
     offline: bool,
+    link_id: Option<i64>,
 ) -> Result<String, PlatformError> {
     let data = collect(store)?;
     let contacts = handoff_contacts(store)?;
@@ -601,6 +804,12 @@ fn handoff_page_inner(
         ));
     }
 
+    let (claim_html, claim_done, claim_total) = claim_page_section(store, link_id)?;
+    let claim_heading = if claim_total == 0 {
+        "认领案件中心".to_string()
+    } else {
+        format!("认领案件中心（{claim_done}/{claim_total} 已办结）")
+    };
     let kind_bars = handoff_asset_bars(&data.assets);
     let generated = escape_html(&handoff_time(&Utc::now().to_rfc3339()));
     let released = escape_html(&handoff_time(released_at));
@@ -627,11 +836,11 @@ fn handoff_page_inner(
     let html = format!(
         "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"referrer\" content=\"no-referrer\"><title>{page_title} · {holder}</title><style>{HANDOFF_CSS}</style></head><body><main class=\"page\">\
 <header class=\"card hero\"><p class=\"eyebrow\">DigiLegacy · {page_title}</p><h1>{holder} 的数字遗产交付</h1><p class=\"lede\">这是一份留给家人的只读交付包：先看提醒，再按联系人、资产概况和四份交付物一步步办理。</p><div class=\"stats\"><div class=\"stat\"><span>登记有效资产</span><strong>{asset_count}<small>项</small></strong></div><div class=\"stat\"><span>继承人联系人</span><strong>{heir_count}<small>位</small></strong></div><div class=\"stat\"><span>交付物</span><strong>4<small>份</small></strong></div><div class=\"stat time\"><span>{time_label}</span><strong>{released}</strong></div></div></header>\
-<nav aria-label=\"本页内容\"><ul class=\"toc\"><li><a href=\"#before\">开始之前</a></li><li><a href=\"#asset-mix\">资产构成</a></li><li><a href=\"#heirs\">继承人联系人</a></li><li><a href=\"#deliverables\">交付物</a></li><li><a href=\"#report\">家庭报告</a></li><li><a href=\"#checklist\">执行清单</a></li><li><a href=\"#legal\">法律模板</a></li><li><a href=\"#toolkit\">工具包</a></li></ul></nav>\
+<nav aria-label=\"本页内容\"><ul class=\"toc\"><li><a href=\"#before\">开始之前</a></li><li><a href=\"#asset-mix\">资产构成</a></li><li><a href=\"#heirs\">继承人联系人</a></li><li><a href=\"#deliverables\">交付物</a></li><li><a href=\"#claim\">认领案件</a></li><li><a href=\"#report\">家庭报告</a></li><li><a href=\"#checklist\">执行清单</a></li><li><a href=\"#legal\">法律模板</a></li><li><a href=\"#toolkit\">工具包</a></li></ul></nav>\
 <div class=\"notice\" id=\"before\"><h2>开始之前请先读</h2><ul><li>本页只记录资产在哪里、怎么办理、需要什么材料与政策提示，<b>不包含任何密码、私钥或恢复码</b>。需要登录或身份验证时，请走各平台官方的本人验证、继承或客服流程。</li><li>政策条目按系统记录状态展示，多数尚未经官方核实，也不构成法律意见；涉及金额较大、权属争议或诉讼时，请咨询执业律师。</li><li>本页内容来自持有人生前的登记，可能不完整或已过时，请与平台最新规则相互核对。</li>{boundary}</ul></div>\
 <section class=\"block\" id=\"asset-mix\"><div class=\"block-head\"><span class=\"num\">01</span><h2>资产构成（{asset_count} 项）</h2></div><p class=\"lead\">按类型看，持有人登记了这些资产；详细清单与办理方式在报告和清单里。</p>{kind_bars}</section>\
 <section class=\"block\" id=\"heirs\"><div class=\"block-head\"><span class=\"num\">02</span><h2>继承人联系人（{heir_count} 位）</h2></div>{contacts_html}</section>\
-<section class=\"block\" id=\"deliverables\"><div class=\"block-head\"><span class=\"num\">03</span><h2>交付物</h2></div><p class=\"lead\">下面四份文件来自同一份记录，可以打印，也可以另存；每一份都能单独打开。</p><div class=\"deliverable-grid\"><a class=\"deliv-card\" href=\"#report\"><span>01</span><div><strong>数字遗产报告</strong><em>持有人、继承人、资产清单与待办</em></div></a><a class=\"deliv-card\" href=\"#checklist\"><span>02</span><div><strong>办理清单</strong><em>按平台拆开的步骤与所需材料</em></div></a><a class=\"deliv-card\" href=\"#legal\"><span>03</span><div><strong>法律模板参考</strong><em>可打印、按需修改的声明与授权草稿</em></div></a><a class=\"deliv-card\" href=\"#toolkit\"><span>04</span><div><strong>沟通与材料工具包</strong><em>沟通话术、联系顺序与材料整理页</em></div></a></div>{sections_html}</section>\
+<section class=\"block\" id=\"deliverables\"><div class=\"block-head\"><span class=\"num\">03</span><h2>交付物</h2></div><p class=\"lead\">下面四份文件来自同一份记录，可以打印，也可以另存；每一份都能单独打开。</p><div class=\"deliverable-grid\"><a class=\"deliv-card\" href=\"#report\"><span>01</span><div><strong>数字遗产报告</strong><em>持有人、继承人、资产清单与待办</em></div></a><a class=\"deliv-card\" href=\"#checklist\"><span>02</span><div><strong>办理清单</strong><em>按平台拆开的步骤与所需材料</em></div></a><a class=\"deliv-card\" href=\"#legal\"><span>03</span><div><strong>法律模板参考</strong><em>可打印、按需修改的声明与授权草稿</em></div></a><a class=\"deliv-card\" href=\"#toolkit\"><span>04</span><div><strong>沟通与材料工具包</strong><em>沟通话术、联系顺序与材料整理页</em></div></a></div>{sections_html}</section>\n<section class=\"block\" id=\"claim\"><div class=\"block-head\"><span class=\"num\">04</span><h2>{claim_heading}</h2></div>{claim_html}</section>\
 <footer>{footer}</footer></main></body></html>"
     );
     Ok(html)

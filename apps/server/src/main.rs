@@ -264,6 +264,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/handoff", get(handoff_list))
         .route("/api/v1/handoff/revoke", post(handoff_revoke))
         .route("/api/v1/handoff/passcode", post(handoff_passcode))
+        .route("/api/v1/release", get(release_get).put(release_configure))
+        .route("/api/v1/claim", get(claim_get))
+        .route("/api/v1/claim/tasks/{id}", patch(claim_update))
+        .route("/verify/{token}", get(verify_get).post(verify_submit))
         .route("/api/v1/checkup", get(handoff_checkup))
         .route("/api/v1/demo", get(demo_status))
         .route("/api/v1/demo/load", post(demo_load))
@@ -812,6 +816,32 @@ async fn handoff_passcode(
     dispatch(&state, "deliver.handoff.passcode", input, Some(&headers))
 }
 
+async fn release_get(State(state): State<AppState>) -> impl IntoResponse {
+    dispatch(&state, "deliver.release.get", json!({}), None)
+}
+
+async fn release_configure(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<Value>,
+) -> impl IntoResponse {
+    dispatch(&state, "deliver.release.configure", input, Some(&headers))
+}
+
+async fn claim_get(State(state): State<AppState>) -> impl IntoResponse {
+    dispatch(&state, "deliver.claim.get", json!({}), None)
+}
+
+async fn claim_update(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(mut input): Json<Value>,
+) -> impl IntoResponse {
+    input["id"] = json!(id);
+    dispatch(&state, "deliver.claim.update", input, Some(&headers))
+}
+
 async fn handoff_checkup(State(state): State<AppState>) -> impl IntoResponse {
     dispatch(&state, "handoff.checkup", json!({}), None)
 }
@@ -847,19 +877,194 @@ async fn family_handoff_submit(
     Path(token): Path<String>,
     body: Bytes,
 ) -> Response {
-    let raw = String::from_utf8_lossy(&body[..body.len().min(1024)]);
-    let mut code = "";
-    for pair in raw.split('&') {
-        if let Some(value) = pair.strip_prefix("code=") {
-            code = value;
-            break;
-        }
+    let raw = String::from_utf8_lossy(&body[..body.len().min(8192)]);
+    let fields = parse_form_pairs(&raw);
+    let field = |name: &str| {
+        fields
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+            .unwrap_or("")
+    };
+    let secret = field("claimSecret");
+    if !secret.is_empty() {
+        return match state.app.family_claim_submit(
+            &token,
+            field("assetId"),
+            field("status"),
+            field("note"),
+            secret,
+        ) {
+            Ok(html) => family_html_response(StatusCode::OK, html),
+            Err(error) => family_error_response(&token, &error),
+        };
     }
-    let code = code.trim();
+    let code = field("code").trim();
     match state.app.family_handoff_verify(&token, code) {
         Ok(html) => family_html_response(StatusCode::OK, html),
         Err(error) => family_error_response(&token, &error),
     }
+}
+
+fn form_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'+' => {
+                out.push(b' ');
+                index += 1;
+            }
+            b'%' if index + 2 < bytes.len() => {
+                let hi = (bytes[index + 1] as char).to_digit(16);
+                let lo = (bytes[index + 2] as char).to_digit(16);
+                if let (Some(hi), Some(lo)) = (hi, lo) {
+                    out.push(((hi << 4) | lo) as u8);
+                    index += 3;
+                } else {
+                    out.push(bytes[index]);
+                    index += 1;
+                }
+            }
+            byte => {
+                out.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn parse_form_pairs(raw: &str) -> Vec<(String, String)> {
+    raw.split('&')
+        .filter_map(|pair| {
+            let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+            let key = form_decode(key);
+            if key.is_empty() {
+                None
+            } else {
+                Some((key, form_decode(value)))
+            }
+        })
+        .collect()
+}
+
+/// Zero-script verifier confirmation page: only holder name, verifier name and
+/// confirm/decline buttons; it never lists assets, heirs or contact details.
+fn verify_message_html(title: &str, message: &str, action_form: bool, token: &str) -> String {
+    let form = if action_form {
+        format!(
+            "<form method=\"post\" action=\"/verify/{token}\" class=\"actions\"><button type=\"submit\" name=\"decision\" value=\"confirm\" class=\"primary\">确认启动交接</button><button type=\"submit\" name=\"decision\" value=\"decline\" class=\"ghost\">我无法确认 / 拒绝</button></form>",
+            token = escape_family_text(token)
+        )
+    } else {
+        String::new()
+    };
+    format!(
+        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><title>{title}</title><style>body{{margin:0;background:#f2f4f1;color:#182330;font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;line-height:1.8}}.box{{max-width:600px;margin:10vh auto 0;padding:0 20px}}h1{{font-size:26px;font-weight:800;letter-spacing:-.03em;margin:0 0 10px}}.eyebrow{{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#5a6775}}p{{margin:0 0 12px;color:#344054}}.actions{{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}}button{{min-height:44px;padding:0 18px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}}.primary{{border:1px solid #24415f;background:#24415f;color:#fff}}.ghost{{border:1px solid #cfd6cf;background:#fff;color:#344054}}.note{{margin-top:14px;font-size:13px;color:#5a6775}}</style></head><body><main class=\"box\"><p class=\"eyebrow\">DigiLegacy · 见证人确认</p><h1>{title}</h1><p>{message}</p>{form}<p class=\"note\">此页只用于确认或拒绝，不展示任何资产、密码或继承人信息。只有达到确认门槛并经过冷却期后，家人才会收到领取链接。</p></main></body></html>",
+        title = escape_family_text(title),
+        message = escape_family_text(message),
+    )
+}
+
+async fn verify_get(State(state): State<AppState>, Path(token): Path<String>) -> Response {
+    match state.app.release_prompt(&token) {
+        Ok(prompt) => {
+            let holder = prompt["holderName"].as_str().unwrap_or("持有人");
+            let holder = if holder.trim().is_empty() {
+                "持有人"
+            } else {
+                holder.trim()
+            };
+            let verifier = prompt["verifierName"].as_str().unwrap_or("见证人");
+            let state_name = prompt["state"].as_str().unwrap_or("idle");
+            let (title, message, action) = if state_name == "awaiting" {
+                (
+                    format!("{verifier}，请确认是否启动交接"),
+                    format!("{holder} 的数字交接触发链已进入等待见证人确认阶段。请确认 {holder} 确实长时间无法回应，且你愿意作为见证人启动交接。拒绝确认会暂停释放，等待持有人签到或进一步核实。"),
+                    true,
+                )
+            } else if state_name == "cooldown" || state_name == "released" {
+                (
+                    "确认已收到".to_string(),
+                    format!("{holder} 的交接已满足见证人确认条件，正在进入冷却期或已经释放；无需重复确认。"),
+                    false,
+                )
+            } else if state_name == "declined" {
+                (
+                    "本轮释放已暂停".to_string(),
+                    "已有见证人拒绝确认，释放流程已暂停；需要持有人签到或重新触发后再处理。"
+                        .to_string(),
+                    false,
+                )
+            } else {
+                (
+                    "当前不在确认阶段".to_string(),
+                    "触发链尚未进入等待见证人确认阶段，本链接暂时无需操作。".to_string(),
+                    false,
+                )
+            };
+            family_html_response(
+                StatusCode::OK,
+                verify_message_html(&title, &message, action, &token),
+            )
+        }
+        Err(error) => family_message_response(&error),
+    }
+}
+
+async fn verify_submit(
+    State(state): State<AppState>,
+    Path(token): Path<String>,
+    body: Bytes,
+) -> Response {
+    let raw = String::from_utf8_lossy(&body[..body.len().min(2048)]);
+    let fields = parse_form_pairs(&raw);
+    let decision = fields
+        .iter()
+        .find(|(key, _)| key == "decision")
+        .map(|(_, value)| value.as_str())
+        .unwrap_or("");
+    match state.app.release_decide(&token, decision) {
+        Ok(result) => {
+            let name = result["verifierName"].as_str().unwrap_or("见证人");
+            let (title, message) = match result["state"].as_str().unwrap_or("") {
+                "cooldown" => (
+                    "已确认，进入冷却期",
+                    format!("{name} 的确认已记录。已达到确认门槛，进入 {} 小时冷却期；冷却期间持有人可签到取消，到期后才会释放家人领取链接。", result["coolingHours"].as_i64().unwrap_or(0)),
+                ),
+                "released" => (
+                    "已确认，交接已释放",
+                    format!("{name} 的确认已记录，已达到确认门槛且冷却期结束，家人领取链接已释放。"),
+                ),
+                "declined" => (
+                    "已记录拒绝，释放暂停",
+                    format!("{name} 选择了拒绝确认，本轮释放已暂停；需要持有人签到或重新核实后再触发。"),
+                ),
+                other => (
+                    "确认已记录",
+                    format!("{name} 的操作已记录（当前状态：{other}）。"),
+                ),
+            };
+            family_html_response(
+                StatusCode::OK,
+                verify_message_html(title, &message, false, &token),
+            )
+        }
+        Err(error) => family_message_response(&error),
+    }
+}
+
+fn family_message_response(error: &PlatformError) -> Response {
+    let status =
+        StatusCode::from_u16(error.http_status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    let title = if error.code == "NOT_FOUND" {
+        "链接无效"
+    } else {
+        "暂时无法处理"
+    };
+    family_html_response(status, family_message_page(title, &error.message))
 }
 
 fn family_error_response(token: &str, error: &PlatformError) -> Response {

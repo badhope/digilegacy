@@ -379,7 +379,9 @@ async function triggerSample() {
   if (envelope.success && envelope.data) {
     triggerResult.value = envelope.data;
     await Promise.all([loadDemo(), loadHandoff(), reload()]);
-    if (demo.value) demo.value = { ...demo.value, triggered: true, familyPath: envelope.data.familyPath };
+    if (demo.value && envelope.data.triggered) {
+      demo.value = { ...demo.value, triggered: true, familyPath: envelope.data.familyPath };
+    }
   } else {
     demoError.value = demoFailure(envelope);
   }
@@ -532,6 +534,13 @@ onMounted(() => {
           {{ step.label }}
         </li>
       </ol>
+      <div v-if="triggerResult && !triggerResult.triggered" class="demo-result demo-result-wait" role="status">
+        <div>
+          <strong>{{ t("overview.demo.awaitingTitle") }}</strong>
+          <p>{{ t("overview.demo.awaitingDesc") }}</p>
+        </div>
+        <RouterLink class="visual-link" to="/deliverables">{{ t("nav.deliverables") }} →</RouterLink>
+      </div>
       <div v-if="demo.triggered" class="demo-result">
         <div>
           <strong>{{ t("overview.demo.triggeredTitle") }}</strong>
@@ -1202,6 +1211,11 @@ onMounted(() => {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-soft);
+}
+
+.demo-result-wait {
+  border-color: #e8d3c0;
+  background: #fbf4eb;
 }
 
 .demo-result strong {

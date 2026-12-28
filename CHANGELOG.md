@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.0.60] - 2026-12-28
+
+### Added
+
+- **Trusted release gate (verifier confirmation + cooling window).** When a holder misses check-ins and the waiting periods end, the family handoff link no longer opens immediately. Deliverables → Trusted release lets the holder enable the gate, pick 1-or-2-person quorum, choose a 0/24/48/72/168-hour cooling window and register up to three verifiers (name, relationship, email or phone). Reaching the end of the plan enters `awaiting` and writes one notification per verifier with a capability link `/verify/<token>`; enough confirmations move the round to `cooldown` and only then release (stage 4, final notification, family link, `released`). A verifier decline pauses the round; any owner check-in or trigger reconfiguration resets confirmations and revokes links. New commands `deliver.release.get` / `deliver.release.configure`; `demo.trigger` now honours the gate so the demo shows the waiting state instead of bypassing it.
+- **Family claim case center.** Every asset gets a claim task (`todo / preparing / in_progress / done / blocked`) with assignee, note, updater and timestamp plus a 60-entry activity log. Deliverables → Claim case center shows five-status counters, per-asset cards, and saves via `deliver.claim.update` with audit event `claim.task.update`.
+- **One claim pack per asset.** Each task carries a claim pack generated from the asset plus its matched policy: required documents, ordered process steps, official policy/help URL, official form URL, risk warnings, estimated time, difficulty, credential location, beneficiary, and an honest policy-verification badge (matched policies that are not manually verified are marked). The zero-script family page (`/family/<token>` after the passcode gate) shows packs in collapsible sections and accepts progress/assignee/note updates through a per-link action secret (`deliver.claim.get` for the console); neither page needs JavaScript.
+- **Contracts.** +4 commands (74 commands / 23 tools / 97 schemas / 21 error codes) and 4 new schemas; schema stays v22 with 34 tables — release, claim and action-secret state live in `app_settings` JSON.
+
+### Changed
+
+- Version bumped to 0.0.60 across Cargo workspace, web packages, Android manifest (versionCode 60), OpenAPI, gate passcode and a new `tools/visual/responsive_060.py`. Size budgets adjusted to entry 155 / JS gzip 236 / CSS 49 / total gzip 285 KB.
+- The Overview sample-family trigger now shows a waiting notice linking to Deliverables → Trusted release when the gate is enabled, and no longer forces `triggered: true` before the family link exists.
+
+### Verified
+
+- `./tools/verify.sh` exits 0: **263 Rust + 161 Web tests (30 files)**, strict fmt/clippy, contracts 74/23/97/21, browser gate PASS (15 routes, WebGL, fallbacks, backup import, passcode throttle, keyless local-model E2E, mobile Agent entry), web budget PASS (entry 154.18/155, JS gzip 235.39/236, CSS gzip 48.44/49, total 283.83/285 KB).
+- `tools/visual/responsive_060.py`: **121/121 PASS** (16 routes × 320/360/414/768/1024/1440 light + dark spot-checks).
+- Chromium end-to-end on a live 0.0.60 server: save trusted release (1 verifier, quorum 1, cooling 0) → demo trigger returns `triggered: false` and state `awaiting` → open verifier link on a 390 px viewport, confirm → state `released` and final notification carries `/family/<token>` → open family page on 390 px, see 6 claim packs and 6 progress forms → submit `done` + note → page re-renders “认领案件中心（1/6 已办结）” with the note and owner console reflects the update; zero page errors. Deliverables panels checked at 390/320 zh-CN and 390 en-US with zero horizontal overflow.
+- Packages and Windows/Android evidence: see `docs/operations/releases/0.0.60.md`.
+
+### Boundary
+
+- Verifier confirmation is capability-link based (whoever possesses the link can confirm/decline); it is not identity-verified by ID, video, or notarization, and does not replace a legal will or platform inheritance review.
+- The family page is still one shared link for all heirs; per-heir scoped links (each heir sees only assigned assets) are not implemented yet.
+- Claim packs come from the built-in policy library; unmatched assets show an explicit "confirm through the platform's official channel" notice, and unverified policy entries stay badged as not manually verified.
+- Release/claim JSON state adds no new tables; schema remains v22 (34 tables).
+
 ## [0.0.59] - 2026-12-28
 
 ### Fixed

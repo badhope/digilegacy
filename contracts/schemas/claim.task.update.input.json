@@ -1,0 +1,35 @@
+{
+  "title": "ClaimTaskUpdateInput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "todo",
+        "preparing",
+        "in_progress",
+        "done",
+        "blocked"
+      ]
+    },
+    "assignee": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 500
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

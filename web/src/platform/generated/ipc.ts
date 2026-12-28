@@ -74,6 +74,10 @@ export const COMMANDS = {
   demoLoad: "demo.load",
   demoReset: "demo.reset",
   demoTrigger: "demo.trigger",
+  deliverReleaseGet: "deliver.release.get",
+  deliverReleaseConfigure: "deliver.release.configure",
+  deliverClaimGet: "deliver.claim.get",
+  deliverClaimUpdate: "deliver.claim.update",
 } as const;
 
 export type CommandName = (typeof COMMANDS)[keyof typeof COMMANDS];
@@ -149,6 +153,10 @@ export const COMMAND_PERMISSION: Record<CommandName, Permission> = {
   "demo.load": "write",
   "demo.reset": "write",
   "demo.trigger": "write",
+  "deliver.release.get": "read",
+  "deliver.release.configure": "write",
+  "deliver.claim.get": "read",
+  "deliver.claim.update": "write",
 };
 
 export const COMMAND_HTTP: Record<CommandName, string> = {
@@ -222,6 +230,10 @@ export const COMMAND_HTTP: Record<CommandName, string> = {
   "demo.load": "POST /api/v1/demo/load",
   "demo.reset": "POST /api/v1/demo/reset",
   "demo.trigger": "POST /api/v1/demo/trigger",
+  "deliver.release.get": "GET /api/v1/release",
+  "deliver.release.configure": "PUT /api/v1/release",
+  "deliver.claim.get": "GET /api/v1/claim",
+  "deliver.claim.update": "PATCH /api/v1/claim/tasks/{id}",
 };
 
 export const COMMAND_REQUIRES_UNLOCK: Record<CommandName, boolean> = {
@@ -295,6 +307,10 @@ export const COMMAND_REQUIRES_UNLOCK: Record<CommandName, boolean> = {
   "demo.load": true,
   "demo.reset": true,
   "demo.trigger": true,
+  "deliver.release.get": true,
+  "deliver.release.configure": true,
+  "deliver.claim.get": true,
+  "deliver.claim.update": true,
 };
 
 export const COMMAND_AUDIT: Record<CommandName, boolean> = {
@@ -368,6 +384,10 @@ export const COMMAND_AUDIT: Record<CommandName, boolean> = {
   "demo.load": true,
   "demo.reset": true,
   "demo.trigger": true,
+  "deliver.release.get": false,
+  "deliver.release.configure": true,
+  "deliver.claim.get": false,
+  "deliver.claim.update": true,
 };
 
 export const COMMAND_TOOL: Record<CommandName, string | null> = {
@@ -441,6 +461,10 @@ export const COMMAND_TOOL: Record<CommandName, string | null> = {
   "demo.load": null,
   "demo.reset": null,
   "demo.trigger": null,
+  "deliver.release.get": null,
+  "deliver.release.configure": null,
+  "deliver.claim.get": null,
+  "deliver.claim.update": null,
 };
 
 export const COMMAND_NAMES = Object.values(COMMANDS);

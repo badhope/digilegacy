@@ -1,0 +1,126 @@
+{
+  "title": "ReleaseView",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "enabled",
+    "quorum",
+    "coolingHours",
+    "state",
+    "awaitingAt",
+    "readyAt",
+    "releaseAt",
+    "releasedAt",
+    "updatedAt",
+    "triggerStage",
+    "released",
+    "confirmedCount",
+    "declinedCount",
+    "verifierCount",
+    "verifiers",
+    "publicBaseUrl"
+  ],
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "quorum": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
+    "coolingHours": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 168
+    },
+    "state": {
+      "type": "string"
+    },
+    "awaitingAt": {
+      "type": "string"
+    },
+    "readyAt": {
+      "type": "string"
+    },
+    "releaseAt": {
+      "type": "string"
+    },
+    "releasedAt": {
+      "type": "string"
+    },
+    "updatedAt": {
+      "type": "string"
+    },
+    "triggerStage": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "released": {
+      "type": "boolean"
+    },
+    "confirmedCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "declinedCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "verifierCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "publicBaseUrl": {
+      "type": "string"
+    },
+    "verifiers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "relation",
+          "email",
+          "phone",
+          "verifyPath",
+          "verifyUrl",
+          "confirmedAt",
+          "declinedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "verifyPath": {
+            "type": "string"
+          },
+          "verifyUrl": {
+            "type": "string"
+          },
+          "confirmedAt": {
+            "type": "string"
+          },
+          "declinedAt": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

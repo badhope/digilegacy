@@ -1,0 +1,104 @@
+{
+  "version": "0.0.60",
+  "tag": "v0.0.60",
+  "generatedAt": "2026-12-28T06:41:52.783822+00:00",
+  "packages": {
+    "linux": {
+      "file": "packages/digilegacy-0.0.60-linux-x86_64.tar.gz",
+      "bytes": 21429087,
+      "sha256": "a0dbf60c014ceff1a3e9e564e71471309a33c7ee2a3a1e2fa6e27c12d439dfa9"
+    },
+    "windows": {
+      "file": "packages/digilegacy-0.0.60-windows-x86_64.zip",
+      "bytes": 26558290,
+      "sha256": "41d503fa5d638fc50fe777f61d3558671130a1d7975dc239fde0b64121a741d4"
+    },
+    "android": {
+      "file": "packages/digilegacy-0.0.60-android-arm64.apk",
+      "bytes": 8848463,
+      "sha256": "bca1176f4cf586661bfeac879e5f648535e080551f8068ad908530706b21b25c",
+      "versionCode": 60,
+      "versionName": "0.0.60",
+      "signature": "v2+v3 verified (apksigner)",
+      "embeddedServerSha256": "8dd498e2a7b7e37dff5dcbaa56818ac44ed6a48fb020f543c0d1d4cfe4c7c485",
+      "embeddedWebIndexSha256": "7466fe8e3c36d12735e6878f7f99c5bf40e65b1e4cab4c440cac85a608195f49"
+    },
+    "demoSite": {
+      "file": "packages/digilegacy-demo-site.zip",
+      "bytes": 1468653,
+      "sha256": "e313a4a32c2c4ea72c54bc35e5c0e91c96d89286eca38182e01e9c2a98b11850"
+    }
+  },
+  "verification": {
+    "verify": "PASS (exit 0)",
+    "rustTests": 263,
+    "webTests": 161,
+    "webTestFiles": 30,
+    "contracts": {
+      "commands": 74,
+      "tools": 23,
+      "schemas": 97,
+      "errors": 21,
+      "schemaVersion": 22,
+      "tables": 34
+    },
+    "gate": {
+      "pass": true,
+      "routeChecks": 15,
+      "routeFailures": 0,
+      "webgl": true,
+      "fallbacks": true,
+      "api": true,
+      "localModel": true,
+      "mobileAgent": true,
+      "evidence": "docs/operations/measurements/browser-gate-0.0.60-2026-12-28.json"
+    },
+    "responsive": {
+      "pass": true,
+      "checks": 121,
+      "failures": 0,
+      "evidence": "docs/operations/measurements/responsive-0.0.60-2026-12-28.json"
+    },
+    "webBudget": {
+      "pass": true,
+      "entryKb": 154.18,
+      "jsGzipKb": 235.39,
+      "cssGzipKb": 48.44,
+      "totalGzipKb": 283.83
+    },
+    "cleanHostInstallDrill": {
+      "pass": true,
+      "steps": 14,
+      "evidence": "docs/operations/measurements/install-0.0.60-2026-12-28.json"
+    },
+    "windowsWine": {
+      "pass": true,
+      "routes": 24,
+      "failures": 0,
+      "a11yViolationCount": 0,
+      "healthVersion": "0.0.60",
+      "cliVersion": "0.0.60",
+      "mcpVersion": "0.0.60",
+      "evidence": "docs/operations/measurements/windows060-wine-live-2026-12-28.json"
+    },
+    "android": {
+      "versionCode": 60,
+      "versionName": "0.0.60",
+      "signature": "v2+v3 verified",
+      "embeddedServerMatches": true,
+      "embeddedWebIndexMatches": true,
+      "deviceTest": false
+    },
+    "coreFlow": {
+      "pass": true,
+      "browser": "Chromium 390px mobile + 1280px desktop",
+      "path": "configure trusted release -> demo trigger awaiting -> verifier confirm -> released -> family claim pack form update done -> claim case 1/6",
+      "pageErrors": 0,
+      "overflowAt": [
+        "320 zh-CN",
+        "390 zh-CN",
+        "390 en-US"
+      ]
+    }
+  }
+}

@@ -926,5 +926,7 @@
   "deliverables.empty.desc": "现在生成只会得到空模板。先添加几项真实资产（或到总览载入样例），再回来生成交接报告、资料清单、法律模板与工具包。",
   "deliverables.empty.assets": "去添加资产",
   "deliverables.empty.overview": "回总览页",
-  "deliverables.empty.badge": "先添加资产"
+  "deliverables.empty.badge": "先添加资产",
+  "overview.demo.awaitingTitle": "已进入见证人确认",
+  "overview.demo.awaitingDesc": "可信释放已开启：请到“交付 → 可信释放”复制见证人确认链接，见证人确认且冷却期结束后，家人领取链接才会释放。"
 }

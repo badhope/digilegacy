@@ -226,6 +226,60 @@ pub fn enqueue_final(conn: &Connection, at: &str, event_id: i64) -> rusqlite::Re
     Ok(inserted)
 }
 
+/// Queue one confirmation request per verifier when trusted release starts.
+/// The capability token only opens `/verify/<token>`; it never exposes assets.
+pub fn enqueue_verifiers(
+    conn: &Connection,
+    at: &str,
+    event_id: i64,
+    verifiers: &[crate::release::Verifier],
+) -> rusqlite::Result<usize> {
+    let holder = conn
+        .query_row(
+            "SELECT coalesce(full_name,'') FROM user_profile WHERE id=1",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()?
+        .unwrap_or_default();
+    let holder = if holder.is_empty() {
+        "持有人".to_string()
+    } else {
+        holder
+    };
+    let base = crate::handoff::public_base_url();
+    let subject = "DigiLegacy 见证人确认请求".to_string();
+    let mut inserted = 0;
+    for verifier in verifiers {
+        let recipient = if !verifier.email.trim().is_empty() {
+            verifier.email.trim().to_string()
+        } else {
+            verifier.phone.trim().to_string()
+        };
+        if recipient.is_empty() {
+            continue;
+        }
+        let url = crate::release::verify_url(&base, &verifier.token);
+        let base_note = if base.is_empty() {
+            "\n\n平台尚未配置对外地址（DIGILEGACY_PUBLIC_URL），请把上面的路径接在平台对外地址之后再打开。"
+        } else {
+            ""
+        };
+        let body = format!(
+            "{holder} 的数字交接触发链已进入等待见证人确认阶段（{at}）。\n\n你被登记为见证人「{}」。如果 {holder} 确实长时间无法回应，请打开下面的链接确认启动交接；若你无法确认或认为不应释放，请在页面选择拒绝。\n\n见证人确认链接（只用于确认/拒绝，不展示任何资产信息）：{url}{base_note}\n\n只有达到确认门槛并经过冷却期后，家人才会收到领取链接。",
+            verifier.name
+        );
+        let changed = conn.execute(
+            "INSERT OR IGNORE INTO notification_outbox
+             (created_at, trigger_event_id, kind, recipient, recipient_role, subject, body, status, last_error)
+             VALUES (?1,?2,'release.verifier',?3,'见证人',?4,?5,'pending','')",
+            params![at, event_id, recipient, subject, body],
+        )?;
+        inserted += changed;
+    }
+    Ok(inserted)
+}
+
 pub fn list(store: &Store, input: &ListInput) -> Result<Page, DomainError> {
     let limit = input.limit.unwrap_or(20).clamp(1, 100);
     let status = input.status.as_deref().unwrap_or("all");
