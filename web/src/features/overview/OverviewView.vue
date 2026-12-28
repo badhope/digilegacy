@@ -36,6 +36,11 @@ const fixBusy = ref(false);
 const fixError = ref("");
 const fixNotice = ref("");
 const fixDone = ref(false);
+const findingsExpanded = ref(false);
+const visibleFindings = computed(() => {
+  const list = checkup.value?.findings ?? [];
+  return findingsExpanded.value ? list : list.slice(0, 2);
+});
 const pendingLabel = ref("");
 const activeRunId = ref("");
 const activeApproval = ref<Approval | null>(null);
@@ -836,7 +841,7 @@ onMounted(() => {
         </div>
         <template v-else-if="checkup">
           <ul v-if="checkup.findings.length" class="finding-list">
-            <li v-for="finding in checkup.findings" :key="finding.id" class="finding-row" :class="`severity-${finding.severity}`">
+            <li v-for="finding in visibleFindings" :key="finding.id" class="finding-row" :class="`severity-${finding.severity}`">
               <span class="finding-icon" aria-hidden="true">
                 <AppIcon :name="severityIcon(finding.severity)" :size="16" />
               </span>
@@ -855,6 +860,16 @@ onMounted(() => {
               </button>
             </li>
           </ul>
+          <button
+            v-if="checkup.findings.length > 2"
+            type="button"
+            class="findings-toggle"
+            :aria-expanded="findingsExpanded"
+            @click="findingsExpanded = !findingsExpanded"
+          >
+            {{ findingsExpanded ? t("overview.checkup.showLess") : t("overview.checkup.showAll", { count: checkup.findings.length }) }}
+            <AppIcon :name="findingsExpanded ? 'chevron-down' : 'chevron-right'" :size="15" />
+          </button>
           <p v-else class="all-clear">
             <AppIcon name="check" :size="17" />
             {{ t("overview.checkup.allClear") }}
@@ -886,17 +901,22 @@ onMounted(() => {
           </p>
           <p v-if="fixError" class="inline-error" role="alert">{{ fixError }}</p>
 
-          <div class="quick-check-row">
-            <span class="quick-tools-label">{{ t("overview.checkup.quickTools") }}</span>
-            <button type="button" class="visual-link" @click="router.push('/quick-check')">
-              {{ t("overview.checkup.quickCheckLink") }}
-            </button>
-            <button type="button" class="visual-link" @click="router.push('/first-day')">
-              {{ t("overview.checkup.firstDayLink") }}
-            </button>
-            <button type="button" class="visual-link" @click="router.push('/procedures')">
-              {{ t("overview.checkup.proceduresLink") }}
-            </button>
+          <div class="tool-links" role="navigation" :aria-label="t('overview.tools.title')">
+            <span class="tool-links-label"><AppIcon name="route" :size="15" />{{ t("overview.tools.title") }}</span>
+            <div class="tool-links-grid">
+              <button type="button" class="tool-link" @click="router.push('/quick-check')">
+                <AppIcon name="shield" :size="16" /><span>{{ t("overview.tools.quick") }}</span>
+              </button>
+              <button type="button" class="tool-link" @click="router.push('/first-day')">
+                <AppIcon name="clock" :size="16" /><span>{{ t("overview.tools.firstDay") }}</span>
+              </button>
+              <button type="button" class="tool-link" @click="router.push('/procedures')">
+                <AppIcon name="file" :size="16" /><span>{{ t("overview.tools.procedures") }}</span>
+              </button>
+              <button type="button" class="tool-link" @click="router.push('/policies')">
+                <AppIcon name="list" :size="16" /><span>{{ t("overview.tools.policies") }}</span>
+              </button>
+            </div>
           </div>
 
           <footer v-if="activeRunId" class="checkup-foot">
@@ -2823,4 +2843,110 @@ onMounted(() => {
 }
 
 .checkup-lang-note { margin: 6px 0 0; color: var(--muted-strong); font-size: 12.5px; line-height: 1.55; }
+
+.findings-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  margin-top: 10px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.findings-toggle:hover { border-color: var(--accent); }
+.findings-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tool-links {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 15px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+.tool-links-label {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-strong);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.tool-links-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+.tool-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.tool-link:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
+.tool-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 1180px) and (min-width: 761px) {
+  .tool-links { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .tool-links-grid { width: 100%; }
+}
+@media (max-width: 760px) {
+  .overview { display: flex; flex-direction: column; }
+  .demo-panel { order: 0; }
+  .hero { order: 1; display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
+  .hero-copy { order: 1; }
+  .status-card { order: 2; }
+  .hero-art { order: 3; width: 156px; max-width: 156px; align-self: center; margin: -2px 0 0; }
+  .lower { order: 2; display: flex; flex-direction: column; }
+  .stage-panel { order: 3; }
+  .checkup-card { order: 4; }
+  .bottom-grid { order: 5; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .bottom-grid .visual-card { padding: 13px 12px; border-radius: 14px; }
+  .bottom-grid .visual-head { gap: 6px; }
+  .bottom-grid .visual-head h2 { font-size: 14.5px; line-height: 1.35; }
+  .bottom-grid .visual-head p { font-size: 10.5px; line-height: 1.45; }
+  .bottom-grid .visual-icon { display: none; }
+  .bottom-grid .visual-big { font-size: 21px; }
+  .bottom-grid .dot-list { grid-template-columns: 1fr; gap: 5px; }
+  .bottom-grid .visual-link { font-size: 11.5px; }
+  .bottom-grid .bar-row { grid-template-columns: 5.5em minmax(0, 1fr) 16px; gap: 4px; font-size: 10px; }
+  .bottom-grid .activity-row { gap: 7px; }
+  .bottom-grid .activity-copy p { font-size: 11.5px; }
+  .bottom-grid .activity-copy span { font-size: 10.5px; }
+  .bottom-grid .side-empty p { font-size: 12px; }
+  .stage-track { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 0 10px 10px; }
+  .stage-item { border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
+  .stage-item + .stage-item { border-top: 1px solid var(--line); }
+  .stage-item + .stage-item::before { display: none; }
+  .stage-button { align-items: center; gap: 8px; padding: 10px 9px; }
+  .stage-copy { gap: 1px; }
+  .stage-copy strong { font-size: 12.5px; }
+  .stage-copy span { display: none; }
+  .stage-copy em { font-size: 10.5px; }
+  .tool-links { align-items: stretch; flex-direction: column; gap: 8px; }
+  .tool-links-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tool-link { justify-content: flex-start; min-height: 44px; padding: 8px 10px; }
+}
 </style>

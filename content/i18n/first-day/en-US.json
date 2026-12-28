@@ -111,5 +111,13 @@
   "firstDay.copy.line": "{name}{role}: phone {phone} / email {email}",
   "firstDay.copy.primary": " (primary executor)",
   "firstDay.copy.unnamed": "Unnamed",
-  "firstDay.copy.missing": "not provided"
+  "firstDay.copy.missing": "not provided",
+  "firstDay.assets.showAll": "Show remaining {count} assets",
+  "firstDay.assets.showLess": "Show fewer assets",
+  "firstDay.jump.aria": "On this page",
+  "firstDay.jump.label": "On this page",
+  "firstDay.jump.contacts": "Call first",
+  "firstDay.jump.assets": "Assets",
+  "firstDay.jump.today": "5 steps",
+  "firstDay.jump.procedures": "Paths"
 }

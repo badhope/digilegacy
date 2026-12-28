@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import EmptyState from "@/shared/ui/EmptyState.vue";
 import ErrorState from "@/shared/ui/ErrorState.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
+import EmergencyTabs from "@/features/emergency/EmergencyTabs.vue";
 import SkeletonBlock from "@/shared/ui/SkeletonBlock.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import { assetKindLabel } from "@/features/assets/model";
@@ -179,9 +180,18 @@ const todaySteps = computed(() =>
 );
 const todayDoneCount = computed(() => todaySteps.value.filter((_, index) => isTodayDone(index)).length);
 
+const assetsExpanded = ref(false);
+const visibleTopAssets = computed(() =>
+  assetsExpanded.value ? plan.value.topAssets : plan.value.topAssets.slice(0, 2),
+);
+const hiddenTopAssetCount = computed(() => Math.max(0, plan.value.topAssets.length - 2));
+watch(scenario, () => {
+  assetsExpanded.value = false;
+});
+
 const scenarioProcedures = computed<ProcedureCard[]>(() => proceduresForScenario(scenario.value));
-const topProcedures = computed(() => scenarioProcedures.value.slice(0, 3));
-const restProcedures = computed(() => scenarioProcedures.value.slice(3));
+const topProcedures = computed(() => scenarioProcedures.value.slice(0, 1));
+const restProcedures = computed(() => scenarioProcedures.value.slice(1));
 
 const warningKeys: Record<FirstDayGap, string> = {
   no_holder: "firstDay.warn.noHolder",
@@ -279,6 +289,10 @@ function downloadSheet() {
   downloadNotice.value = tf("firstDay.download.notice");
 }
 
+function jumpTo(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 onMounted(() => {
   doneToday.value = loadTodayProgress();
   void load();
@@ -296,17 +310,17 @@ onBeforeUnmount(() => {
       :title="tf('firstDay.title')"
       :description="tf('firstDay.description')"
     >
-      <template #actions>
-        <AppButton variant="ghost" @click="router.push('/procedures')">
-          <AppIcon name="arrow-right" :size="15" />
-          {{ tf("firstDay.procedures.nav") }}
-        </AppButton>
-        <AppButton variant="ghost" @click="router.push('/quick-check')">
-          <AppIcon name="arrow-right" :size="15" />
-          {{ tf("firstDay.actions.quickCheck") }}
-        </AppButton>
-      </template>
     </PageHeader>
+
+    <EmergencyTabs />
+
+    <nav class="fd-jump" :aria-label="tf('firstDay.jump.aria')">
+      <span class="fd-jump-label"><AppIcon name="route" :size="14" />{{ tf("firstDay.jump.label") }}</span>
+      <button type="button" class="fd-jump-btn" @click="jumpTo('fd-contacts-title')">{{ tf("firstDay.jump.contacts") }}</button>
+      <button type="button" class="fd-jump-btn" @click="jumpTo('fd-assets-title')">{{ tf("firstDay.jump.assets") }}</button>
+      <button type="button" class="fd-jump-btn" @click="jumpTo('fd-today-title')">{{ tf("firstDay.jump.today") }}</button>
+      <button type="button" class="fd-jump-btn" @click="jumpTo('fd-procedures-title')">{{ tf("firstDay.jump.procedures") }}</button>
+    </nav>
 
     <section v-if="loading" class="fd-card fd-loading" aria-live="polite">
       <SkeletonBlock width="180px" height="18px" />
@@ -443,7 +457,7 @@ onBeforeUnmount(() => {
         </p>
 
         <ol v-else class="fd-assets">
-          <li v-for="(item, index) in plan.topAssets" :key="item.asset.id" class="fd-asset">
+          <li v-for="(item, index) in visibleTopAssets" :key="item.asset.id" class="fd-asset">
             <div class="fd-asset-head">
               <span class="fd-asset-icon" aria-hidden="true"><AppIcon :name="assetIcon(item.asset.kind)" :size="20" /></span>
               <div class="fd-asset-title">
@@ -497,6 +511,16 @@ onBeforeUnmount(() => {
             </div>
           </li>
         </ol>
+        <button
+          v-if="hiddenTopAssetCount > 0"
+          type="button"
+          class="fd-assets-more"
+          :aria-expanded="assetsExpanded"
+          @click="assetsExpanded = !assetsExpanded"
+        >
+          <AppIcon :name="assetsExpanded ? 'chevron-down' : 'chevron-down'" :size="15" />
+          {{ assetsExpanded ? tf("firstDay.assets.showLess") : tf("firstDay.assets.showAll", { count: hiddenTopAssetCount }) }}
+        </button>
 
         <details v-if="plan.restAssets.length" class="fd-more">
           <summary>{{ tf("firstDay.assets.more", { count: plan.restAssets.length }) }}</summary>
@@ -1688,4 +1712,93 @@ onBeforeUnmount(() => {
   }
 }
 
+
+.fd-assets-more {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  margin-top: 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fd-assets-more:hover { border-color: var(--accent); }
+.fd-assets-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 820px) {
+  .fd-scene-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .fd-scene { justify-content: center; gap: 4px; padding: 9px 6px; text-align: center; }
+  .fd-scene .fd-scene-icon, .fd-scene .fd-scene-arrow, .fd-scene .fd-scene-copy span { display: none; }
+  .fd-scene strong { font-size: 12.5px; line-height: 1.35; }
+  .fd-summary-art { display: none; }
+}
+@media (max-width: 640px) {
+  .fd-steps { gap: 6px; margin-top: 10px; }
+  .fd-step-toggle { gap: 9px; padding: 9px 11px; }
+  .fd-step-text { font-size: 13px; line-height: 1.55; }
+  .fd-section-head { gap: 4px; }
+}
+@media (max-width: 420px) {
+  .fd-jump { justify-content: space-between; }
+  .fd-jump-label { display: none; }
+  .fd-jump-btn { flex: 1 0 auto; padding: 0 8px; font-size: 12px; }
+}
+
+.fd-jump {
+  position: sticky;
+  top: calc(var(--topbar-h) + 6px);
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -2px 0 14px;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(12px);
+  scrollbar-width: none;
+}
+.fd-jump::-webkit-scrollbar { display: none; }
+.fd-jump-label {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 4px;
+  color: var(--muted-strong);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.fd-jump-btn {
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fd-jump-btn:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
+.fd-jump-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#fd-contacts-title, #fd-assets-title, #fd-today-title, #fd-procedures-title { scroll-margin-top: calc(var(--topbar-h) + 70px); }
+@media (max-width: 640px) {
+  .fd-jump { margin-bottom: 12px; padding: 5px 6px; }
+  .fd-jump-btn { min-height: 36px; padding: 0 10px; }
+}
 </style>

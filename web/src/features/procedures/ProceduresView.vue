@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
+import EmergencyTabs from "@/features/emergency/EmergencyTabs.vue";
 import StatusPill from "@/shared/ui/StatusPill.vue";
 import { useI18n } from "@/platform/i18n";
 import {
@@ -41,8 +42,15 @@ const categoryIcons: Record<ProcedureCategory | "all", IconName> = {
 const router = useRouter();
 const { isEnglish } = useI18n();
 const category = ref<ProcedureCategory | "all">("all");
+const PAGE_SIZE = 6;
+const visibleCount = ref(PAGE_SIZE);
 const filtered = computed(() => proceduresByCategory(category.value));
-const expanded = ref<string>(PROCEDURES[0]?.id ?? "");
+const visible = computed(() => filtered.value.slice(0, visibleCount.value));
+const hasMore = computed(() => visibleCount.value < filtered.value.length);
+function isNarrowScreen(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches;
+}
+const expanded = ref<string>(isNarrowScreen() ? "" : PROCEDURES[0]?.id ?? "");
 const doneSteps = ref<ProcedureProgressMap>({});
 const copiedId = ref("");
 let copiedTimer: number | undefined;
@@ -115,10 +123,17 @@ function toggle(id: string) {
 }
 
 watch(category, () => {
+  visibleCount.value = PAGE_SIZE;
   expanded.value = filtered.value[0]?.id ?? "";
 });
 
-function printPage() {
+function showMore() {
+  visibleCount.value += PAGE_SIZE;
+}
+
+async function printPage() {
+  visibleCount.value = filtered.value.length;
+  await nextTick();
   window.print();
 }
 </script>
@@ -130,13 +145,9 @@ function printPage() {
       :title="isEnglish ? 'Government, finance and after-death steps: find the right door first' : '政务、金融与身后事：先找对门，再跑一趟'"
       :description="isEnglish ? '14 official paths: what to do first, what to bring, where to go and which hotline to call. Living emergencies stay separate from inheritance; official channels only.' : '14 条官方路径：先办什么、带什么、去哪办、打哪个电话。生前应急与身后继承分开，只索引官方渠道。'"
     >
-      <template #actions>
-        <AppButton variant="ghost" @click="router.push('/first-day')">
-          <AppIcon name="arrow-right" :size="15" />
-          {{ isEnglish ? "Back to first-day path" : "回第一天行动路径" }}
-        </AppButton>
-      </template>
     </PageHeader>
+
+    <EmergencyTabs />
 
     <p v-if="isEnglish" class="proc-lang-note" role="note">
       <strong>Chinese reference content.</strong> The 14 official procedure guides below (steps, offices and
@@ -185,7 +196,7 @@ function printPage() {
     </div>
 
     <div class="proc-list">
-      <article v-for="item in filtered" :key="item.id" class="proc-card" :class="{ 'is-open': expanded === item.id }">
+      <article v-for="item in visible" :key="item.id" class="proc-card" :class="{ 'is-open': expanded === item.id }">
         <header class="proc-card-head">
           <span class="proc-tile" :class="`is-${item.category}`" aria-hidden="true">
             <AppIcon :name="categoryIcons[item.category]" :size="20" />
@@ -282,6 +293,13 @@ function printPage() {
         </p>
         </div>
       </article>
+    </div>
+    <div v-if="hasMore" class="proc-more-wrap">
+      <AppButton variant="secondary" @click="showMore">
+        <AppIcon name="chevron-down" :size="15" />
+        {{ isEnglish ? `Show remaining ${filtered.length - visibleCount} paths` : `显示其余 ${filtered.length - visibleCount} 条路径` }}
+      </AppButton>
+      <span>{{ visibleCount }} / {{ filtered.length }}</span>
     </div>
 
     <p class="proc-boundary">
@@ -925,4 +943,8 @@ function printPage() {
   font-size: 13.5px;
   line-height: 1.65;
 }
+
+.proc-more-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 6px; }
+.proc-more-wrap span { color: var(--muted); font-size: 12px; }
+@media (max-width: 640px) { .proc-more-wrap :deep(.app-button) { width: 100%; } }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
@@ -25,9 +25,16 @@ const { tp } = usePolicyI18n();
 const route = useRoute();
 const query = ref(String(route.query.q ?? ""));
 const category = ref("");
+const mobilePane = ref<"list" | "detail">("list");
+const narrow = ref(narrowPolicyLayout());
+const POLICY_PAGE_SIZE = 20;
+const MOBILE_PAGE_SIZE = 8;
+function pageSize(): number {
+  return narrow.value ? MOBILE_PAGE_SIZE : POLICY_PAGE_SIZE;
+}
 const { data, loading, error, reload } = useResource(() =>
   platformClient.listPolicies({
-    limit: 20,
+    limit: pageSize(),
     ...(query.value.trim() ? { q: query.value.trim() } : {}),
     ...(category.value ? { category: category.value } : {}),
   }),
@@ -125,13 +132,23 @@ async function decideCandidate(candidate: PolicyCandidate, action: "approve" | "
   }
 }
 
-onMounted(reloadCandidates);
+function syncNarrow() {
+  narrow.value = narrowPolicyLayout();
+  if (!narrow.value) mobilePane.value = "list";
+}
+
+onMounted(() => {
+  syncNarrow();
+  window.addEventListener("resize", syncNarrow);
+  void reloadCandidates();
+});
+onBeforeUnmount(() => window.removeEventListener("resize", syncNarrow));
 
 async function loadMore() {
   if (!nextCursor.value || loadingMore.value) return;
   loadingMore.value = true;
   const envelope = await platformClient.listPolicies({
-    limit: 20,
+    limit: pageSize(),
     cursor: nextCursor.value,
     ...(query.value.trim() ? { q: query.value.trim() } : {}),
     ...(category.value ? { category: category.value } : {}),
@@ -147,6 +164,7 @@ async function loadMore() {
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch([query, category], () => {
   selected.value = null;
+  mobilePane.value = "list";
   detailError.value = null;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => reload(), 250);
@@ -161,10 +179,15 @@ function narrowPolicyLayout(): boolean {
 }
 
 function backToList() {
+  if (narrow.value) {
+    mobilePane.value = "list";
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
   listRef.value?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-async function select(policy: Policy) {
+async function select(policy: Policy, fromUser = false) {
   selected.value = policy;
   provenanceStatus.value = policy.provenance.status;
   provenanceSource.value = policy.provenance.sourceUrl;
@@ -172,11 +195,11 @@ async function select(policy: Policy) {
   provenanceSaved.value = "";
   detailLoading.value = true;
   detailError.value = null;
-  if (narrowPolicyLayout()) {
-    // On phones the detail pane stacks below all loaded rows; follow the tap
-    // so selecting a policy does not look like a no-op.
+  if (fromUser && narrow.value) {
+    // On narrow screens a policy replaces the list instead of stacking below it.
+    mobilePane.value = "detail";
     await nextTick();
-    detailRef.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   }
   const envelope = await platformClient.getPolicy(policy.id);
   detailLoading.value = false;
@@ -273,7 +296,7 @@ function difficultyLevel(value: string | undefined): number {
 </script>
 
 <template>
-  <div class="policies-page">
+  <div class="policies-page" :class="{ 'is-mobile-detail': narrow && mobilePane === 'detail' }">
     <PageHeader :eyebrow="tp('policies.eyebrow')" :title="tp('policies.title')" :description="tp('policies.description')" />
 
     <section class="policy-honesty" :aria-label="tp('policies.notice.aria')">
@@ -425,7 +448,7 @@ function difficultyLevel(value: string | undefined): number {
         <EmptyState :title="tp('policies.empty')" :note="tp('policies.emptyHint')" />
       </div>
 
-      <div v-else class="policy-layout">
+      <div v-else class="policy-layout" :class="{ 'is-detail': narrow && mobilePane === 'detail' }">
         <aside ref="listRef" class="policy-list" :aria-label="tp('policies.title')">
           <button
             v-for="policy in items"
@@ -433,7 +456,7 @@ function difficultyLevel(value: string | undefined): number {
             type="button"
             class="policy-row"
             :class="{ active: selected?.id === policy.id }"
-            @click="select(policy)"
+            @click="select(policy, true)"
           >
             <span class="platform-tile" :class="`is-${platformTone(policy)}`" aria-hidden="true">{{ platformInitial(policy) }}</span>
             <span class="policy-row-main">
@@ -508,7 +531,7 @@ function difficultyLevel(value: string | undefined): number {
               </div>
               <div class="detail-meta-tile">
                 <span class="detail-meta-label"><AppIcon name="file" :size="14" />{{ tp("policies.form") }}</span>
-                <strong><AppIcon v-if="selected.inheritable" name="check" :size="15" /><template v-if="selected.inheritable">✓</template><template v-else>—</template></strong>
+                <strong><AppIcon v-if="selected.inheritable" name="check" :size="15" /><template v-else>—</template></strong>
               </div>
             </div>
 
@@ -1533,5 +1556,19 @@ function difficultyLevel(value: string | undefined): number {
   .detail-back {
     display: inline-flex;
   }
+}
+
+@media (max-width: 980px) {
+  .policy-layout.is-detail .policy-list { display: none; }
+  .policy-layout:not(.is-detail) .policy-detail { display: none; }
+  .policies-page.is-mobile-detail .policy-honesty,
+  .policies-page.is-mobile-detail .policy-toolbar,
+  .policies-page.is-mobile-detail .policy-sync,
+  .policies-page.is-mobile-detail .candidate-panel,
+  .policies-page.is-mobile-detail .policy-summary { display: none; }
+  .policies-page.is-mobile-detail .policy-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .policy-summary { display: none; }
 }
 </style>

@@ -9,6 +9,7 @@ import { platformClient } from "@/platform/client";
 import { formatDateTime } from "@/shared/format";
 import type { ClaimCaseView, ClaimTask, ClaimTaskStatus } from "@/platform/types";
 
+const emit = defineEmits<{ (event: "changed"): void }>();
 const { locale } = useI18n();
 const isEnglish = computed(() => locale.value === "en-US");
 const copy = computed(() =>
@@ -53,6 +54,10 @@ const copy = computed(() =>
         errorLoad: "Could not load the claim case.",
         errorSave: "Could not update this task.",
         empty: "—",
+        all: "All tasks",
+        filterHint: "Tap a status to filter · 3 tasks per page",
+        showMore: "Show remaining {count} claim tasks",
+        noMatch: "No claim tasks with this status.",
       }
     : {
         eyebrow: "认领案件中心",
@@ -94,6 +99,10 @@ const copy = computed(() =>
         errorLoad: "读取认领案件失败。",
         errorSave: "更新认领进度失败。",
         empty: "—",
+        all: "全部任务",
+        filterHint: "点击状态筛选 · 每次显示 3 项",
+        showMore: "展开其余 {count} 项认领任务",
+        noMatch: "当前状态下没有认领任务。",
       },
 );
 const statuses: ClaimTaskStatus[] = ["todo", "preparing", "in_progress", "done", "blocked"];
@@ -112,6 +121,25 @@ const error = ref("");
 const notice = ref("");
 const busyId = ref("");
 const drafts = reactive<Record<string, { status: ClaimTaskStatus; assignee: string; note: string }>>({});
+const filter = ref<"all" | ClaimTaskStatus>("all");
+const visibleLimit = ref(3);
+const filteredTasks = computed(() => {
+  const tasks = caseView.value?.tasks ?? [];
+  return filter.value === "all" ? tasks : tasks.filter((task) => task.status === filter.value);
+});
+const visibleTasks = computed(() => filteredTasks.value.slice(0, visibleLimit.value));
+const remainingTasks = computed(() => Math.max(0, filteredTasks.value.length - visibleTasks.value.length));
+function toggleFilter(next: ClaimTaskStatus) {
+  filter.value = filter.value === next ? "all" : next;
+  visibleLimit.value = 3;
+}
+function setAllFilter() {
+  filter.value = "all";
+  visibleLimit.value = 3;
+}
+function showMoreTasks() {
+  visibleLimit.value += 3;
+}
 
 function hydrate(view: ClaimCaseView) {
   caseView.value = view;
@@ -157,6 +185,7 @@ async function saveTask(task: ClaimTask) {
     }
     hydrate(envelope.data);
     notice.value = `${task.assetName} · ${copy.value.saved}`;
+    emit("changed");
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : copy.value.errorSave;
   } finally {
@@ -203,16 +232,22 @@ onMounted(load);
         <p>{{ copy.emptyDesc }}</p>
       </div>
       <template v-else-if="caseView">
-        <div class="cc-stats" aria-label="status counts">
-          <div class="cc-stat"><span>{{ copy.todo }}</span><strong>{{ caseView.counts.todo }}</strong></div>
-          <div class="cc-stat"><span>{{ copy.preparing }}</span><strong>{{ caseView.counts.preparing }}</strong></div>
-          <div class="cc-stat"><span>{{ copy.in_progress }}</span><strong>{{ caseView.counts.inProgress }}</strong></div>
-          <div class="cc-stat cc-stat-done"><span>{{ copy.done }}</span><strong>{{ caseView.counts.done }}</strong></div>
-          <div class="cc-stat cc-stat-blocked"><span>{{ copy.blocked }}</span><strong>{{ caseView.counts.blocked }}</strong></div>
+        <p class="cc-filter-hint">{{ copy.filterHint }}</p>
+        <div class="cc-stats" role="group" :aria-label="copy.filterHint">
+          <button type="button" class="cc-stat" :class="{ 'is-active': filter === 'todo' }" :aria-pressed="filter === 'todo'" @click="toggleFilter('todo')"><span>{{ copy.todo }}</span><strong>{{ caseView.counts.todo }}</strong></button>
+          <button type="button" class="cc-stat" :class="{ 'is-active': filter === 'preparing' }" :aria-pressed="filter === 'preparing'" @click="toggleFilter('preparing')"><span>{{ copy.preparing }}</span><strong>{{ caseView.counts.preparing }}</strong></button>
+          <button type="button" class="cc-stat" :class="{ 'is-active': filter === 'in_progress' }" :aria-pressed="filter === 'in_progress'" @click="toggleFilter('in_progress')"><span>{{ copy.in_progress }}</span><strong>{{ caseView.counts.inProgress }}</strong></button>
+          <button type="button" class="cc-stat cc-stat-done" :class="{ 'is-active': filter === 'done' }" :aria-pressed="filter === 'done'" @click="toggleFilter('done')"><span>{{ copy.done }}</span><strong>{{ caseView.counts.done }}</strong></button>
+          <button type="button" class="cc-stat cc-stat-blocked" :class="{ 'is-active': filter === 'blocked' }" :aria-pressed="filter === 'blocked'" @click="toggleFilter('blocked')"><span>{{ copy.blocked }}</span><strong>{{ caseView.counts.blocked }}</strong></button>
         </div>
 
-        <div class="cc-list">
-          <article v-for="task in caseView.tasks" :key="task.assetId" class="cc-card">
+        <div v-if="filter !== 'all'" class="cc-filter-active">
+          <span>{{ copy.filterHint }}</span>
+          <button type="button" class="cc-clear-btn" @click="setAllFilter">{{ copy.all }}</button>
+        </div>
+        <p v-if="!filteredTasks.length" class="cc-empty">{{ copy.noMatch }}</p>
+        <div v-else class="cc-list">
+          <article v-for="task in visibleTasks" :key="task.assetId" class="cc-card">
             <header class="cc-card-head">
               <div>
                 <h3>{{ task.assetName }}</h3>
@@ -274,6 +309,9 @@ onMounted(load);
             <p v-if="task.updatedAt" class="cc-updated">{{ copy.save }} · {{ fmt(task.updatedAt) }} · {{ task.updatedBy }}</p>
           </article>
         </div>
+        <div v-if="remainingTasks > 0" class="cc-more-row">
+          <AppButton variant="ghost" size="sm" @click="showMoreTasks">{{ copy.showMore.replace("{count}", String(remainingTasks)) }}</AppButton>
+        </div>
 
         <div class="cc-activity">
           <h3>{{ copy.activity }}</h3>
@@ -298,7 +336,14 @@ onMounted(load);
 .cc-eyebrow { color: var(--muted-strong); font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
 .cc-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .cc-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
-.cc-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); }
+.cc-filter-hint { margin: 0 0 6px; color: var(--muted); font-size: 11.5px; }
+.cc-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-soft); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.cc-stat:hover { border-color: var(--accent); }
+.cc-stat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cc-stat.is-active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
+.cc-filter-active { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; color: var(--muted-strong); font-size: 12.5px; }
+.cc-clear-btn { min-height: 32px; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); color: var(--accent-strong); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.cc-more-row { display: flex; justify-content: center; margin-top: 10px; }
 .cc-stat span { color: var(--muted-strong); font-size: 12px; }
 .cc-stat strong { color: var(--ink); font-size: 22px; line-height: 1.15; }
 .cc-stat-done { border-color: #c9dfd0; background: #eef7f1; }

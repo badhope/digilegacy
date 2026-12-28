@@ -3,7 +3,7 @@
   "app.tagline": "Digital handoff",
   "nav.overview": "Overview",
   "nav.assets": "Assets",
-  "nav.planning": "Handoff",
+  "nav.planning": "Plan",
   "nav.deliverables": "Deliverables",
   "nav.automation": "Automation",
   "nav.settings": "Settings",
@@ -928,5 +928,13 @@
   "deliverables.empty.overview": "Back to overview",
   "deliverables.empty.badge": "Add assets first",
   "overview.demo.awaitingTitle": "Waiting for verifier confirmation",
-  "overview.demo.awaitingDesc": "Trusted release is enabled. Copy a verifier confirmation link from Deliverables → Trusted release; the family link opens only after enough verifiers confirm and the cooling window passes."
+  "overview.demo.awaitingDesc": "Trusted release is enabled. Copy a verifier confirmation link from Deliverables → Trusted release; the family link opens only after enough verifiers confirm and the cooling window passes.",
+  "nav.emergency": "Emergency",
+  "overview.checkup.showAll": "Show all {count} findings",
+  "overview.checkup.showLess": "Show fewer findings",
+  "overview.tools.title": "Emergency & lookup",
+  "overview.tools.quick": "2-min checkup",
+  "overview.tools.firstDay": "First-day path",
+  "overview.tools.procedures": "Official paths",
+  "overview.tools.policies": "Policy library"
 }

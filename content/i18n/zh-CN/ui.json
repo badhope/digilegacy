@@ -3,7 +3,7 @@
   "app.tagline": "数字交接",
   "nav.overview": "总览",
   "nav.assets": "资产",
-  "nav.planning": "交接",
+  "nav.planning": "规划",
   "nav.deliverables": "交付",
   "nav.automation": "自动化",
   "nav.settings": "设置",
@@ -928,5 +928,13 @@
   "deliverables.empty.overview": "回总览页",
   "deliverables.empty.badge": "先添加资产",
   "overview.demo.awaitingTitle": "已进入见证人确认",
-  "overview.demo.awaitingDesc": "可信释放已开启：请到“交付 → 可信释放”复制见证人确认链接，见证人确认且冷却期结束后，家人领取链接才会释放。"
+  "overview.demo.awaitingDesc": "可信释放已开启：请到“交付 → 可信释放”复制见证人确认链接，见证人确认且冷却期结束后，家人领取链接才会释放。",
+  "nav.emergency": "应急",
+  "overview.checkup.showAll": "展开全部 {count} 项体检发现",
+  "overview.checkup.showLess": "收起体检明细",
+  "overview.tools.title": "应急与查询",
+  "overview.tools.quick": "2 分钟体检",
+  "overview.tools.firstDay": "第一天行动",
+  "overview.tools.procedures": "官方办理路径",
+  "overview.tools.policies": "平台政策库"
 }

@@ -38,6 +38,7 @@ const primaryTabs: Array<{ path: string; labelKey: string }> = [
   { path: "/assets", labelKey: "nav.assets" },
   { path: "/planning", labelKey: "nav.planning" },
   { path: "/deliverables", labelKey: "nav.deliverables" },
+  { path: "/quick-check", labelKey: "nav.emergency" },
   { path: "/settings/connections", labelKey: "nav.settings" },
 ];
 
@@ -46,6 +47,7 @@ const dockTabs: Array<{ path: string; labelKey: string; icon: IconName }> = [
   { path: "/assets", labelKey: "nav.assets", icon: "assets" },
   { path: "/planning", labelKey: "nav.planning", icon: "planning" },
   { path: "/deliverables", labelKey: "nav.deliverables", icon: "deliverables" },
+  { path: "/quick-check", labelKey: "nav.emergency", icon: "shield" },
 ];
 
 const navGroups: Array<{ id: string; labelKey: string; items: Array<{ path: string; labelKey: string; icon: IconName }> }> = [
@@ -94,6 +96,7 @@ const prefetchNames: Record<string, string> = {
 function isActive(path: string) {
   if (path === "/overview") return route.path === "/overview";
   if (path === "/assets") return route.path.startsWith("/assets") || route.path === "/policies";
+  if (path === "/quick-check") return ["/quick-check", "/first-day", "/procedures"].includes(route.path);
   if (path === "/settings/connections") return route.path.startsWith("/settings");
   return route.path.startsWith(path);
 }
@@ -153,7 +156,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function closeOnDesktop() {
-  if (window.innerWidth > 1100) mobileOpen.value = false;
+  if (window.innerWidth > 1180) mobileOpen.value = false;
 }
 
 watch(
@@ -648,8 +651,8 @@ onBeforeUnmount(() => {
 .top-tabs {
   display: flex;
   align-self: stretch;
-  gap: 26px;
-  margin-left: 42px;
+  gap: 22px;
+  margin-left: 30px;
 }
 
 .tab {
@@ -860,7 +863,7 @@ kbd {
   }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   .menu-button {
     display: inline-flex;
   }
@@ -921,7 +924,7 @@ kbd {
     left: 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     min-height: 64px;
     padding: 6px 10px calc(8px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);

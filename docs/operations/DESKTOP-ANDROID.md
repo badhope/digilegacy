@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.60）
+# Windows 与 Android 安装包（0.0.61）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -62,6 +62,15 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 (cd web && npm run build)
 ./tools/package/build_android.sh
 ```
+
+## 验证记录（0.0.61，2026-12-28）
+
+- 版本与契约：0.0.61；契约 74 命令 / 23 工具 / 97 schema / 21 错误码；schema v22 / 34 表不变。
+- `./tools/verify.sh` exit 0：**263 Rust + 161 Web（30 文件）**；`gate.py` PASS（15 路由、WebGL/回退、备份导入、口令限流、无 Key 本地模型 E2E、手机 Agent 入口）；`responsive_061.py` **121/121**；预算 entry 155.14/156、JS gzip 239.41/240、CSS 50.57/51、总 289.97/291 KB。
+- Windows 0.0.61 exe 在 Wine 12：`/api/v1/health` → version 0.0.61 / 74 契约 / schema 22 / 34 表；`live_smoke.py` **24/24 路由 PASS、axe 0 违规**（`windows061-wine-live-2026-12-28.json`）；`digilegacy-cli.exe --version` → 0.0.61；MCP `initialize` → version 0.0.61。
+- Linux 干净机安装演练：**14/14 PASS**（`install-0.0.61-2026-12-28.json`）。
+- Android：`build_android.sh --build` 默认 versionCode 61，JDK17 打包 APK 8,856,834 B sha256 `91e8dceebc8719b43664da3995a38c22d55330971842f2f91587881ce5b69d63`，v2/v3 签名通过；内嵌 `lib/arm64-v8a/libdigilegacy_server.so` sha256 `0c2e63c77335d0b57510698a2749de38a75c5ee95e2d90f42034568b99b3820e` = `target-android` 产物，内嵌 `web/index.html` sha256 `77f11a7fa2bd3cf7b91a565f096e2a80026d406695f7f97a6f8f9d10a3397385` = 最终 `web/dist`；仍无 Android 真机/模拟器安装条件。
+- 三端包与演示站（`release-0.0.61-2026-12-28.json`）：Linux 21,447,103 B sha256 `b91596e7…735d`；Windows 26,578,815 B sha256 `b857ce2c…ab7e`；Android 如上；demo site 1,475,402 B sha256 `a64473c7…ccb2`（mock UI，未部署）。
 
 ## 验证记录（0.0.60，2026-12-28）
 

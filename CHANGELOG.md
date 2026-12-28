@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.0.61] - 2026-12-28
+
+### Changed
+
+- **Clearer top-level navigation.** The desktop top bar and mobile dock now include an **Emergency** entry (2-minute checkup / first-day path / official procedures), the Handoff tab is named **Plan**, and the drawer keeps the exact same five destinations. The desktop-to-drawer breakpoint moved from 1100 to 1180 px so the six English tabs never collide with the toolbar.
+- **Deliverables is now a four-step workspace instead of one long page.** Tabs: Deliverable packs / Trusted release / Claim case / Family handoff, deep-linkable via `?tab=release|claim|handoff`; `#handoff` and `#drill` links from other pages select the right tab. Every tab shows its live status (`2/5 已生成`, release state, `done/total 已办结`, released/armed), the desktop step bar sticks under the top bar, and only the active panel mounts. The claim case shows 3 tasks at a time with clickable status counters to filter and a “show remaining” control. Deliverables height drops from 4,885 px to 1,692 px on desktop and from 8,145 px to 2,451 px on a 390 px phone.
+- **Unified emergency sub-navigation.** Quick check, first-day path and official procedure paths share an `EmergencyTabs` strip so the three sibling pages are always one click apart; duplicated per-page header cross-links were removed. The first-day page adds a sticky in-page jump bar (call first / assets / today's 5 steps / official paths), compact three-column scenario chips on phones, 2 priority assets with “show remaining”, one full procedure plus a collapsed list of the rest, and hides the decorative summary art on narrow screens (mobile 5,348 → 3,571 px).
+- **Procedures paginate instead of listing all 14 cards at once.** Six cards per page with “show remaining N paths”; mobile starts with all cards collapsed; printing expands all cards first so the printed sheet is complete (mobile 5,793 → 2,748 px).
+- **Policies mobile becomes a real list → detail flow.** Tapping a policy on ≤980 px replaces the list with the detail page plus a “back to policy list” button instead of stacking detail below 20 rows; the list loads 8 rows on phones and hides the overview block there. Fixed the inheritance-form cell showing a duplicated check mark. Policies mobile height drops from 4,161 px to 1,499 px.
+- **Overview decluttering.** Checkup findings show the top two with an expand/collapse control; the tiny emergency text links became four clear 42–44 px tool buttons (2-min checkup / first-day path / official paths / policy library); on phones the order is title → score → small 3D scene → next actions → quick access → 2×2 stage tiles → checkup → 2×2 summary cards, with full-looking bar labels.
+
+### Verified
+
+- `./tools/verify.sh` exits 0: **263 Rust + 161 Web tests (30 files)**, strict fmt/clippy, contracts 74/23/97/21, browser gate PASS (15 routes, WebGL, fallbacks, backup import, passcode throttle, keyless local-model E2E, mobile Agent entry), budget PASS (entry 155.14/156, JS gzip 239.41/240, CSS gzip 50.57/51, total 289.97/291 KB).
+- `tools/visual/responsive_061.py`: **121/121 PASS** across 16 routes × 320/360/414/768/1024/1440 light plus dark spot checks.
+- Chromium interaction checks: all four deliverable tabs update the URL and mount only their own panel; `#handoff` selects the handoff tab; claim filters show only the chosen status and “show remaining” reveals all 6; overview findings expand 2 → 3 and tool links reach the emergency pages; emergency tabs switch between the three pages; first-day assets expand 2 → 5; procedures go 6 → 12 → 14 and the show-more control disappears; policies at 390 px open the detail view without the list (back returns to the list, scroll 0); zero page errors.
+
+### Boundary
+
+This release changes navigation and presentation only: commands, schemas, API routes and storage stay at 74 commands / 23 tools / 97 schemas / 21 errors, schema v22 with 34 tables. Real Windows native, Android device, real family pilot and public demo deployment remain unverified.
+
 ## [0.0.60] - 2026-12-28
 
 ### Added

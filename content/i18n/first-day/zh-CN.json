@@ -111,5 +111,13 @@
   "firstDay.copy.line": "{name}{role}：电话 {phone} / 邮箱 {email}",
   "firstDay.copy.primary": "（主要执行人）",
   "firstDay.copy.unnamed": "未命名",
-  "firstDay.copy.missing": "未填写"
+  "firstDay.copy.missing": "未填写",
+  "firstDay.assets.showAll": "展开其余 {count} 项资产",
+  "firstDay.assets.showLess": "收起资产列表",
+  "firstDay.jump.aria": "本页导航",
+  "firstDay.jump.label": "本页",
+  "firstDay.jump.contacts": "先打电话",
+  "firstDay.jump.assets": "资产",
+  "firstDay.jump.today": "今日五步",
+  "firstDay.jump.procedures": "办理路径"
 }

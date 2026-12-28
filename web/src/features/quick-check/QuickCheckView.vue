@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import PageHeader from "@/shared/ui/PageHeader.vue";
+import EmergencyTabs from "@/features/emergency/EmergencyTabs.vue";
 import ProgressRing from "@/shared/ui/ProgressRing.vue";
 import { platformClient } from "@/platform/client";
 import { useI18n } from "@/platform/i18n";
@@ -299,6 +300,8 @@ async function saveAndGenerate() {
         </AppButton>
       </template>
     </PageHeader>
+
+    <EmergencyTabs />
 
     <p v-if="isEnglish" class="qc-lang-note" role="note">
       <strong>Chinese checkup content.</strong> The 8 questions, scoring details and downloadable action card are
