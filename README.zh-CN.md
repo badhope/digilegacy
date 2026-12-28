@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/badhope/digilegacy/releases/tag/v0.0.62"><img src="https://img.shields.io/badge/version-v0.0.62-24415F?style=flat-square" alt="version"></a>
+  <a href="https://github.com/badhope/digilegacy/releases/tag/v0.0.63"><img src="https://img.shields.io/badge/version-v0.0.63-24415F?style=flat-square" alt="version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2F6F57?style=flat-square" alt="license"></a>
   <img src="https://img.shields.io/badge/Rust%20%2B%20Vue%203-24415F?style=flat-square" alt="Rust + Vue 3">
   <img src="https://img.shields.io/badge/local--first-SQLCipher-2F6F57?style=flat-square" alt="local-first">
@@ -19,20 +19,20 @@
 
 | 总览：交接健康分与四步路径 | 手机总览 |
 | :---: | :---: |
-| <img src="docs/assets/screenshots/0.0.62/desktop-overview.png" alt="DigiLegacy 桌面总览：交接健康分、3D 交接箱与交接四步" width="100%"> | <img src="docs/assets/screenshots/0.0.62/mobile-overview.png" alt="DigiLegacy 手机总览" width="100%"> |
+| <img src="docs/assets/screenshots/0.0.63/desktop-overview.png" alt="DigiLegacy 桌面总览：交接健康分、3D 交接箱与交接四步" width="100%"> | <img src="docs/assets/screenshots/0.0.63/mobile-overview.png" alt="DigiLegacy 手机总览" width="100%"> |
 | 真实 WebGL2 3D 交接箱、健康分、四步状态与下一步行动 | 手机端重排：先看健康分与行动，再展开步骤 |
 
 | 交付：四步工作台 | 手机交付 |
 | :---: | :---: |
-| <img src="docs/assets/screenshots/0.0.62/desktop-deliverables.png" alt="交付页：交付包、可信释放、认领案件、家人领取四步页签" width="100%"> | <img src="docs/assets/screenshots/0.0.62/mobile-deliverables.png" alt="手机交付页四步入口" width="100%"> |
+| <img src="docs/assets/screenshots/0.0.63/desktop-deliverables.png" alt="交付页：交付包、可信释放、认领案件、家人领取四步页签" width="100%"> | <img src="docs/assets/screenshots/0.0.63/mobile-deliverables.png" alt="手机交付页四步入口" width="100%"> |
 | 交付包 / 可信释放 / 认领案件 / 家人领取，各自显示实时状态 | 每个页签都能直达，手机不再是一条超长页 |
 
 | 第一天行动路径 | 手机批量添加资产 |
 | :---: | :---: |
-| <img src="docs/assets/screenshots/0.0.62/desktop-first-day.png" alt="第一天行动路径：按应急场景排列先做什么、先找谁" width="100%"> | <img src="docs/assets/screenshots/0.0.62/mobile-discover.png" alt="手机批量添加资产：分页与常见资产建议" width="100%"> |
+| <img src="docs/assets/screenshots/0.0.63/desktop-first-day.png" alt="第一天行动路径：按应急场景排列先做什么、先找谁" width="100%"> | <img src="docs/assets/screenshots/0.0.63/mobile-discover.png" alt="手机批量添加资产：分页与常见资产建议" width="100%"> |
 | 生前应急与身后继承分开，按场景给出可联系人与官方路径 | 常见资产建议分页展示，勾选后顶部直接出现导入栏 |
 
-更多实拍在 [docs/assets/screenshots/0.0.62/](docs/assets/screenshots/0.0.62/)。
+更多实拍在 [docs/assets/screenshots/0.0.63/](docs/assets/screenshots/0.0.63/)。
 
 ## 核心能力
 
@@ -64,13 +64,13 @@ Web 控制台        CLI        MCP        HTTP 客户端
 
 ## 下载与运行
 
-最新版本：[**v0.0.62**](https://github.com/badhope/digilegacy/releases/tag/v0.0.62)（Linux / Windows / Android 安装包与 demo 站均在 Release 附件中）
+最新版本：[**v0.0.63**](https://github.com/badhope/digilegacy/releases/tag/v0.0.63)（Linux / Windows / Android 安装包与 demo 站均在 Release 附件中）
 
 | 平台 | 怎么用 |
 | --- | --- |
-| **Linux x86_64** | 解压 `digilegacy-0.0.62-linux-x86_64.tar.gz`，执行 `./install.sh --prefix "$HOME/digilegacy" --data-dir "$HOME/digilegacy-data"`，再运行 `"$HOME/digilegacy/bin/digilegacy-start"`。默认只监听 `127.0.0.1:8787`，启动脚本会打印本机登录链接。 |
-| **Windows x86_64** | 解压 `digilegacy-0.0.62-windows-x86_64.zip`，双击 `Start-DigiLegacy.cmd`。便携包包含服务端、CLI、MCP、完整 Web 控制台与启停脚本，数据在 `%LOCALAPPDATA%\DigiLegacy`。 |
-| **Android arm64** | 安装 `digilegacy-0.0.62-android-arm64.apk`（versionCode 62，v2/v3 签名）。内嵌 arm64 服务端与 WebView，可本机离线使用，也可连接电脑/服务器或打开家人领取链接。仅申请 `INTERNET` 权限。 |
+| **Linux x86_64** | 解压 `digilegacy-0.0.63-linux-x86_64.tar.gz`，执行 `./install.sh --prefix "$HOME/digilegacy" --data-dir "$HOME/digilegacy-data"`，再运行 `"$HOME/digilegacy/bin/digilegacy-start"`。默认只监听 `127.0.0.1:8787`，启动脚本会打印本机登录链接。 |
+| **Windows x86_64** | 解压 `digilegacy-0.0.63-windows-x86_64.zip`，双击 `Start-DigiLegacy.cmd`。便携包包含服务端、CLI、MCP、完整 Web 控制台与启停脚本，数据在 `%LOCALAPPDATA%\DigiLegacy`。 |
+| **Android arm64** | 安装 `digilegacy-0.0.63-android-arm64.apk`（versionCode 63，v2/v3 签名）。内嵌 arm64 服务端与 WebView，可本机离线使用，也可连接电脑/服务器或打开家人领取链接。仅申请 `INTERNET` 权限。 |
 | **静态演示站** | Release 里的 `digilegacy-demo-site.zip` 是 mock 演示站，只用于看界面，不是真实后端。 |
 
 从源码运行需要 Rust、Node.js 和 SQLCipher 所需的 C 工具链：
@@ -95,11 +95,11 @@ cargo run -p digilegacy-server
 
 ## 验证
 
-当前 0.0.62 的发布证据见 [release-0.0.62-2026-12-28.json](docs/operations/measurements/release-0.0.62-2026-12-28.json)，验证入口见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+当前 0.0.63 的发布证据见 [release-0.0.63-2026-12-28.json](docs/operations/measurements/release-0.0.63-2026-12-28.json)，验证入口见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
 
-- `./tools/verify.sh` 通过：**263 Rust + 161 Web 测试**、严格 `fmt` / `clippy`、契约检查（74/23/97/21）、浏览器门禁 15 条路由 PASS（WebGL 与回退、备份导入、口令限流、无 Key 本地模型 E2E、手机 Agent 入口）。
-- 响应式审计 **121/121 PASS**：16 条路由 × 320/360/414/768/1024/1440 亮色 + 暗色抽查；预算通过（入口 155.47/156 KB，JS gzip 239.77/240 KB，CSS gzip 50.78/51 KB，总 gzip 290.55/291 KB）。
-- Windows 0.0.62 exe 在 Wine 12：24/24 路由 smoke PASS，axe 0 违规；Linux 干净机安装演练 14/14 PASS。
+- `./tools/verify.sh` 通过：**263 Rust + 163 Web 测试（31 文件）**、严格 `fmt` / `clippy`、契约检查（74/23/97/21）、浏览器门禁 15 条路由 PASS（WebGL 与回退、备份导入、口令限流、无 Key 本地模型 E2E、手机 Agent 入口）。
+- 响应式审计 **121/121 PASS**：16 条路由 × 320/360/414/768/1024/1440 亮色 + 暗色抽查；预算通过（入口 156.12/158 KB，JS gzip 240.48/242 KB，CSS gzip 51.26/52 KB，总 gzip 291.74/294 KB）。
+- Windows 0.0.63 exe 在 Wine 12：24/24 路由 smoke PASS，axe 0 违规；Linux 干净机安装演练 14/14 PASS。
 
 ## 仓库结构
 

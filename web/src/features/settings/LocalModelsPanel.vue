@@ -553,7 +553,7 @@ onUnmounted(() => {
 .local-subhead strong { color: var(--ink); font-size: 15px; }
 .pill-button { flex: 0 0 auto; min-height: 34px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink-soft); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .pill-button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-strong); }
-.pill-button:disabled { opacity: .6; cursor: default; }
+.pill-button:disabled { opacity: 1; border-color: var(--line); background: var(--surface-soft); color: var(--muted-strong); cursor: default; }
 .local-services, .local-builtin { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .local-service-list { display: grid; gap: 8px; }
 .local-service-card { display: grid; gap: 10px; padding: 12px; border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: var(--radius-sm); background: var(--surface); }

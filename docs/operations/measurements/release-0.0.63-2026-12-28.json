@@ -1,0 +1,124 @@
+{
+  "version": "0.0.63",
+  "tag": "v0.0.63",
+  "generatedAt": "2026-12-28T15:25:20.847905+00:00",
+  "packages": {
+    "linux": {
+      "file": "packages/digilegacy-0.0.63-linux-x86_64.tar.gz",
+      "bytes": 21458010,
+      "sha256": "7d7b1a2da484a1b947e886cb40a3866531b3c3c392acedc25cabb2276c5d9123"
+    },
+    "windows": {
+      "file": "packages/digilegacy-0.0.63-windows-x86_64.zip",
+      "bytes": 26607458,
+      "sha256": "23e57a92b205b953dbece08c537e8c9e10e1117729953231cec6351ce43d9ebf"
+    },
+    "android": {
+      "file": "packages/digilegacy-0.0.63-android-arm64.apk",
+      "bytes": 8856834,
+      "sha256": "33fb719f7cacc227074958d3f17ba2cc4e848407db8829230971c43f88d3cd7a",
+      "versionCode": 63,
+      "versionName": "0.0.63",
+      "signature": "v2+v3 verified (apksigner)",
+      "embeddedServerSha256": "ccd8eeb07f10882838d4be98b330cc624a4057e5e5e8c6909e8b1e161fab6736",
+      "embeddedWebIndexSha256": "2fef5c742fcce366599cd56fef1d5ecfa5c48b80a69ccbf5260eb29784606cde"
+    },
+    "demoSite": {
+      "file": "packages/digilegacy-demo-site.zip",
+      "bytes": 1477142,
+      "sha256": "8975f17772d7e6f38240df10cdf43af48ff9cfc27b09d73c7d094b5b1898377d"
+    }
+  },
+  "verification": {
+    "verify": "PASS (exit 0)",
+    "rustTests": 263,
+    "webTests": 163,
+    "webTestFiles": 31,
+    "contracts": {
+      "commands": 74,
+      "tools": 23,
+      "schemas": 97,
+      "errors": 21,
+      "schemaVersion": 22,
+      "tables": 34
+    },
+    "gate": {
+      "pass": true,
+      "routeChecks": 15,
+      "routeFailures": 0,
+      "webgl": true,
+      "fallbacks": true,
+      "api": true,
+      "localModel": true,
+      "mobileAgent": true,
+      "evidence": "docs/operations/measurements/browser-gate-0.0.63-2026-12-28.json"
+    },
+    "responsive": {
+      "pass": true,
+      "checks": 121,
+      "failures": 0,
+      "evidence": "docs/operations/measurements/responsive-0.0.63-2026-12-28.json"
+    },
+    "webBudget": {
+      "pass": true,
+      "entryKb": 156.12,
+      "jsGzipKb": 240.48,
+      "cssGzipKb": 51.26,
+      "totalGzipKb": 291.74
+    },
+    "cleanHostInstallDrill": {
+      "pass": true,
+      "steps": 14,
+      "evidence": "docs/operations/measurements/install-0.0.63-2026-12-28.json"
+    },
+    "windowsWine": {
+      "pass": true,
+      "routes": 24,
+      "failures": 0,
+      "a11yViolationCount": 0,
+      "runs": 2,
+      "healthVersion": "0.0.63",
+      "cliVersion": "0.0.63",
+      "mcpVersion": "0.0.63",
+      "evidence": "docs/operations/measurements/windows063-wine-live-2026-12-28.json"
+    },
+    "android": {
+      "versionCode": 63,
+      "versionName": "0.0.63",
+      "signature": "v2+v3 verified",
+      "embeddedServerMatches": true,
+      "embeddedWebIndexMatches": true,
+      "deviceTest": false
+    },
+    "uxAudit": {
+      "pass": true,
+      "runStart": {
+        "widthsChecked": [
+          320,
+          390,
+          1440
+        ],
+        "enMobile": true,
+        "horizontalOverflow": false,
+        "inputWidthPx": {
+          "390": 308,
+          "320": 238
+        },
+        "readOnlyRunSubmitted": "/automation/runs/1",
+        "runDetailOverflow": false,
+        "interactions": [
+          "quick template fills task + steps",
+          "live step preview",
+          "format JSON",
+          "invalid JSON inline error",
+          "disabled submit validation"
+        ]
+      },
+      "contrastFix": {
+        "target": ".pill-button:disabled",
+        "opacity": 1,
+        "wineSmokeRuns": "2/2 PASS, axe 0"
+      }
+    }
+  }
+}

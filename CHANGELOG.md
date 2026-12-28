@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.0.63] - 2026-12-28
+
+### Fixed
+
+- **Disabled “Scan local services” button contrast fixed.** The disabled pill relied on the global `button:disabled { opacity: .45 }`, which intermittently failed axe color-contrast while the local-model scan was in flight under Wine. It now keeps `opacity: 1` with explicit border/surface/text colors; the Wine 12 live smoke passed 24/24 routes with 0 axe violations on two consecutive runs.
+- **Agent “New run” no longer blows out a phone screen.** The form was a CSS grid with an implicit `auto` column; on Android WebView the steps textarea's intrinsic width (the JSON sample line) stretched the grid, the card and the whole page past the viewport, clipping the task input, textarea and buttons. `.run-form` and its labels now use `minmax(0, 1fr)` tracks with `width/max-width: 100%`, the textarea wraps with `overflow-x: hidden` and `overflow-wrap: anywhere`, and the page clips stray horizontal overflow. Measured: input/textarea are 308 px wide at 390 px and 238 px at 320 px inside the card, `scrollWidth == innerWidth` at 320/390/1440, zero page errors.
+
+### Changed
+
+- **New run is usable without hand-writing raw JSON first.** Four quick templates (Check handoff overview / Review asset list / Read handoff plan / Read recent audit) fill the task name and a valid read-only step list in one tap; a live line shows “Will run N step(s): tool → tool”; a Format JSON button pretty-prints minified steps and reports syntax errors inline. All templates use registered tool names (`overview.get`, `assets.list`, `plan.get`, `audit.list`); the previous default/error example used the command alias `app.overview`. On phones the template chips become a 2×2 grid and the primary/AI/工具 actions stack as full-width 44 px buttons. Verified with a real read-only run (submitted `overview.get`, landed on `/automation/runs/1`; run detail has no horizontal overflow) and two new unit tests.
+
+### Verified
+
+- `./tools/verify.sh` exits 0: **263 Rust + 163 Web tests (31 files)**, strict fmt/clippy, contract checks 74/23/97/21, browser gate PASS (15 routes, WebGL and fallback, backup import, passcode throttle, keyless local-model E2E, mobile Agent entry), budget PASS (entry 156.12/158, JS gzip 240.48/242, CSS gzip 51.26/52, total gzip 291.74/294 KB).
+- `tools/visual/responsive_063.py`: **121/121 PASS** across 16 routes at 320/360/414/768/1024/1440 light plus dark spot checks.
+- Chromium: `/automation/runs/new` at 320/390/1440 px and en-US 390 px has no horizontal overflow; quick template, minified JSON format, invalid-JSON error, escaped submit block and real read-only run submission all pass. Screenshots in `docs/assets/screenshots/0.0.63/` (`desktop-run-new.png`, `mobile-run-new.png`, `mobile-320-run-new.png`, `mobile-en-run-new.png`).
+
+### Boundary
+
+This release only touches the web console's run-start view, its translations, tests and build budgets; commands, schemas, API routes and storage stay at 74/23/97/21, schema v22 / 34 tables.
+
 ## [0.0.62] - 2026-12-28
 
 ### Changed

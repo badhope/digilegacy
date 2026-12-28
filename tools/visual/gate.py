@@ -652,7 +652,7 @@ def main() -> int:
         [str(server_bin)], cwd=str(ROOT), env=env, stdout=log, stderr=subprocess.STDOUT
     )
     report: dict = {
-        "version": "0.0.62",
+        "version": "0.0.63",
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "checks": {},
     }
@@ -664,7 +664,7 @@ def main() -> int:
             "POST",
             "/api/v1/security/init",
             token,
-            {"password": "DigiLegacy-gate-062"},
+            {"password": "DigiLegacy-gate-063"},
         )
         if status != 200:
             raise RuntimeError(f"security.init failed: {status} {init}")

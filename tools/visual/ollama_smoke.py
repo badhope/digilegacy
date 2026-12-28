@@ -108,7 +108,7 @@ def main() -> int:
         ollama_url = f"{ollama_url}/v1"
 
     report: dict = {
-        "version": "0.0.62",
+        "version": "0.0.63",
         "capturedAt": datetime.now(timezone.utc).isoformat(),
         "base": base,
         "ollamaUrl": ollama_url,

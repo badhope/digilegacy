@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.0.63] - 2026-12-28
+
+### 修复
+
+- **「扫描本机服务」禁用态对比度修复。** 之前禁用态依赖全局 `button:disabled { opacity: .45 }`，在 Wine 下本机模型扫描进行中时偶发 axe color-contrast 失败；现在固定 `opacity: 1` 并明确边框/底色/文字色；Windows 0.0.63 的 Wine 12 live smoke 连续两次 24/24 路由、axe 0 违规。
+- **Agent「新建运行」不再撑爆手机屏幕。** 根因是 `.run-form` 用了没有声明列宽的 CSS Grid（隐式 `auto` 列）；在 Android WebView 里，步骤 JSON 文本框的固有最小宽度把表单、卡片和整个页面撑到视口之外，任务名称、文本框和按钮右侧被裁掉。现在 `.run-form` 与 label 改为 `minmax(0, 1fr)` 轨道并加 `width/max-width: 100%`，textarea 换行（`overflow-x: hidden`、`overflow-wrap: anywhere`），页面裁掉多余横向溢出。实测 390px 输入框/文本框宽 308px、320px 宽 238px，均在卡片内；320/390/1440px `scrollWidth == innerWidth`，零页面错误。
+
+### 改进
+
+- **新建运行不用先手写 JSON。** 新增 4 个常用模板（检查交接概览 / 盘点资产清单 / 查看交接规划 / 查看最近审计），点一下自动填好任务名称与合法的只读步骤；下方实时显示「将依次执行 N 步：tool → tool」；「格式化 JSON」按钮可把压缩 JSON 排版并内联报语法错误。模板统一使用已注册工具名（`overview.get`、`assets.list`、`plan.get`、`audit.list`），默认示例与报错示例从命令别名 `app.overview` 改为 `overview.get`。手机上模板变 2×2 按钮，主操作 / AI 生成 / 工具目录按钮转为全宽 44px。已用真实只读运行验证（提交 `overview.get` 后跳到 `/automation/runs/1`，运行详情同样无横向溢出），并补 2 条单元测试。
+
+### 验证
+
+- `./tools/verify.sh` exit 0：**263 Rust + 163 Web（31 文件）**，严格 fmt/clippy，契约 74/23/97/21，浏览器门禁 PASS（15 路由、WebGL/回退、备份导入、口令限流、无 Key 本地模型 E2E、手机 Agent 入口），预算 PASS（entry 156.12/158、JS gzip 240.48/242、CSS gzip 51.26/52、总 gzip 291.74/294 KB）。
+- `tools/visual/responsive_063.py`：**121/121 PASS**（16 路由 × 320/360/414/768/1024/1440 亮色 + 暗色抽查）。
+- Chromium 实测：`/automation/runs/new` 在 320/390/1440px 与英文 390px 无横向溢出；模板填充、压缩 JSON 格式化、非法 JSON 报错、非法提交被拦截、真实只读运行提交均通过。截图见 `docs/assets/screenshots/0.0.63/`（`desktop-run-new.png`、`mobile-run-new.png`、`mobile-320-run-new.png`、`mobile-en-run-new.png`）。
+
+### 边界
+
+本次仅修改 Web 控制台的新建运行页、翻译、测试与构建预算；命令、schema、API 路由与存储不变（74/23/97/21，schema v22 / 34 表）。
+
 ## [0.0.62] - 2026-12-28
 
 ### 改进

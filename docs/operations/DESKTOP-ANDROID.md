@@ -1,4 +1,4 @@
-# Windows 与 Android 安装包（0.0.62）
+# Windows 与 Android 安装包（0.0.63）
 
 这两个包是真实的客户端/服务端构建，不是 mock 演示站：
 
@@ -62,6 +62,16 @@ cargo build --release --target aarch64-linux-android -p digilegacy-server
 (cd web && npm run build)
 ./tools/package/build_android.sh
 ```
+
+## 验证记录（0.0.63，2026-12-28）
+
+- 版本与契约：0.0.63；契约 74 命令 / 23 工具 / 97 schema / 21 错误码；schema v22 / 34 表不变。
+- `./tools/verify.sh` exit 0：**263 Rust + 163 Web（31 文件）**；`gate.py` PASS（15 路由、WebGL/回退、备份导入、口令限流、无 Key 本地模型 E2E、手机 Agent 入口）；`responsive_063.py` **121/121**；预算 entry 156.12/158、JS gzip 240.48/242、CSS 51.26/52、总 291.74/294 KB。
+- 本次修复 Android WebView 中 `/automation/runs/new` 因 CSS Grid 隐式列撑宽导致的横向溢出，新增 4 个常用模板、实时步骤预览、JSON 格式化与 44px 全宽手机操作按钮；并修复「扫描本机服务」禁用态 opacity 造成的高对比度偶发失败。
+- Windows 0.0.63 exe 在 Wine 12：`/api/v1/health` → 0.0.63 / 74 契约 / schema 22 / 34 表；`live_smoke.py` 连续两次 **24/24 路由 PASS、axe 0 违规**（`windows063-wine-live-2026-12-28.json`）；CLI/MCP 0.0.63。
+- Linux 干净机安装演练：**14/14 PASS**（`install-0.0.63-2026-12-28.json`）。
+- Android：`build_android.sh --build` 默认 versionCode 63，APK 8,856,834 B sha256 `33fb719f7cacc227074958d3f17ba2cc4e848407db8829230971c43f88d3cd7a`，v2/v3 签名通过；内嵌 `lib/arm64-v8a/libdigilegacy_server.so` sha256 `ccd8eeb07f10882838d4be98b330cc624a4057e5e5e8c6909e8b1e161fab6736` = `target-android` 产物，内嵌 `web/index.html` sha256 `2fef5c742fcce366599cd56fef1d5ecfa5c48b80a69ccbf5260eb29784606cde` = 最终 `web/dist`；仍无 Android 真机/模拟器安装条件。
+- 三端包与演示站（`release-0.0.63-2026-12-28.json`）：Linux 21,458,010 B sha256 `7d7b1a2d…9123`；Windows 26,607,458 B sha256 `23e57a92…9ebf`；Android 如上；demo site 1,477,142 B sha256 `8975f177…377d`（mock UI，未部署）。
 
 ## 验证记录（0.0.62，2026-12-28）
 

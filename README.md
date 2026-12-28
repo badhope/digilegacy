@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/badhope/digilegacy/releases/tag/v0.0.62"><img src="https://img.shields.io/badge/version-v0.0.62-24415F?style=flat-square" alt="version"></a>
+  <a href="https://github.com/badhope/digilegacy/releases/tag/v0.0.63"><img src="https://img.shields.io/badge/version-v0.0.63-24415F?style=flat-square" alt="version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2F6F57?style=flat-square" alt="license"></a>
   <img src="https://img.shields.io/badge/Rust%20%2B%20Vue%203-24415F?style=flat-square" alt="Rust + Vue 3">
   <img src="https://img.shields.io/badge/local--first-SQLCipher-2F6F57?style=flat-square" alt="local-first">
@@ -19,20 +19,20 @@
 
 | Overview: handoff score and four-step path | Mobile overview |
 | :---: | :---: |
-| <img src="docs/assets/screenshots/0.0.62/desktop-overview.png" alt="DigiLegacy desktop overview with handoff score, 3D handoff box and four steps" width="100%"> | <img src="docs/assets/screenshots/0.0.62/mobile-overview.png" alt="DigiLegacy mobile overview" width="100%"> |
+| <img src="docs/assets/screenshots/0.0.63/desktop-overview.png" alt="DigiLegacy desktop overview with handoff score, 3D handoff box and four steps" width="100%"> | <img src="docs/assets/screenshots/0.0.63/mobile-overview.png" alt="DigiLegacy mobile overview" width="100%"> |
 | Real WebGL2 PBR handoff box, score, four-step status and next actions | Phone order puts the score and next actions first |
 
 | Deliverables: four-step workspace | Mobile deliverables |
 | :---: | :---: |
-| <img src="docs/assets/screenshots/0.0.62/desktop-deliverables.png" alt="Deliverables workspace with four tabs: packs, trusted release, claim case, family handoff" width="100%"> | <img src="docs/assets/screenshots/0.0.62/mobile-deliverables.png" alt="Deliverables four-step entries on a phone" width="100%"> |
+| <img src="docs/assets/screenshots/0.0.63/desktop-deliverables.png" alt="Deliverables workspace with four tabs: packs, trusted release, claim case, family handoff" width="100%"> | <img src="docs/assets/screenshots/0.0.63/mobile-deliverables.png" alt="Deliverables four-step entries on a phone" width="100%"> |
 | Deliverable packs / Trusted release / Claim case / Family handoff, each with live status | Every step is one tap away instead of one very long page |
 
 | First-day action path | Mobile bulk add |
 | :---: | :---: |
-| <img src="docs/assets/screenshots/0.0.62/desktop-first-day.png" alt="First-day action path ordered by emergency scenario" width="100%"> | <img src="docs/assets/screenshots/0.0.62/mobile-discover.png" alt="Mobile bulk add with paged suggestions" width="100%"> |
+| <img src="docs/assets/screenshots/0.0.63/desktop-first-day.png" alt="First-day action path ordered by emergency scenario" width="100%"> | <img src="docs/assets/screenshots/0.0.63/mobile-discover.png" alt="Mobile bulk add with paged suggestions" width="100%"> |
 | Living emergencies and after-death steps stay separate, with contacts and official paths | Common-asset suggestions are paged; selecting anything opens the import bar at the top |
 
-More captures live in [docs/assets/screenshots/0.0.62/](docs/assets/screenshots/0.0.62/).
+More captures live in [docs/assets/screenshots/0.0.63/](docs/assets/screenshots/0.0.63/).
 
 ## What it does
 
@@ -64,13 +64,13 @@ Web console        CLI        MCP        HTTP clients
 
 ## Download and run
 
-Latest release: [**v0.0.62**](https://github.com/badhope/digilegacy/releases/tag/v0.0.62) — Linux, Windows, Android packages and the demo site are attached to the Release.
+Latest release: [**v0.0.63**](https://github.com/badhope/digilegacy/releases/tag/v0.0.63) — Linux, Windows, Android packages and the demo site are attached to the Release.
 
 | Platform | How to run |
 | --- | --- |
-| **Linux x86_64** | Unpack `digilegacy-0.0.62-linux-x86_64.tar.gz`, run `./install.sh --prefix "$HOME/digilegacy" --data-dir "$HOME/digilegacy-data"`, then `"$HOME/digilegacy/bin/digilegacy-start"`. It listens on `127.0.0.1:8787` only and prints a local sign-in link. |
-| **Windows x86_64** | Unpack `digilegacy-0.0.62-windows-x86_64.zip` and double-click `Start-DigiLegacy.cmd`. The portable zip carries the server, CLI, MCP, full web console and start/stop scripts; data lives in `%LOCALAPPDATA%\DigiLegacy`. |
-| **Android arm64** | Install `digilegacy-0.0.62-android-arm64.apk` (versionCode 62, v2/v3 signed). An embedded arm64 server and WebView support local offline use, a LAN/HTTPS server, or opening family claim links. Only `INTERNET` is requested. |
+| **Linux x86_64** | Unpack `digilegacy-0.0.63-linux-x86_64.tar.gz`, run `./install.sh --prefix "$HOME/digilegacy" --data-dir "$HOME/digilegacy-data"`, then `"$HOME/digilegacy/bin/digilegacy-start"`. It listens on `127.0.0.1:8787` only and prints a local sign-in link. |
+| **Windows x86_64** | Unpack `digilegacy-0.0.63-windows-x86_64.zip` and double-click `Start-DigiLegacy.cmd`. The portable zip carries the server, CLI, MCP, full web console and start/stop scripts; data lives in `%LOCALAPPDATA%\DigiLegacy`. |
+| **Android arm64** | Install `digilegacy-0.0.63-android-arm64.apk` (versionCode 63, v2/v3 signed). An embedded arm64 server and WebView support local offline use, a LAN/HTTPS server, or opening family claim links. Only `INTERNET` is requested. |
 | **Static demo site** | `digilegacy-demo-site.zip` in the Release is a mock UI showcase, not a real backend. |
 
 Running from source needs Rust, Node.js and a C toolchain for SQLCipher:
@@ -95,11 +95,11 @@ In another terminal: `cd web && npm install && npm run dev`, then open `http://1
 
 ## Verification
 
-Release evidence for 0.0.62 is in [release-0.0.62-2026-12-28.json](docs/operations/measurements/release-0.0.62-2026-12-28.json); gates are described in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+Release evidence for 0.0.63 is in [release-0.0.63-2026-12-28.json](docs/operations/measurements/release-0.0.63-2026-12-28.json); gates are described in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
-- `./tools/verify.sh` exits 0: **263 Rust + 161 Web tests**, strict `fmt` / `clippy`, contract checks (74/23/97/21), and a 15-route browser gate PASS (WebGL and fallback, backup import, passcode throttle, keyless local-model E2E, mobile Agent entry).
-- Responsive audit **121/121 PASS** across 16 routes at 320/360/414/768/1024/1440 px in light mode plus dark spot checks; budget PASS (entry 155.47/156 KB, JS gzip 239.77/240 KB, CSS gzip 50.78/51 KB, total gzip 290.55/291 KB).
-- Windows 0.0.62 exe under Wine 12: 24/24 route smoke PASS, 0 axe violations; Linux clean-host install drill 14/14 PASS.
+- `./tools/verify.sh` exits 0: **263 Rust + 163 Web tests (31 files)**, strict `fmt` / `clippy`, contract checks (74/23/97/21), and a 15-route browser gate PASS (WebGL and fallback, backup import, passcode throttle, keyless local-model E2E, mobile Agent entry).
+- Responsive audit **121/121 PASS** across 16 routes at 320/360/414/768/1024/1440 px in light mode plus dark spot checks; budget PASS (entry 156.12/158 KB, JS gzip 240.48/242 KB, CSS gzip 51.26/52 KB, total gzip 291.74/294 KB).
+- Windows 0.0.63 exe under Wine 12: 24/24 route smoke PASS, 0 axe violations; Linux clean-host install drill 14/14 PASS.
 
 ## Repository layout
 
