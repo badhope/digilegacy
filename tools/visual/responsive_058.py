@@ -226,10 +226,10 @@ def main() -> int:
             ctx.add_init_script(init_script(args.token, "light"))
             page = ctx.new_page()
             errors: list[str] = []
-            page.on("pageerror", lambda err: errors.append(f"pageerror: {err}"))
+            page.on("pageerror", lambda err, bucket=errors: bucket.append(f"pageerror: {err}"))
             page.on(
                 "console",
-                lambda msg: errors.append(f"console: {msg.text}") if msg.type == "error" else None,
+                lambda msg, bucket=errors: bucket.append(f"console: {msg.text}") if msg.type == "error" else None,
             )
             for name, path in routes:
                 errors.clear()
@@ -252,10 +252,10 @@ def main() -> int:
             ctx.add_init_script(init_script(args.token, "dark"))
             page = ctx.new_page()
             dark_errors: list[str] = []
-            page.on("pageerror", lambda err: dark_errors.append(f"pageerror: {err}"))
+            page.on("pageerror", lambda err, bucket=dark_errors: bucket.append(f"pageerror: {err}"))
             page.on(
                 "console",
-                lambda msg: dark_errors.append(f"console: {msg.text}") if msg.type == "error" else None,
+                lambda msg, bucket=dark_errors: bucket.append(f"console: {msg.text}") if msg.type == "error" else None,
             )
             for name, path in [
                 ("overview", "/overview"),

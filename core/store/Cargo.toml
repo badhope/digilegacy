@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 rusqlite.workspace = true
+data-encoding.workspace = true
 chrono.workspace = true
 sha2.workspace = true
 thiserror.workspace = true

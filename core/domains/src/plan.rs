@@ -255,17 +255,10 @@ fn clean_email(value: Option<&str>) -> Result<Option<String>, DomainError> {
     if email.chars().count() > 254 || email.chars().any(char::is_control) {
         return Err(DomainError::Invalid("继承人邮箱格式不正确".to_string()));
     }
-    let mut parts = email.split('@');
-    let local = parts.next().unwrap_or_default();
-    let domain = parts.next().unwrap_or_default();
-    if local.is_empty()
-        || domain.is_empty()
-        || !domain.contains('.')
-        || domain.starts_with('.')
-        || domain.ends_with('.')
-        || parts.next().is_some()
-        || email.chars().any(char::is_whitespace)
-    {
+    let valid = email
+        .parse::<email_address::EmailAddress>()
+        .is_ok_and(|parsed| parsed.domain().contains('.'));
+    if email.chars().any(char::is_whitespace) || !valid {
         return Err(DomainError::Invalid("继承人邮箱格式不正确".to_string()));
     }
     Ok(Some(email.to_string()))

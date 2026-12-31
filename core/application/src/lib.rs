@@ -2861,7 +2861,9 @@ mod tests {
         assert_eq!(result["sent"], 1);
         let body = worker.join().unwrap();
         assert!(body.contains("heir@example.com"));
-        assert!(body.contains("Content-Type: text/plain; charset=UTF-8"));
+        assert!(body
+            .to_ascii_lowercase()
+            .contains("content-type: text/plain; charset=utf-8"));
     }
 
     #[test]

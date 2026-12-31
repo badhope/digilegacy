@@ -1,0 +1,19 @@
+{
+  "name": "digilegacy-tools",
+  "private": true,
+  "version": "0.0.63",
+  "description": "Contract / architecture gate tooling for DigiLegacy (uses Ajv for JSON Schema draft 2020-12 validation).",
+  "type": "module",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
+  "scripts": {
+    "contracts:check": "node tools/contract-check.mjs",
+    "arch:check": "node tools/arch-check.mjs",
+    "contracts:generate": "node tools/generate.mjs"
+  },
+  "devDependencies": {
+    "ajv": "^8.21.0",
+    "ajv-formats": "^3.0.1"
+  }
+}

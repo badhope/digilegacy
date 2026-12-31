@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+url.workspace = true
+mime_guess.workspace = true
+data-encoding.workspace = true
+html-escape.workspace = true
 axum.workspace = true
 tokio.workspace = true
 serde.workspace = true

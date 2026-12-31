@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+rustls.workspace = true
+lettre.workspace = true
+url.workspace = true
+data-encoding.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -13,8 +17,6 @@ digilegacy-security = { path = "../security" }
 chrono.workspace = true
 sha2.workspace = true
 hmac.workspace = true
-rustls.workspace = true
-rustls-native-certs.workspace = true
 
 [dev-dependencies]
 rcgen = { version = "0.14", default-features = false, features = ["ring"] }

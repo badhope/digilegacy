@@ -1,35 +1,13 @@
-import { onBeforeUnmount, onMounted, readonly, ref, type Ref } from "vue";
+import { usePreferredReducedMotion } from "@vueuse/core";
+import { computed, type ComputedRef } from "vue";
 
 /**
- * Reactive `prefers-reduced-motion` (R6 · C-22c).
+ * Reactive boolean view of `prefers-reduced-motion: reduce`.
  *
- * Follows the VueUse `usePreferredReducedMotion` mechanism — read the initial
- * media-query value once, then subscribe to its `change` event so an OS-level
- * toggle during the session takes effect — without pulling in the library.
- * Without `matchMedia` (SSR, jsdom defaults) the value is always `false`.
+ * The media-query subscription (SSR fallback, listener lifecycle) is delegated
+ * to VueUse's `usePreferredReducedMotion` instead of a hand-written copy.
  */
-const QUERY = "(prefers-reduced-motion: reduce)";
-
-export function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
-  return window.matchMedia(QUERY).matches;
-}
-
-export function useReducedMotion(): Readonly<Ref<boolean>> {
-  const reduced = ref(prefersReducedMotion());
-  let query: MediaQueryList | null = null;
-  const onChange = (event: MediaQueryListEvent) => {
-    reduced.value = event.matches;
-  };
-  onMounted(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    query = window.matchMedia(QUERY);
-    reduced.value = query.matches;
-    query.addEventListener?.("change", onChange);
-  });
-  onBeforeUnmount(() => {
-    query?.removeEventListener?.("change", onChange);
-    query = null;
-  });
-  return readonly(reduced);
+export function useReducedMotion(): ComputedRef<boolean> {
+  const motion = usePreferredReducedMotion();
+  return computed(() => motion.value === "reduce");
 }

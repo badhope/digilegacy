@@ -5,10 +5,12 @@
 //! backup domain key, so swapping the DB or editing the manifest is detected.
 
 use chrono::Utc;
+use data_encoding::HEXLOWER;
 use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::vault::{derive_domain_key, DOMAIN_BACKUP};
@@ -32,12 +34,26 @@ pub struct BackupInfo {
     pub manifest: BackupManifest,
 }
 
+fn hex(bytes: &[u8]) -> String {
+    HEXLOWER.encode(bytes)
+}
+
+/// Hash a file in fixed-size chunks so verifying a multi-hundred-MB database
+/// does not load the whole file into memory.
 fn sha256_file(path: &Path) -> Result<String, String> {
-    let bytes = fs::read(path).map_err(|e| format!("读取备份失败: {e}"))?;
-    Ok(Sha256::digest(&bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect())
+    let mut file = fs::File::open(path).map_err(|e| format!("读取备份失败: {e}"))?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = file
+            .read(&mut buf)
+            .map_err(|e| format!("读取备份失败: {e}"))?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(hex(&hasher.finalize()))
 }
 
 fn canonical(m: &BackupManifest) -> String {
@@ -52,12 +68,7 @@ fn mac_for(m: &BackupManifest, dek: &[u8; 32]) -> Result<String, String> {
     let mut mac =
         HmacSha256::new_from_slice(key.as_ref()).map_err(|_| "HMAC 密钥初始化失败".to_string())?;
     mac.update(canonical(m).as_bytes());
-    Ok(mac
-        .finalize()
-        .into_bytes()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect())
+    Ok(hex(&mac.finalize().into_bytes()))
 }
 
 fn private_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -89,19 +100,24 @@ pub fn create_backup(
     let manifest_path = backup_dir.join(format!("digilegacy-{stamp}.backup.json"));
     fs::create_dir_all(backup_dir).map_err(|e| format!("创建备份目录失败: {e}"))?;
 
-    let bytes = fs::read(db_path).map_err(|e| format!("读取源数据库失败: {e}"))?;
-    private_write(&db_target, &bytes)?;
-    let db_sha256 = Sha256::digest(&bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<String>();
+    // Stream the database through the OS instead of reading it into memory.
+    fs::copy(db_path, &db_target).map_err(|e| format!("写入备份失败: {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&db_target, fs::Permissions::from_mode(0o600));
+    }
+    let db_sha256 = sha256_file(&db_target)?;
+    let size = fs::metadata(&db_target)
+        .map_err(|e| format!("读取备份失败: {e}"))?
+        .len();
 
     let mut manifest = BackupManifest {
         format: 1,
         created_at,
         schema_version,
         db_sha256,
-        size: bytes.len() as u64,
+        size,
         mac: None,
     };
     if let Some(k) = dek {
@@ -139,10 +155,15 @@ pub fn verify_backup(
     }
     if let Some(expected) = &manifest.mac {
         let key = dek.ok_or("该备份需要数据密钥校验，但当前未解锁")?;
-        let actual_mac = mac_for(&manifest, key)?;
-        if &actual_mac != expected {
-            return Err("备份认证标签不匹配，备份可能被篡改".to_string());
-        }
+        let expected = HEXLOWER
+            .decode(expected.trim().as_bytes())
+            .map_err(|_| "备份认证标签格式无效".to_string())?;
+        let domain_key = derive_domain_key(key, DOMAIN_BACKUP)?;
+        let mut mac = HmacSha256::new_from_slice(domain_key.as_ref())
+            .map_err(|_| "HMAC 密钥初始化失败".to_string())?;
+        mac.update(canonical(&manifest).as_bytes());
+        mac.verify_slice(&expected)
+            .map_err(|_| "备份认证标签不匹配，备份可能被篡改".to_string())?;
     }
     Ok(manifest)
 }

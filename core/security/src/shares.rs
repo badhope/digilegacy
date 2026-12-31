@@ -7,7 +7,8 @@
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use blahaj::{Share, Sharks};
-use data_encoding::BASE32_NOPAD;
+use data_encoding::{BASE32_NOPAD, HEXLOWER};
+use html_escape::encode_quoted_attribute as encode_text;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::convert::TryFrom;
@@ -37,7 +38,7 @@ pub struct ShareKit {
 
 pub fn fingerprint_of(key: &[u8; 32]) -> String {
     let digest = Sha256::digest(key);
-    digest[..8].iter().map(|b| format!("{b:02x}")).collect()
+    HEXLOWER.encode(&digest[..8])
 }
 
 fn build_payload(
@@ -195,13 +196,6 @@ pub fn recover_from_shares(
     Ok(key)
 }
 
-fn html_escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
 /// RFC 3339 时间戳在打印版上换成紧凑的 UTC 文本；解析失败则原样输出。
 fn pretty_created_at(raw: &str) -> String {
     chrono::DateTime::parse_from_rfc3339(raw)
@@ -230,7 +224,7 @@ pub fn render_kit_html(meta: &KitMeta, codes: &[String]) -> String {
     let mut all_codes = codes.join("\n");
     all_codes.push('\n');
     let digest = Sha256::digest(all_codes.as_bytes());
-    let kit_checksum: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
+    let kit_checksum = HEXLOWER.encode(&digest[..8]);
     let mut cards = String::new();
     for (idx, code) in codes.iter().enumerate() {
         cards.push_str(&format!(
@@ -250,9 +244,9 @@ pub fn render_kit_html(meta: &KitMeta, codes: &[String]) -> String {
             total = meta.total,
             fp = meta.fingerprint,
             k = meta.threshold,
-            at = pretty_created_at(&meta.created_at),
+            at = encode_text(&pretty_created_at(&meta.created_at)),
             kit_sum = kit_checksum,
-            code = html_escape(code),
+            code = encode_text(code),
             pass_note = passphrase_note,
         ));
     }

@@ -883,10 +883,7 @@ fn safe_url(url: &str) -> Option<&str> {
 }
 
 fn hash(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    data_encoding::HEXLOWER.encode(&Sha256::digest(bytes))
 }
 
 pub fn enqueue(store: &Store, kind: &str, locale: &str) -> Result<String, PlatformError> {

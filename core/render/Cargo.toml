@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+html-escape.workspace = true
 
 [dev-dependencies]
 rand.workspace = true

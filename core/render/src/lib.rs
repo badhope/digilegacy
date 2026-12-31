@@ -11,12 +11,7 @@ pub struct Document {
 }
 
 pub fn escape_html(input: &str) -> String {
-    input
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#39;")
+    html_escape::encode_quoted_attribute(input).into_owned()
 }
 
 /// Render a trusted HTML body inside a minimal printable shell.

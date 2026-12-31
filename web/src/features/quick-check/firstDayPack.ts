@@ -1,14 +1,7 @@
 import type { QuickAnswers, QuickReport } from "./model";
 import { contactLabel, credentialLabel, drillLabel, presenceLabel } from "./model";
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
+import escapeHtml from "escape-html";
 
 function safeFileName(value: string): string {
   return value.replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "family";

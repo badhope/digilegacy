@@ -14,8 +14,9 @@
 //! 此后不再需要全库重加密。
 
 use once_cell::sync::Lazy;
-use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::sync::Mutex;
+use url::{Host, Url};
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::crypto;
@@ -245,22 +246,14 @@ pub struct ResolvedExternalUrl {
 /// connection goes to the addresses that were checked.
 pub fn resolve_external_url(url: &str) -> Result<ResolvedExternalUrl, String> {
     let normalized = validate_external_url(url)?;
-    let lower = normalized.to_ascii_lowercase();
-    let default_port = if lower.starts_with("https://") {
-        443
-    } else {
-        80
-    };
-    let rest = &normalized[normalized
-        .find("://")
-        .map(|i| i + 3)
-        .unwrap_or(normalized.len())..];
-    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let authority = &rest[..authority_end];
-    let (host, port) = host_and_port(authority, default_port)?;
+    let parsed = parse_external_url(&normalized)?;
+    let host = host_text(parsed.host().ok_or_else(|| "链接缺少主机名".to_string())?)?;
+    let port = parsed
+        .port_or_known_default()
+        .ok_or_else(|| "链接端口无效".to_string())?;
     let addrs = resolve_tcp_host(&host, port)?;
     Ok(ResolvedExternalUrl {
-        url: normalized,
+        url: parsed.to_string(),
         host,
         port,
         addrs,
@@ -300,35 +293,41 @@ pub fn resolve_tcp_host(host: &str, port: u16) -> Result<Vec<SocketAddr>, String
     Ok(addrs)
 }
 
-fn host_and_port(authority: &str, default_port: u16) -> Result<(String, u16), String> {
-    if authority.is_empty() {
+/// Parse an absolute external URL with the WHATWG `url` crate instead of
+/// hand-splitting the authority: backslashes, whitespace, userinfo, IDN hosts,
+/// bracketed IPv6 and port edge cases are handled exactly like browsers and
+/// HTTP clients do.
+fn parse_external_url(url: &str) -> Result<Url, String> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return Err("链接为空".to_string());
+    }
+    if trimmed.chars().any(char::is_control) {
+        return Err("链接包含非法字符".to_string());
+    }
+    if trimmed.contains('\\') {
+        return Err("链接包含反斜杠，已拒绝".to_string());
+    }
+    let parsed = Url::parse(trimmed).map_err(|_| "链接格式无效".to_string())?;
+    match parsed.scheme() {
+        "http" | "https" => {}
+        _ => return Err("地址需以 http:// 或 https:// 开头".to_string()),
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("链接不得包含账号信息（@ 前的主机名不是真实访问目标）".to_string());
+    }
+    if parsed.host().is_none() {
         return Err("链接缺少主机名".to_string());
     }
-    if let Some(rest) = authority.strip_prefix('[') {
-        let end = rest
-            .find(']')
-            .ok_or_else(|| "IPv6 主机缺少右括号".to_string())?;
-        let host = rest[..end].to_ascii_lowercase();
-        let port = match &rest[end + 1..] {
-            "" => default_port,
-            value => value
-                .strip_prefix(':')
-                .ok_or_else(|| "链接端口格式无效".to_string())?
-                .parse::<u16>()
-                .map_err(|_| "链接端口无效".to_string())?,
-        };
-        return Ok((host, port));
+    Ok(parsed)
+}
+
+fn host_text<S: AsRef<str>>(host: Host<S>) -> Result<String, String> {
+    match host {
+        Host::Domain(domain) => Ok(domain.as_ref().trim_end_matches('.').to_ascii_lowercase()),
+        Host::Ipv4(ip) => Ok(ip.to_string()),
+        Host::Ipv6(ip) => Ok(ip.to_string()),
     }
-    if let Some((host, raw_port)) = authority.rsplit_once(':') {
-        if raw_port.chars().all(|c| c.is_ascii_digit()) && !raw_port.is_empty() {
-            let port = raw_port
-                .parse::<u16>()
-                .map_err(|_| "链接端口无效".to_string())?;
-            return Ok((host.to_ascii_lowercase(), port));
-        }
-        return Err("链接端口格式无效".to_string());
-    }
-    Ok((authority.to_ascii_lowercase(), default_port))
 }
 
 fn split_socket_address(endpoint: &str) -> Result<(String, u16), String> {
@@ -383,6 +382,36 @@ fn host_allowed_by(host: &str, raw: &str) -> bool {
     })
 }
 
+/// Extract an embedded IPv4 address from the IPv6 forms that dual-stack hosts
+/// still route to IPv4: IPv4-mapped (`::ffff:a.b.c.d`), the deprecated
+/// IPv4-compatible form (`::a.b.c.d`), NAT64 (`64:ff9b::/96`) and 6to4
+/// (`2002::/16`). Without this, `::169.254.169.254` or `64:ff9b::a9fe:a9fe`
+/// would slip past the metadata / private-range guard.
+fn ipv4_from_v6(ip: Ipv6Addr) -> Option<Ipv4Addr> {
+    if let Some(v4) = ip.to_ipv4_mapped() {
+        return Some(v4);
+    }
+    let s = ip.segments();
+    let v4 = |hi: u16, lo: u16| {
+        Ipv4Addr::new(
+            (hi >> 8) as u8,
+            (hi & 0xff) as u8,
+            (lo >> 8) as u8,
+            (lo & 0xff) as u8,
+        )
+    };
+    if s[0..6] == [0, 0, 0, 0, 0, 0] && !(s[6] == 0 && s[7] <= 1) {
+        return Some(v4(s[6], s[7]));
+    }
+    if s[0..6] == [0x0064, 0xff9b, 0, 0, 0, 0] {
+        return Some(v4(s[6], s[7]));
+    }
+    if s[0] == 0x2002 {
+        return Some(v4(s[1], s[2]));
+    }
+    None
+}
+
 fn is_metadata_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => {
@@ -390,7 +419,7 @@ fn is_metadata_ip(ip: IpAddr) -> bool {
             octets == [169, 254, 169, 254] || octets == [100, 100, 100, 200] || ip.is_unspecified()
         }
         IpAddr::V6(ip) => {
-            if let Some(v4) = ip.to_ipv4_mapped() {
+            if let Some(v4) = ipv4_from_v6(ip) {
                 return is_metadata_ip(IpAddr::V4(v4));
             }
             ip.is_unspecified() || ip.segments() == [0xfd00, 0xec2, 0, 0, 0, 0, 0, 0x254]
@@ -408,57 +437,20 @@ fn is_metadata_ip(ip: IpAddr) -> bool {
 /// connecting so a later DNS answer cannot redirect the request to a private
 /// address.
 pub fn validate_external_url(url: &str) -> Result<String, String> {
-    let u = url.trim();
-    if u.is_empty() {
-        return Err("链接为空".to_string());
-    }
-    if u.chars().any(|c| c.is_control()) {
-        return Err("链接包含非法字符".to_string());
-    }
-    let lower = u.to_ascii_lowercase();
-    if !(lower.starts_with("https://") || lower.starts_with("http://")) {
-        return Err("地址需以 http:// 或 https:// 开头".to_string());
-    }
-    let rest = &u[u.find("://").map(|i| i + 3).unwrap_or(u.len())..];
-    if rest.is_empty() || rest.starts_with('/') {
-        return Err("链接缺少主机名".to_string());
-    }
-    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let authority = &rest[..authority_end];
-    if authority.is_empty() {
-        return Err("链接缺少主机名".to_string());
-    }
-    if authority.contains('@') {
-        return Err("链接不得包含账号信息（@ 前的主机名不是真实访问目标）".to_string());
-    }
-    let host = host_from_authority(authority);
-    let host_lower = host.trim_matches(['[', ']']).to_ascii_lowercase();
-    if !host_allowed(host_lower.trim_end_matches('.')) {
+    let parsed = parse_external_url(url)?;
+    let host = host_text(parsed.host().ok_or_else(|| "链接缺少主机名".to_string())?)?;
+    if !host_allowed(&host) {
         return Err("链接主机不在 DIGILEGACY_OUTBOUND_ALLOWLIST 中，已拒绝".to_string());
     }
-    if is_metadata_host(host_lower.trim_end_matches('.')) {
+    if is_metadata_host(&host) {
         return Err("链接指向云元数据地址，已拒绝".to_string());
     }
-    if let Ok(ip) = host_lower.trim_end_matches('.').parse::<IpAddr>() {
+    if let Ok(ip) = host.parse::<IpAddr>() {
         if is_blocked_outbound_ip(ip, allow_private_network()) {
             return Err("链接指向不可信的内网或链路本地地址，已拒绝".to_string());
         }
     }
-    Ok(u.to_string())
-}
-
-fn host_from_authority(authority: &str) -> &str {
-    if authority.starts_with('[') {
-        return authority
-            .find(']')
-            .map(|end| &authority[1..end])
-            .unwrap_or(authority);
-    }
-    authority
-        .rsplit_once(':')
-        .filter(|(_, port)| port.chars().all(|c| c.is_ascii_digit()))
-        .map(|(host, _)| host)
-        .unwrap_or(authority)
+    Ok(url.trim().to_string())
 }
 
 fn allow_private_network() -> bool {
@@ -497,7 +489,8 @@ fn is_blocked_outbound_ip(ip: IpAddr, allow_private: bool) -> bool {
         IpAddr::V4(ip) => {
             let octets = ip.octets();
             let cgnat = octets[0] == 100 && (64..=127).contains(&octets[1]);
-            let reserved = octets[0] == 240
+            let reserved = octets[0] == 0
+                || octets[0] == 240
                 || (octets[0] == 192 && octets[1] == 0 && octets[2] == 0)
                 || (octets[0] == 198 && (octets[1] == 18 || octets[1] == 19));
             ip.is_unspecified()
@@ -509,7 +502,7 @@ fn is_blocked_outbound_ip(ip: IpAddr, allow_private: bool) -> bool {
                 || (ip.is_private() && !allow_private)
         }
         IpAddr::V6(ip) => {
-            if let Some(ipv4) = ip.to_ipv4_mapped() {
+            if let Some(ipv4) = ipv4_from_v6(ip) {
                 return is_blocked_outbound_ip(IpAddr::V4(ipv4), allow_private);
             }
             let first = ip.segments()[0];
@@ -660,6 +653,33 @@ mod tests {
         for reserved in ["100.64.0.1", "192.0.0.1", "198.18.0.1", "240.0.0.1"] {
             assert!(is_blocked_outbound_ip(reserved.parse().unwrap(), false));
         }
+    }
+
+    #[test]
+    fn url_parser_hardening_rejects_browser_confusion_and_embedded_ipv4() {
+        // Backslashes are normalized by browsers (`http://evil.com\\@ok.com`),
+        // spaces in the authority are not a valid host, and bracketed IPv6 must
+        // resolve through the parsed host rather than raw string splitting.
+        for bad in [
+            "http://evil.example.com\\@trusted.example.com/",
+            "http://evil.example.com\\trusted.example.com/",
+            "http://exa mple.com/",
+            "http://[::169.254.169.254]/",
+            "http://[64:ff9b::169.254.169.254]/",
+            "http://[2002:a9fe:a9fe::1]/",
+            "http://[::ffff:100.100.100.200]/",
+            "http://0.1.2.3/",
+        ] {
+            assert!(validate_external_url(bad).is_err(), "必须拒绝: {bad}");
+        }
+        let resolved = resolve_external_url("http://127.0.0.1:8080/health").unwrap();
+        assert_eq!(resolved.host, "127.0.0.1");
+        assert_eq!(resolved.port, 8080);
+        assert_eq!(resolved.url, "http://127.0.0.1:8080/health");
+        assert_eq!(
+            resolve_external_url("https://example.com").unwrap().port,
+            443
+        );
     }
 
     #[test]

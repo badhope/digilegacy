@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Base64 } from "js-base64";
 import { computed, ref } from "vue";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
@@ -44,22 +45,11 @@ function errorText(code: string, fallback: string): string {
 }
 
 function toBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  const chunk = 0x8000;
-  for (let index = 0; index < bytes.length; index += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
-  }
-  return btoa(binary);
+  return Base64.fromUint8Array(new Uint8Array(buffer));
 }
 
 function fromBase64(value: string): Uint8Array {
-  const binary = atob(value);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return bytes;
+  return Base64.toUint8Array(value);
 }
 
 function clearFeedback() {

@@ -75,7 +75,7 @@
 
 1. **不引入 typeshare / specta / utoipa 或任何过程宏生成器**：它们要求「Rust 类型是源」；我方事实源是 `contracts/*.json`（同一份喂 web 的 TS、Rust 生成表、MCP manifest、OpenAPI），换成 Rust-first 会把 Web/MCP 推回「从 Rust 反推 schema」。C-21 只学「消费面必须被校验」与「文档写全鉴权/错误」。
 2. **不从 JSON Schema 生成完整的 `web/src/platform/types.ts`**：1004 行手写类型带领域注释与联合类型，生成器需处理 `oneOf/discriminated union/optional/nullable` 映射与命名策略，改动面大且收益在本批不可验证；记为 §7.3 遗留。
-3. **不加入 VueUse / Pinia / naive-ui / reka-ui / shadcn-vue 依赖**：`web/package.json` 运行时依赖只有 `vue` 与 `vue-router`，JS gzip 预算 248 KB 极紧；只学机制手写 ~60 行的 `useReducedMotion`，不引整个库。
+3. **不加入 VueUse / Pinia / naive-ui / reka-ui / shadcn-vue 依赖**：`web/package.json` 运行时依赖只有 `vue` 与 `vue-router`，JS gzip 预算 248 KB 极紧；只学机制手写 ~60 行的 `useReducedMotion`，不引整个库。**（R8 口径更新：按用户「能找到库替代的直接替代，不要手写」的新指令，已改为直接依赖 `@vueuse/core` 的 `usePreferredReducedMotion` 与 `focus-trap`，原手写实现只留薄封装；预算同步上调，见 `docs/benchmark/R8-full-audit.md`。）**
 4. **不做路由切换的 announcer 实时区域、页面过渡动画、全局 `<Suspense>`**：标题 + 焦点已满足 WCAG 2.4.2/SPA 读屏惯例；常驻 live region 会重复播报，过渡动画在 reduced-motion 下反而要关掉。
 5. **HandoffScene 从 reduced 切回 no-preference 时不热重建 WebGL**：会话中途重新初始化 GPU 上下文风险大，保留静态回退图到下次进入页面；AmbientBackdrop（2D canvas）则是双向热切换。
 6. **不把 `mocks.json` 补到 79/79**：还差 23 条（写命令与敏感命令），fixture 的价值在 Web demo mock 的只读路径；缺的由校验器标「未覆盖」而不是硬编敏感假数据；记 §7.3。

@@ -106,13 +106,9 @@ struct ActiveConfig {
 }
 
 fn active_port(config: &ActiveConfig) -> Option<u16> {
-    config
-        .base_url
-        .trim_end_matches('/')
-        .trim_end_matches("/v1")
-        .rsplit(':')
-        .next()
-        .and_then(|value| value.parse::<u16>().ok())
+    url::Url::parse(config.base_url.trim())
+        .ok()
+        .and_then(|url| url.port())
 }
 
 fn terminate_pid(pid: u32) {
@@ -157,11 +153,7 @@ fn hash_file(path: &Path) -> Result<String, String> {
         }
         hasher.update(&buffer[..read]);
     }
-    Ok(hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{:02x}", byte))
-        .collect())
+    Ok(data_encoding::HEXLOWER.encode(&hasher.finalize()))
 }
 
 pub struct Manager {
@@ -477,6 +469,9 @@ impl Manager {
                 spec.sha256, digest
             ));
         }
+        // Windows refuses to rename over an existing file (e.g. a stale copy
+        // that failed checksum earlier); clear it first.
+        let _ = fs::remove_file(&final_path);
         fs::rename(&part_path, &final_path).map_err(|e| format!("落盘失败: {e}"))?;
         fs::write(self.marker_path(spec), format!("{}\n", spec.sha256))
             .map_err(|e| format!("写入校验标记失败: {e}"))?;

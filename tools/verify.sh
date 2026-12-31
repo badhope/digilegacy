@@ -8,6 +8,10 @@ if [ -f "$HOME/.cargo/env" ]; then
 fi
 
 echo "== contracts =="
+if [ ! -d node_modules/ajv ]; then
+  echo "installing root tool dependencies (Ajv)..."
+  npm ci --no-audit --no-fund
+fi
 node tools/generate.mjs --check
 node tools/arch-check.mjs
 

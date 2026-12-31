@@ -52,7 +52,7 @@ pub struct Store {
 }
 
 fn key_hex(key: &[u8; 32]) -> String {
-    key.iter().map(|b| format!("{b:02x}")).collect()
+    data_encoding::HEXLOWER.encode(key)
 }
 
 /// Must be the first statement after opening a SQLCipher connection.

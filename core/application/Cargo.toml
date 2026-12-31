@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+data-encoding.workspace = true
+mime.workspace = true
+email_address.workspace = true
+html-escape.workspace = true
 serde.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true

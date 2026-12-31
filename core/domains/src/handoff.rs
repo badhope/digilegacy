@@ -68,12 +68,11 @@ pub fn generate_token() -> String {
 }
 
 pub fn hash_token(token: &str) -> String {
-    let digest = Sha256::digest(token.as_bytes());
-    digest.iter().map(|b| format!("{b:02x}")).collect()
+    data_encoding::HEXLOWER.encode(&Sha256::digest(token.as_bytes()))
 }
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    data_encoding::HEXLOWER.encode(bytes)
 }
 
 fn passcode_hash(salt: &str, code: &str) -> String {
@@ -454,8 +453,13 @@ pub fn resolve(store: &Store, token: &str) -> Result<Resolved, DomainError> {
         .map_err(DomainError::from)?;
     if let Some(expires) = expires_at(&created_at, &last_used_at) {
         if Utc::now() > expires {
+            let detail = if last_used_at.is_empty() {
+                format!("自创建起超过 {FIRST_OPEN_WINDOW_DAYS} 天未打开")
+            } else {
+                format!("超过 {ACTIVE_WINDOW_DAYS} 天未访问")
+            };
             return Err(DomainError::NotFound(format!(
-                "领取链接已过期（超过 {ACTIVE_WINDOW_DAYS} 天未打开）。请联系持有人重新确认或由其他家人转达最新链接。"
+                "领取链接已过期（{detail}）。请联系持有人重新确认或由其他家人转达最新链接。"
             )));
         }
     }

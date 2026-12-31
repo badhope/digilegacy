@@ -1,27 +1,26 @@
 #!/usr/bin/env node
 /**
- * Contract fixture gate (R6 · C-21).
+ * Contract fixture gate (R6 · C-21, hardened in R8).
  *
- * The generator makes names, enums and references line up across consumers, but
- * `contracts/mocks.json` is hand-written data: nothing type-checks it. In the
- * Rust-first generators we studied (typeshare / specta / utoipa), the compiler plays
- * that role; in a schema-first repo the equivalent is validating every mock fixture
- * against the command's output schema and validating the schemas themselves.
+ * `contracts/mocks.json` is hand-written data: nothing type-checks it against
+ * `contracts/schemas/*.json`. Earlier versions shipped a small hand-written
+ * subset validator; this now uses Ajv (JSON Schema draft 2020-12) plus
+ * ajv-formats so the full keyword and `format` semantics are enforced.
  *
- * Zero dependencies: implements only the JSON Schema keywords our contracts use:
- *   type, required, properties, additionalProperties (bool | schema), items,
- *   minItems, maxItems, enum, const, minLength, maxLength, pattern, minimum,
- *   maximum, $ref (same-directory file refs, e.g. "asset.output.json").
- * Ignored (documentation / annotation only): $schema, title, description, default, format.
- *
- * Run: node tools/contract-check.mjs
+ * Run: npm ci (repo root, once) && node tools/contract-check.mjs
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const Ajv2020 = require("ajv/dist/2020").default;
+const addFormats = require("ajv-formats").default;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_DIR = "contracts/schemas";
+const SCHEMA_BASE = "https://contracts.digilegacy.invalid/schemas/";
 const failures = [];
 let refCount = 0;
 
@@ -33,144 +32,12 @@ function readJson(rel) {
   return JSON.parse(fs.readFileSync(path.join(ROOT, rel), "utf8"));
 }
 
-function sameValue(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
-function typeMatches(type, value) {
-  switch (type) {
-    case "object":
-      return value !== null && typeof value === "object" && !Array.isArray(value);
-    case "array":
-      return Array.isArray(value);
-    case "string":
-      return typeof value === "string";
-    case "integer":
-      return typeof value === "number" && Number.isInteger(value);
-    case "number":
-      return typeof value === "number" && Number.isFinite(value);
-    case "boolean":
-      return typeof value === "boolean";
-    case "null":
-      return value === null;
-    default:
-      return false;
-  }
-}
-
-function strLength(value) {
-  return [...value].length;
-}
-
 function schemaFiles() {
   return new Set(
     fs
       .readdirSync(path.join(ROOT, SCHEMA_DIR))
       .filter((name) => name.endsWith(".json")),
   );
-}
-
-/**
- * @param {object} schema
- * @param {unknown} value
- * @param {string} where  human path (command name + json pointer-ish)
- * @param {string} file   schema file the node came from (for $ref resolution)
- * @param {Set<string>} files
- * @param {string} at     JSON pointer inside the schema, for error messages
- */
-function validate(schema, value, where, file, files, at) {
-  if (schema === true || schema === null || typeof schema !== "object") return;
-  const here = `${where} @ ${file}#${at}`;
-
-  if (typeof schema.$ref === "string") {
-    refCount += 1;
-    const ref = schema.$ref;
-    if (ref.startsWith("#")) {
-      fail(`${where} @ ${file}#${at}`, `unsupported local $ref: ${ref}`);
-    } else {
-      const [targetFile, pointer] = ref.split("#");
-      if (pointer) fail(`${here}`, `unsupported $ref pointer: ${ref}`);
-      else if (!files.has(targetFile)) fail(`${here}`, `$ref target file missing: ${targetFile}`);
-      else {
-        const target = readJson(path.join(SCHEMA_DIR, targetFile));
-        validate(target, value, where, targetFile, files, "");
-      }
-    }
-  }
-
-  if (schema.type !== undefined) {
-    const types = Array.isArray(schema.type) ? schema.type : [schema.type];
-    if (!types.some((type) => typeMatches(type, value))) {
-      fail(here, `expected ${types.join("|")}, got ${value === null ? "null" : Array.isArray(value) ? "array" : typeof value}`);
-      return;
-    }
-  }
-
-  if (schema.const !== undefined && !sameValue(schema.const, value)) {
-    fail(here, `expected const ${JSON.stringify(schema.const)}, got ${JSON.stringify(value)}`);
-  }
-  if (Array.isArray(schema.enum) && !schema.enum.some((item) => sameValue(item, value))) {
-    fail(here, `value ${JSON.stringify(value)} not in enum [${schema.enum.map((item) => JSON.stringify(item)).join(", ")}]`);
-  }
-
-  if (typeof value === "string") {
-    if (typeof schema.minLength === "number" && strLength(value) < schema.minLength) {
-      fail(here, `string shorter than minLength ${schema.minLength}`);
-    }
-    if (typeof schema.maxLength === "number" && strLength(value) > schema.maxLength) {
-      fail(here, `string longer than maxLength ${schema.maxLength}`);
-    }
-    if (typeof schema.pattern === "string") {
-      let pattern = null;
-      try {
-        pattern = new RegExp(schema.pattern);
-      } catch {
-        fail(`${file}#${at}`, `invalid pattern: ${schema.pattern}`);
-      }
-      if (pattern && !pattern.test(value)) fail(here, `string does not match pattern ${schema.pattern}`);
-    }
-  }
-
-  if (typeof value === "number") {
-    if (typeof schema.minimum === "number" && value < schema.minimum) {
-      fail(here, `${value} < minimum ${schema.minimum}`);
-    }
-    if (typeof schema.maximum === "number" && value > schema.maximum) {
-      fail(here, `${value} > maximum ${schema.maximum}`);
-    }
-  }
-
-  if (Array.isArray(value)) {
-    if (typeof schema.minItems === "number" && value.length < schema.minItems) {
-      fail(here, `array has ${value.length} items, minItems ${schema.minItems}`);
-    }
-    if (typeof schema.maxItems === "number" && value.length > schema.maxItems) {
-      fail(here, `array has ${value.length} items, maxItems ${schema.maxItems}`);
-    }
-    if (schema.items && typeof schema.items === "object") {
-      value.forEach((item, index) => validate(schema.items, item, `${where}[${index}]`, file, files, `${at}/items`));
-    }
-  }
-
-  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-    const properties = schema.properties && typeof schema.properties === "object" ? schema.properties : {};
-    if (Array.isArray(schema.required)) {
-      for (const key of schema.required) {
-        if (!Object.prototype.hasOwnProperty.call(value, key)) {
-          fail(here, `missing required property "${key}"`);
-        }
-      }
-    }
-    for (const [key, item] of Object.entries(value)) {
-      if (Object.prototype.hasOwnProperty.call(properties, key)) {
-        validate(properties[key], item, `${where}.${key}`, file, files, `${at}/properties/${key}`);
-      } else if (schema.additionalProperties === false) {
-        fail(here, `unexpected property "${key}" (additionalProperties: false)`);
-      } else if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
-        validate(schema.additionalProperties, item, `${where}.${key}`, file, files, `${at}/additionalProperties`);
-      }
-    }
-  }
 }
 
 /** Static sanity checks on one schema file: refs exist, required keys are declared, enums/regex compile. */
@@ -245,12 +112,36 @@ function main() {
   const mocks = readJson("contracts/mocks.json");
   const mockData = mocks.data && typeof mocks.data === "object" ? mocks.data : {};
 
+  // 1. Static sanity checks on schema authoring (refs exist, enums/regex compile, ranges sane).
   for (const file of [...files].sort()) {
     const schema = readJson(path.join(SCHEMA_DIR, file));
     checkSchemaFile(file, schema, files);
   }
 
+  // 2. Ajv draft 2020-12: register every schema under an absolute $id so
+  //    same-directory relative $refs ("asset.output.json") resolve.
+  const ajv = new Ajv2020({ strict: false, allErrors: true, validateFormats: true });
+  addFormats(ajv);
+  for (const file of [...files].sort()) {
+    const schema = readJson(path.join(SCHEMA_DIR, file));
+    try {
+      ajv.addSchema({ ...schema, $id: SCHEMA_BASE + file });
+    } catch (error) {
+      fail(`${SCHEMA_DIR}/${file}`, `Ajv addSchema failed: ${error.message}`);
+    }
+  }
+  for (const file of [...files].sort()) {
+    try {
+      const compiled = ajv.getSchema(SCHEMA_BASE + file);
+      if (typeof compiled !== "function") fail(`${SCHEMA_DIR}/${file}`, "Ajv did not compile schema");
+    } catch (error) {
+      fail(`${SCHEMA_DIR}/${file}`, `Ajv compile failed: ${error.message}`);
+    }
+  }
+
+  // 3. Command schemas exist, and mock fixtures conform to their output schema.
   const commandNames = new Set();
+  let conforming = 0;
   for (const command of commands) {
     commandNames.add(command.name);
     for (const field of ["input", "output"]) {
@@ -261,12 +152,39 @@ function main() {
     if (mockData[command.name] === undefined) continue;
     const outputFile = path.basename(command.output || "");
     if (!files.has(outputFile)) continue;
-    const output = readJson(path.join(SCHEMA_DIR, outputFile));
-    validate(output, mockData[command.name], `mocks.${command.name}`, outputFile, files, "");
+    const validate = ajv.getSchema(SCHEMA_BASE + outputFile);
+    if (typeof validate !== "function") {
+      fail(`mocks.${command.name}`, `no compiled schema for ${outputFile}`);
+      continue;
+    }
+    if (validate(mockData[command.name])) {
+      conforming += 1;
+    } else {
+      const details = (validate.errors || [])
+        .map((error) => `${error.instancePath || "/"} ${error.message}`)
+        .join("; ");
+      fail(`mocks.${command.name}`, details || "schema validation failed");
+    }
   }
 
   for (const key of Object.keys(mockData)) {
     if (!commandNames.has(key)) fail(`contracts/mocks.json`, `mock for unknown command: ${key}`);
+  }
+
+  // 4. Reverse self-test: Ajv must actually reject bad payloads (guards against a
+  //    silently disabled/overpermissive validator).
+  try {
+    const probe = ajv.compile({
+      type: "object",
+      required: ["a"],
+      properties: { a: { type: "string", minLength: 2 } },
+      additionalProperties: false,
+    });
+    const invalid = [{ a: "x" }, { a: 1 }, { a: "ok", extra: true }];
+    const rejected = invalid.filter((value) => !probe(value)).length;
+    if (rejected !== invalid.length) fail("contract-check", `reverse self-test: ${rejected}/${invalid.length} rejected`);
+  } catch (error) {
+    fail("contract-check", `reverse self-test failed to compile: ${error.message}`);
   }
 
   const covered = commands.filter((command) => mockData[command.name] !== undefined).length;
@@ -277,7 +195,7 @@ function main() {
   }
   console.log("contract-check: OK");
   console.log(`- schemas validated: ${files.size} (${refCount} $ref resolved)`);
-  console.log(`- mock fixtures: ${covered}/${commands.length} commands covered, ${covered}/${covered} conform to output schemas`);
+  console.log(`- mock fixtures: ${covered}/${commands.length} commands covered, ${conforming}/${covered} conform to output schemas`);
 }
 
 main();

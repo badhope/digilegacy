@@ -15,7 +15,7 @@ fn sql_path(p: &Path) -> String {
 }
 
 fn key_hex(key: &[u8; 32]) -> String {
-    key.iter().map(|b| format!("{b:02x}")).collect()
+    data_encoding::HEXLOWER.encode(key)
 }
 
 /// Export `source` plaintext DB to a new SQLCipher file. No existing target may

@@ -145,10 +145,10 @@ def check_routes(browser, base: str, token: str, results: list[dict], shots_dir:
         ctx.add_init_script(init_script(token))
         page = ctx.new_page()
         errors: list[str] = []
-        page.on("pageerror", lambda err: errors.append(f"pageerror: {err}"))
+        page.on("pageerror", lambda err, bucket=errors: bucket.append(f"pageerror: {err}"))
         page.on(
             "console",
-            lambda msg: errors.append(f"console: {msg.text}")
+            lambda msg, bucket=errors: bucket.append(f"console: {msg.text}")
             if msg.type == "error"
             else None,
         )
@@ -250,7 +250,8 @@ def start_fake_local_model():
 
         def do_POST(self):
             length = int(self.headers.get("Content-Length", "0") or "0")
-            raw = self.rfile.read(length).decode("utf-8", "replace") if length else ""
+            if length:
+                self.rfile.read(length)
             records.append(
                 {
                     "method": "POST",
@@ -312,7 +313,7 @@ def check_local_model(
         ctx.add_init_script(init_script(token))
         page = ctx.new_page()
         errors: list[str] = []
-        page.on("pageerror", lambda err: errors.append(str(err)))
+        page.on("pageerror", lambda err, bucket=errors: bucket.append(str(err)))
         page.goto(base + "/settings/connections", wait_until="networkidle", timeout=30000)
         card = page.locator(".local-service-card")
         card.first.wait_for(timeout=12000)
@@ -387,7 +388,7 @@ def check_mobile_agent(base: str, token: str, chromium: str, result: dict) -> bo
         ctx.add_init_script(init_script(token))
         page = ctx.new_page()
         errors: list[str] = []
-        page.on("pageerror", lambda err: errors.append(str(err)))
+        page.on("pageerror", lambda err, bucket=errors: bucket.append(str(err)))
         page.goto(base + "/overview", wait_until="networkidle", timeout=30000)
         page.wait_for_timeout(500)
         topbar_agent_hidden = not page.locator(".topbar .agent-trigger").is_visible()
@@ -503,7 +504,7 @@ def check_fallbacks(pw, base: str, token: str, result: dict) -> bool:
     ctx.add_init_script(init_script(token))
     page = ctx.new_page()
     errors: list[str] = []
-    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.on("pageerror", lambda err, bucket=errors: bucket.append(str(err)))
     page.goto(base + "/overview", wait_until="networkidle", timeout=30000)
     page.wait_for_timeout(900)
     no_webgl = {
@@ -679,8 +680,7 @@ def main() -> int:
                 executable_path=chromium,
                 args=[
                     "--no-sandbox",
-                    "--use-gl=angle",
-                    "--use-angle=swiftshader",
+                    "--use-gl=swiftshader",
                     "--enable-unsafe-swiftshader",
                     "--ignore-gpu-blocklist",
                 ],

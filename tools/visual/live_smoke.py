@@ -20,7 +20,6 @@ import argparse
 import json
 import os
 import shutil
-import sys
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -137,18 +136,18 @@ def main() -> int:
                 page_errors: list[str] = []
                 api_errors: list[str] = []
 
-                def on_console(message):
+                def on_console(message, console_errors=console_errors):
                     if message.type == "error":
                         # The dev server has no favicon; that is not a page failure.
                         if "Failed to load resource: the server responded with a status of 404" not in message.text:
                             console_errors.append(message.text[:300])
 
-                def on_response(response):
+                def on_response(response, api_errors=api_errors):
                     if "/api/" in response.url and response.status >= 500:
                         api_errors.append(f"{response.status} {response.url.split('://', 1)[-1].split('/', 3)[-1]}")
 
                 page.on("console", on_console)
-                page.on("pageerror", lambda error: page_errors.append(str(error)[:300]))
+                page.on("pageerror", lambda error, bucket=page_errors: bucket.append(str(error)[:300]))
                 page.on("response", on_response)
 
                 page.goto(f"{args.web_url.rstrip('/')}{path}", wait_until="domcontentloaded")

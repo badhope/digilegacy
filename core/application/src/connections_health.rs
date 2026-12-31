@@ -184,11 +184,11 @@ fn host_port(host_env: &str, port_env: &str, default_port: u16) -> Option<String
     let port = env_value(port_env)
         .and_then(|value| value.parse::<u16>().ok())
         .unwrap_or(default_port);
-    Some(if host.contains(':') {
-        host
+    if host.contains(':') && !host.starts_with('[') {
+        Some(format!("[{host}]:{port}"))
     } else {
-        format!("{host}:{port}")
-    })
+        Some(format!("{host}:{port}"))
+    }
 }
 
 /// Resolve the endpoint of an environment-managed channel. Never returns a

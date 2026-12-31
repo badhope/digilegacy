@@ -97,14 +97,17 @@ fn sanitize_mime(raw: &str) -> Result<String, PlatformError> {
     if mime.len() > 100 || !mime.is_ascii() || mime.chars().any(|c| c.is_control() || c == ';') {
         return Err(PlatformError::invalid_args("附件 MIME 类型无效"));
     }
-    Ok(mime.to_string())
+    let parsed: mime::Mime = mime
+        .parse()
+        .map_err(|_| PlatformError::invalid_args("附件 MIME 类型无效"))?;
+    if parsed.type_() == mime::STAR || parsed.subtype() == mime::STAR {
+        return Err(PlatformError::invalid_args("附件 MIME 类型无效"));
+    }
+    Ok(parsed.essence_str().to_string())
 }
 
 fn file_sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    data_encoding::HEXLOWER.encode(&Sha256::digest(bytes))
 }
 
 impl Application {

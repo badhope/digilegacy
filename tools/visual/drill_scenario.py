@@ -10,7 +10,6 @@ import json
 import os
 import urllib.request
 from datetime import datetime, timezone
-from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 CHROMIUM = os.environ.get("CHROMIUM_PATH", "/usr/local/bin/chromium")

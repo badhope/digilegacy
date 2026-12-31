@@ -135,16 +135,10 @@ fn clean_email(value: &str) -> Result<String, DomainError> {
     {
         return Err(DomainError::Invalid("见证人邮箱格式不正确".to_string()));
     }
-    let mut parts = email.split('@');
-    let local = parts.next().unwrap_or_default();
-    let domain = parts.next().unwrap_or_default();
-    if local.is_empty()
-        || domain.is_empty()
-        || !domain.contains('.')
-        || domain.starts_with('.')
-        || domain.ends_with('.')
-        || parts.next().is_some()
-    {
+    let valid = email
+        .parse::<email_address::EmailAddress>()
+        .is_ok_and(|parsed| parsed.domain().contains('.'));
+    if !valid {
         return Err(DomainError::Invalid("见证人邮箱格式不正确".to_string()));
     }
     Ok(email.to_string())

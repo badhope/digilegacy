@@ -1,3 +1,5 @@
+import { Base64 } from "js-base64";
+
 /**
  * Shared browser download helper.
  *
@@ -25,13 +27,7 @@ export function androidDownloadBridge(): AndroidDownloadBridge | null {
 }
 
 export function arrayBufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  const chunk = 0x8000;
-  let binary = "";
-  for (let index = 0; index < bytes.length; index += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
-  }
-  return btoa(binary);
+  return Base64.fromUint8Array(new Uint8Array(buffer));
 }
 
 /** Returns true when the download was handed to the native Android bridge. */

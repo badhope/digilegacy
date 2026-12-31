@@ -14,14 +14,9 @@ const PROVENANCE_ZH: Record<string, string> = {
   disputed: "有争议，先打官方客服",
 };
 
-export function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
+import escapeHtml from "escape-html";
+
+export { escapeHtml };
 
 function safeUrl(value: string): string {
   const trimmed = value.trim();

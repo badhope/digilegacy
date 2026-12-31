@@ -492,26 +492,45 @@ impl SmtpTarget {
         {
             return Err("SMTP 地址不合法".to_string());
         }
-        let (scheme, rest) = match raw.find("://") {
-            Some(index) => (raw[..index].to_ascii_lowercase(), &raw[index + 3..]),
-            None => ("".to_string(), raw),
+        let has_scheme = raw.contains("://");
+        let candidate = if has_scheme {
+            raw.to_string()
+        } else {
+            format!("smtp://{raw}")
         };
-        if !matches!(scheme.as_str(), "" | "smtp" | "smtps") {
+        let parsed = url::Url::parse(&candidate).map_err(|_| "SMTP 地址不合法".to_string())?;
+        let known_scheme = parsed.scheme();
+        if has_scheme && !matches!(known_scheme, "smtp" | "smtps") {
             return Err("SMTP 仅支持 smtp:// 或 smtps://".to_string());
         }
-        let (host, port) = split_host_port(
-            rest,
-            if scheme == "smtps" {
-                465
-            } else if scheme == "smtp" {
-                587
-            } else {
-                25
-            },
-        )?;
-        if host.is_empty() {
-            return Err("SMTP 地址缺少主机".to_string());
+        if !parsed.username().is_empty() || parsed.password().is_some() {
+            return Err("SMTP 地址不要包含账号密码，请在凭据中单独填写".to_string());
         }
+        if parsed.query().is_some()
+            || parsed.fragment().is_some()
+            || !matches!(parsed.path(), "" | "/")
+        {
+            return Err("SMTP 地址不合法".to_string());
+        }
+        let host = match parsed.host() {
+            Some(url::Host::Domain(domain)) => domain.to_string(),
+            Some(url::Host::Ipv4(ip)) => ip.to_string(),
+            Some(url::Host::Ipv6(ip)) => ip.to_string(),
+            None => return Err("SMTP 地址缺少主机".to_string()),
+        };
+        let scheme = if has_scheme {
+            known_scheme.to_string()
+        } else {
+            String::new()
+        };
+        let default_port = if scheme == "smtps" {
+            465
+        } else if scheme == "smtp" {
+            587
+        } else {
+            25
+        };
+        let port = parsed.port().unwrap_or(default_port);
         let security = security
             .map(|value| value.trim().to_ascii_lowercase())
             .filter(|value| !value.is_empty())
@@ -555,80 +574,12 @@ impl SmtpTarget {
     }
 }
 
-fn split_host_port(value: &str, default_port: u16) -> Result<(String, u16), String> {
-    if let Some(rest) = value.strip_prefix('[') {
-        let (host, tail) = rest
-            .split_once(']')
-            .ok_or_else(|| "SMTP IPv6 地址缺少 ]".to_string())?;
-        let port = tail
-            .strip_prefix(':')
-            .and_then(|value| value.parse::<u16>().ok())
-            .unwrap_or(default_port);
-        return Ok((host.to_string(), port));
-    }
-    if let Some((host, port)) = value.rsplit_once(':') {
-        if !host.is_empty() && port.chars().all(|c| c.is_ascii_digit()) {
-            return Ok((
-                host.to_string(),
-                port.parse::<u16>()
-                    .map_err(|_| "SMTP 端口不合法".to_string())?,
-            ));
-        }
-    }
-    Ok((value.to_string(), default_port))
-}
-
-fn build_tls_config(
-    roots: rustls::RootCertStore,
-) -> Result<std::sync::Arc<rustls::ClientConfig>, String> {
-    let provider = rustls::crypto::ring::default_provider();
-    let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(provider))
-        .with_safe_default_protocol_versions()
-        .map_err(|error| format!("初始化 TLS 失败: {error}"))?
-        .with_root_certificates(roots)
-        .with_no_client_auth();
-    Ok(std::sync::Arc::new(config))
-}
-
-fn tls_client_config(
-    extra_roots: &[CertificateDer<'static>],
-) -> Result<std::sync::Arc<rustls::ClientConfig>, String> {
-    if !extra_roots.is_empty() {
-        let mut roots = rustls::RootCertStore::empty();
-        roots.add_parsable_certificates(extra_roots.iter().cloned());
-        return build_tls_config(roots);
-    }
-    static CONFIG: std::sync::OnceLock<std::sync::Arc<rustls::ClientConfig>> =
-        std::sync::OnceLock::new();
-    if let Some(config) = CONFIG.get() {
-        return Ok(config.clone());
-    }
-    let loaded = rustls_native_certs::load_native_certs();
-    let mut roots = rustls::RootCertStore::empty();
-    roots.add_parsable_certificates(loaded.certs);
-    if roots.is_empty() {
-        return Err("没有可用的系统 CA 证书".to_string());
-    }
-    let config = build_tls_config(roots)?;
-    let _ = CONFIG.set(config.clone());
-    Ok(config)
-}
-
-fn tls_stream(
-    tcp: std::net::TcpStream,
-    host: &str,
-    extra_roots: &[CertificateDer<'static>],
-) -> Result<rustls::StreamOwned<rustls::ClientConnection, std::net::TcpStream>, String> {
-    let server_name = rustls::pki_types::ServerName::try_from(host.to_string())
-        .map_err(|_| "SMTP 主机名不合法".to_string())?;
-    let connection = rustls::ClientConnection::new(tls_client_config(extra_roots)?, server_name)
-        .map_err(|error| format!("建立 TLS 连接失败: {error}"))?;
-    Ok(rustls::StreamOwned::new(connection, tcp))
-}
-
+#[cfg(test)]
 trait ReadWrite: std::io::Read + std::io::Write {}
+#[cfg(test)]
 impl<T: std::io::Read + std::io::Write> ReadWrite for T {}
 
+#[cfg(test)]
 fn read_line(stream: &mut dyn ReadWrite) -> Result<String, String> {
     let mut bytes = Vec::new();
     for _ in 0..8192 {
@@ -648,143 +599,22 @@ fn read_line(stream: &mut dyn ReadWrite) -> Result<String, String> {
     Err("SMTP 响应过长".to_string())
 }
 
-fn read_response(stream: &mut dyn ReadWrite) -> Result<(u16, String), String> {
-    let mut text = String::new();
-    for _ in 0..100 {
-        let line = read_line(stream)?;
-        if line.len() < 3 {
-            return Err("SMTP 响应格式错误".to_string());
-        }
-        let code = line[..3]
-            .parse::<u16>()
-            .map_err(|_| "SMTP 响应码不合法".to_string())?;
-        if !text.is_empty() {
-            text.push('\n');
-        }
-        if line.len() > 3 {
-            text.push_str(line[3..].trim_start_matches([' ', '-']));
-        }
-        if line.as_bytes().get(3) != Some(&b'-') {
-            return Ok((code, text));
-        }
-    }
-    Err("SMTP 响应行过多".to_string())
-}
-
-fn expect(stream: &mut dyn ReadWrite, codes: &[u16]) -> Result<String, String> {
-    let (code, text) = read_response(stream)?;
-    if codes.contains(&code) {
-        Ok(text)
-    } else {
-        Err(format!(
-            "SMTP {code}: {}",
-            text.chars().take(300).collect::<String>()
-        ))
-    }
-}
-
-fn smtp_command(
-    stream: &mut dyn ReadWrite,
-    command: &str,
-    codes: &[u16],
-) -> Result<String, String> {
-    stream
-        .write_all(command.as_bytes())
-        .and_then(|_| stream.write_all(b"\r\n"))
-        .and_then(|_| stream.flush())
-        .map_err(|error| format!("写入 SMTP 命令失败: {error}"))?;
-    expect(stream, codes)
-}
-
-fn greet(stream: &mut dyn ReadWrite) -> Result<(), String> {
-    expect(stream, &[220])?;
-    Ok(())
-}
-
-fn auth_and_send(
-    stream: &mut dyn ReadWrite,
-    target: &SmtpTarget,
-    to: &str,
-    subject: &str,
-    body: &str,
-) -> Result<(), String> {
-    if to.contains('\n')
-        || to.contains('\r')
-        || !to.contains('@')
-        || to.chars().any(char::is_whitespace)
-    {
-        return Err("收件人不是有效邮箱地址".to_string());
-    }
-    // EHLO again after STARTTLS, per RFC 3207.
-    smtp_command(stream, &format!("EHLO {}", target.host), &[250])?;
-    if let (Some(username), Some(password)) =
-        (target.username.as_deref(), target.password.as_deref())
-    {
-        let payload = format!("\0{}\0{}", username, password);
-        let encoded = base64::Engine::encode(
-            &base64::engine::general_purpose::STANDARD,
-            payload.as_bytes(),
-        );
-        let (code, text) = {
-            stream
-                .write_all(format!("AUTH PLAIN {encoded}\r\n").as_bytes())
-                .and_then(|_| stream.flush())
-                .map_err(|error| format!("写入 SMTP AUTH 失败: {error}"))?;
-            read_response(stream)?
-        };
-        if !matches!(code, 235 | 503) {
-            return Err(format!(
-                "SMTP 认证失败 {code}: {}",
-                text.chars().take(200).collect::<String>()
-            ));
-        }
-    }
-    let from = if target.from.contains('@') {
-        target.from.clone()
-    } else {
-        format!("digilegacy@{}", target.host)
-    };
-    smtp_command(stream, &format!("MAIL FROM:<{from}>"), &[250])?;
-    smtp_command(stream, &format!("RCPT TO:<{to}>"), &[250, 251])?;
-    smtp_command(stream, "DATA", &[354])?;
-
-    let encoded_subject = base64::Engine::encode(
-        &base64::engine::general_purpose::STANDARD,
-        subject.as_bytes(),
-    );
-    let message = format!(
-        "From: {from}\r\nTo: {to}\r\nSubject: =?UTF-8?B?{encoded_subject}?=\r\nDate: {}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n",
-        chrono::Utc::now().to_rfc2822()
-    );
-    stream
-        .write_all(message.as_bytes())
-        .map_err(|error| format!("写入邮件头失败: {error}"))?;
-    for line in body.replace("\r\n", "\n").split('\n') {
-        let line = if line.starts_with('.') {
-            format!(".{line}")
-        } else {
-            line.to_string()
-        };
-        stream
-            .write_all(line.as_bytes())
-            .and_then(|_| stream.write_all(b"\r\n"))
-            .map_err(|error| format!("写入邮件正文失败: {error}"))?;
-    }
-    stream
-        .write_all(b".\r\n")
-        .and_then(|_| stream.flush())
-        .map_err(|error| format!("提交邮件正文失败: {error}"))?;
-    expect(stream, &[250])?;
-    let _ = smtp_command(stream, "QUIT", &[221]);
-    Ok(())
-}
-
-/// Send one UTF-8 text email through SMTP. Supports implicit TLS, STARTTLS,
-/// plaintext, and AUTH PLAIN. Never logs or returns the password.
+/// Send a plain-text notification through `lettre` (SMTP transport, STARTTLS,
+/// AUTH PLAIN/LOGIN and MIME header encoding are handled by the library).
+///
+/// The TCP connection is still pinned to the addresses validated by
+/// `resolve_tcp_host` (SSRF / DNS-rebinding guard), while TLS verification and
+/// SNI use the configured hostname via `TlsParameters`.
 pub fn send_smtp(target: &SmtpTarget, to: &str, subject: &str, body: &str) -> Result<(), String> {
     send_smtp_inner(target, to, subject, body, &[])
 }
 
+/// Send a plain-text notification through `lettre` (SMTP transport, STARTTLS,
+/// AUTH PLAIN/LOGIN and MIME header encoding are handled by the library).
+///
+/// The TCP connection is still pinned to the addresses validated by
+/// `resolve_tcp_host` (SSRF / DNS-rebinding guard), while TLS verification and
+/// SNI use the configured hostname via `TlsParameters`.
 fn send_smtp_inner(
     target: &SmtpTarget,
     to: &str,
@@ -792,37 +622,82 @@ fn send_smtp_inner(
     body: &str,
     extra_roots: &[CertificateDer<'static>],
 ) -> Result<(), String> {
+    use lettre::message::header::ContentType;
+    use lettre::message::Mailbox;
+    use lettre::transport::smtp::authentication::Credentials;
+    use lettre::transport::smtp::client::{Certificate, Tls, TlsParameters};
+    use lettre::{Message, SmtpTransport, Transport};
+
+    if to.contains('\n')
+        || to.contains('\r')
+        || !to.contains('@')
+        || to.chars().any(char::is_whitespace)
+    {
+        return Err("收件人不是有效邮箱地址".to_string());
+    }
+    if subject.chars().any(char::is_control) {
+        return Err("邮件主题包含非法字符".to_string());
+    }
+    let from = target
+        .from
+        .parse::<Mailbox>()
+        .map_err(|error| format!("发件人地址无效: {error}"))?;
+    let to = to
+        .parse::<Mailbox>()
+        .map_err(|error| format!("收件人地址无效: {error}"))?;
+    let message = Message::builder()
+        .from(from)
+        .to(to)
+        .subject(subject.to_string())
+        .date_now()
+        .header(ContentType::TEXT_PLAIN)
+        .body(body.to_string())
+        .map_err(|error| format!("构造邮件失败: {error}"))?;
+
+    let tls_parameters = if target.tls || target.starttls {
+        let mut builder = TlsParameters::builder(target.host.clone());
+        for cert in extra_roots {
+            let cert = Certificate::from_der(cert.as_ref().to_vec())
+                .map_err(|error| format!("加载 SMTP 根证书失败: {error}"))?;
+            builder = builder.add_root_certificate(cert);
+        }
+        Some(
+            builder
+                .build()
+                .map_err(|error| format!("初始化 SMTP TLS 失败: {error}"))?,
+        )
+    } else {
+        None
+    };
+
+    let hello_name = match target.host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => lettre::transport::smtp::extension::ClientId::Ipv4(ip),
+        Ok(std::net::IpAddr::V6(ip)) => lettre::transport::smtp::extension::ClientId::Ipv6(ip),
+        Err(_) => lettre::transport::smtp::extension::ClientId::Domain(target.host.clone()),
+    };
+
     let addrs = resolve_tcp_host(&target.host, target.port)?;
     let mut last_error = String::from("连接失败");
-    let mut connected = None;
     for addr in addrs {
-        match std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(10)) {
-            Ok(stream) => {
-                connected = Some(stream);
-                break;
-            }
-            Err(error) => last_error = error.to_string(),
+        let mut builder = SmtpTransport::builder_dangerous(addr.ip().to_string())
+            .port(target.port)
+            .hello_name(hello_name.clone())
+            .timeout(Some(std::time::Duration::from_secs(15)));
+        builder = match (&tls_parameters, target.tls, target.starttls) {
+            (Some(params), true, _) => builder.tls(Tls::Wrapper(params.clone())),
+            (Some(params), false, true) => builder.tls(Tls::Required(params.clone())),
+            _ => builder.tls(Tls::None),
+        };
+        if let (Some(username), Some(password)) = (&target.username, &target.password) {
+            builder = builder.credentials(Credentials::new(username.clone(), password.clone()));
+        }
+        let mailer = builder.build();
+        match mailer.send(&message) {
+            Ok(_) => return Ok(()),
+            Err(error) => last_error = format!("SMTP 发送失败: {error}"),
         }
     }
-    let mut tcp = connected.ok_or_else(|| format!("连接 SMTP 失败: {last_error}"))?;
-    tcp.set_read_timeout(Some(std::time::Duration::from_secs(10)))
-        .map_err(|error| format!("设置 SMTP 读超时失败: {error}"))?;
-    tcp.set_write_timeout(Some(std::time::Duration::from_secs(10)))
-        .map_err(|error| format!("设置 SMTP 写超时失败: {error}"))?;
-    if target.tls {
-        let mut stream = tls_stream(tcp, &target.host, extra_roots)?;
-        greet(&mut stream)?;
-        return auth_and_send(&mut stream, target, to, subject, body);
-    }
-    if target.starttls {
-        greet(&mut tcp)?;
-        smtp_command(&mut tcp, &format!("EHLO {}", target.host), &[250])?;
-        smtp_command(&mut tcp, "STARTTLS", &[220])?;
-        let mut stream = tls_stream(tcp, &target.host, extra_roots)?;
-        return auth_and_send(&mut stream, target, to, subject, body);
-    }
-    greet(&mut tcp)?;
-    auth_and_send(&mut tcp, target, to, subject, body)
+    Err(last_error)
 }
 
 #[cfg(test)]
@@ -888,7 +763,10 @@ mod tests {
             }
             let command = line.trim_end().to_ascii_uppercase();
             if command.starts_with("EHLO") {
-                reply(stream, "250-localhost\r\n250-8BITMIME\r\n250 OK\r\n");
+                reply(
+                    stream,
+                    "250-localhost\r\n250-8BITMIME\r\n250-STARTTLS\r\n250-AUTH PLAIN LOGIN\r\n250 OK\r\n",
+                );
             } else if command.starts_with("MAIL") || command.starts_with("RCPT") {
                 reply(stream, "250 OK\r\n");
             } else if command == "DATA" {
@@ -995,7 +873,48 @@ mod tests {
         .unwrap();
         let body = worker.join().unwrap();
         assert!(body.contains("heir@example.com"));
-        assert!(body.contains("Content-Type: text/plain; charset=UTF-8"));
+        assert!(body
+            .to_ascii_lowercase()
+            .contains("content-type: text/plain; charset=utf-8"));
+    }
+
+    #[cfg(test)]
+    fn decoded_mail_text(raw: &str) -> String {
+        let (headers, body) = raw.split_once("\n\n").unwrap_or(("", raw));
+        let lower = headers.to_ascii_lowercase();
+        if lower.contains("content-transfer-encoding: base64") {
+            use base64::Engine;
+            let compact: String = body.chars().filter(|c| !c.is_whitespace()).collect();
+            base64::engine::general_purpose::STANDARD
+                .decode(compact)
+                .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+                .unwrap_or_else(|_| body.to_string())
+        } else if lower.contains("content-transfer-encoding: quoted-printable") {
+            let bytes = body.as_bytes();
+            let mut out = Vec::new();
+            let mut i = 0;
+            while i < bytes.len() {
+                if bytes[i] == b'=' {
+                    if bytes.get(i + 1) == Some(&b'\n') {
+                        i += 2;
+                        continue;
+                    }
+                    if let (Some(hi), Some(lo)) = (
+                        (bytes.get(i + 1).copied().unwrap_or(b' ') as char).to_digit(16),
+                        (bytes.get(i + 2).copied().unwrap_or(b' ') as char).to_digit(16),
+                    ) {
+                        out.push(((hi << 4) | lo) as u8);
+                        i += 3;
+                        continue;
+                    }
+                }
+                out.push(bytes[i]);
+                i += 1;
+            }
+            String::from_utf8_lossy(&out).into_owned()
+        } else {
+            body.to_string()
+        }
     }
 
     #[test]
@@ -1033,8 +952,10 @@ mod tests {
         .unwrap();
         let body = worker.join().unwrap();
         assert!(body.contains("To: heir@example.com"));
-        assert!(body.contains("Content-Type: text/plain; charset=UTF-8"));
-        assert!(body.contains("请查收这份执行清单。"));
+        assert!(body
+            .to_ascii_lowercase()
+            .contains("content-type: text/plain; charset=utf-8"));
+        assert!(decoded_mail_text(&body).contains("请查收这份执行清单。"));
     }
 
     #[test]
@@ -1069,8 +990,10 @@ mod tests {
         .unwrap();
         let body = worker.join().unwrap();
         assert!(body.contains("To: heir@example.com"));
-        assert!(body.contains("Content-Type: text/plain; charset=UTF-8"));
-        assert!(body.contains("请查收这份执行清单。"));
+        assert!(body
+            .to_ascii_lowercase()
+            .contains("content-type: text/plain; charset=utf-8"));
+        assert!(decoded_mail_text(&body).contains("请查收这份执行清单。"));
     }
 
     #[test]
@@ -1183,11 +1106,9 @@ fn decode_hex(value: &str) -> Option<Vec<u8>> {
     if !value.len().is_multiple_of(2) {
         return None;
     }
-    let mut bytes = Vec::with_capacity(value.len() / 2);
-    for index in (0..value.len()).step_by(2) {
-        bytes.push(u8::from_str_radix(&value[index..index + 2], 16).ok()?);
-    }
-    Some(bytes)
+    data_encoding::HEXLOWER_PERMISSIVE
+        .decode(value.as_bytes())
+        .ok()
 }
 
 /// Verify `x-digilegacy-signature: sha256=<hex>` (or bare hex) over the raw

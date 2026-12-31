@@ -1,49 +1,12 @@
-import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from "vue";
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-export function focusableElements(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (element) => element.getAttribute("aria-hidden") !== "true",
-  );
-}
-
-export function trapTabKey(event: KeyboardEvent, root: HTMLElement | null): boolean {
-  if (!root || event.key !== "Tab") return false;
-  const items = focusableElements(root);
-  if (!items.length) {
-    event.preventDefault();
-    root.focus();
-    return true;
-  }
-  const active = document.activeElement;
-  if (!root.contains(active)) {
-    event.preventDefault();
-    (event.shiftKey ? items[items.length - 1] : items[0]).focus();
-    return true;
-  }
-  if (active === root) {
-    event.preventDefault();
-    (event.shiftKey ? items[items.length - 1] : items[0]).focus();
-    return true;
-  }
-  if (event.shiftKey && active === items[0]) {
-    event.preventDefault();
-    items[items.length - 1].focus();
-    return true;
-  }
-  if (!event.shiftKey && active === items[items.length - 1]) {
-    event.preventDefault();
-    items[0].focus();
-    return true;
-  }
-  return false;
-}
+import { createFocusTrap, type FocusTrap } from "focus-trap";
+import { nextTick, onBeforeUnmount, watch, type Ref } from "vue";
 
 /**
  * Keep keyboard focus inside a modal and return it to the opener on close.
- * Components still own Escape handling because not every layer is dismissible.
+ *
+ * Tab cycling, initial focus, fallback focus and listener cleanup are delegated
+ * to the `focus-trap` library. Components still own Escape handling because not
+ * every layer is dismissible.
  */
 export function useDialogFocus(
   open: Ref<boolean>,
@@ -51,35 +14,73 @@ export function useDialogFocus(
   initial: "panel" | "first" = "panel",
   restoreFocus: Ref<boolean> | boolean = true,
 ): void {
+  let trap: FocusTrap | null = null;
   let previous: HTMLElement | null = null;
+  let generation = 0;
 
-  function onKeydown(event: KeyboardEvent) {
-    if (open.value) trapTabKey(event, panel.value);
+  async function activate(): Promise<void> {
+    const current = ++generation;
+    await nextTick();
+    if (current !== generation || !open.value) return;
+    const root = panel.value;
+    if (!root) return;
+    previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    trap = createFocusTrap(root, {
+      escapeDeactivates: false,
+      delayInitialFocus: false,
+      clickOutsideDeactivates: false,
+      returnFocusOnDeactivate: false,
+      fallbackFocus: () => root,
+      initialFocus: () => {
+        if (initial === "first") {
+          const first = root.querySelector<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          );
+          if (first) return first;
+        }
+        return root;
+      },
+    });
+    try {
+      trap.activate();
+    } catch {
+      trap = null;
+    }
+  }
+
+  function shouldRestoreFocus(): boolean {
+    return typeof restoreFocus === "boolean" ? restoreFocus : restoreFocus.value;
+  }
+
+  function restorePrevious(): void {
+    const target = previous;
+    previous = null;
+    if (shouldRestoreFocus() && target?.isConnected) target.focus();
+  }
+
+  async function deactivate(): Promise<void> {
+    generation += 1;
+    trap?.deactivate();
+    trap = null;
+    await nextTick();
+    restorePrevious();
   }
 
   watch(
     open,
-    async (value) => {
-      if (value) {
-        previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        await nextTick();
-        const root = panel.value;
-        if (!root) return;
-        if (initial === "first") {
-          (focusableElements(root)[0] ?? root).focus();
-        } else {
-          root.focus();
-        }
-      } else {
-        await nextTick();
-        const shouldRestore = typeof restoreFocus === "boolean" ? restoreFocus : restoreFocus.value;
-        if (shouldRestore && previous?.isConnected) previous.focus();
-        previous = null;
-      }
+    (value) => {
+      if (value) void activate();
+      else void deactivate();
     },
     { immediate: true },
   );
 
-  onMounted(() => window.addEventListener("keydown", onKeydown));
-  onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
+  onBeforeUnmount(() => {
+    generation += 1;
+    trap?.deactivate();
+    trap = null;
+    // Layers rendered with `v-if` disappear before the `open` watcher runs,
+    // so unmount is the last chance to hand focus back to the opener.
+    restorePrevious();
+  });
 }
