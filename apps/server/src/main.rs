@@ -207,6 +207,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/commands", get(commands))
         .route("/api/v1/overview", get(overview))
         .route("/api/v1/audit", get(audit_list))
+        .route("/api/v1/audit/verify", post(audit_verify))
+        .route("/api/v1/audit/reanchor", post(audit_reanchor))
         .route("/api/v1/assets", get(assets_list).post(assets_create))
         .route("/api/v1/assets/discover", get(assets_discover))
         .route("/api/v1/assets/bulk", post(assets_bulk_create))
@@ -268,6 +270,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/claim", get(claim_get))
         .route("/api/v1/claim/tasks/{id}", patch(claim_update))
         .route("/verify/{token}", get(verify_get).post(verify_submit))
+        .route(
+            "/checkin/{token}",
+            get(checkin_link_get).post(checkin_link_post),
+        )
         .route("/api/v1/checkup", get(handoff_checkup))
         .route("/api/v1/demo", get(demo_status))
         .route("/api/v1/demo/load", post(demo_load))
@@ -286,6 +292,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/security/init", post(security_init))
         .route("/api/v1/security/unlock", post(security_unlock))
         .route("/api/v1/security/recover", post(security_recover))
+        .route("/api/v1/security/shares", post(security_shares_create))
+        .route(
+            "/api/v1/security/shares/recover",
+            post(security_shares_recover),
+        )
         .route("/api/v1/security/lock", post(security_lock))
         .route(
             "/api/v1/checkpoints",
@@ -293,6 +304,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/v1/checkpoints/import", post(checkpoint_import))
         .route("/api/v1/checkpoints/{id}/verify", post(checkpoint_verify))
+        .route("/api/v1/checkpoints/{id}/drill", post(checkpoint_drill))
         .route("/api/v1/checkpoints/{id}/restore", post(checkpoint_restore))
         .route(
             "/api/v1/checkpoints/{id}/download",
@@ -370,6 +382,14 @@ async fn audit_list(
     Query(input): Query<audit::ListInput>,
 ) -> impl IntoResponse {
     dispatch(&state, "audit.list", json!(input), None)
+}
+
+async fn audit_verify(State(state): State<AppState>) -> impl IntoResponse {
+    dispatch(&state, "audit.verify", json!({}), None)
+}
+
+async fn audit_reanchor(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
+    dispatch(&state, "audit.reanchor", json!({}), Some(&headers))
 }
 
 async fn invoke(
@@ -1056,6 +1076,81 @@ async fn verify_submit(
     }
 }
 
+/// 邮件签到链接页：GET 只渲染确认按钮，不改变任何状态；POST 才执行签到，
+/// 因此邮件安全扫描器的链接预取不会误触发签到（对标 lastsignal 的
+/// GET 确认页 + POST 完成两步流程）。
+fn checkin_page(title: &str, message: &str, token: Option<&str>) -> String {
+    let form = match token {
+        Some(token) => format!(
+            "<form method=\"post\" action=\"/checkin/{token}\" class=\"actions\"><button type=\"submit\" class=\"primary\">我一切安好，确认签到</button></form>",
+            token = escape_family_text(token)
+        ),
+        None => String::new(),
+    };
+    let note = if token.is_some() {
+        "打开本页不会自动签到，必须点击按钮才算完成。签到链接只能使用一次；任何一次签到或新的提醒都会让旧链接失效。本页不展示资产、密码或继承人信息。"
+    } else {
+        "本页不展示资产、密码或继承人信息。"
+    };
+    format!(
+        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"referrer\" content=\"no-referrer\"><title>{title}</title><style>body{{margin:0;background:#f2f4f1;color:#182330;font-family:'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;line-height:1.8}}.box{{max-width:600px;margin:10vh auto 0;padding:0 20px}}h1{{font-size:26px;font-weight:800;letter-spacing:-.03em;margin:0 0 10px}}.eyebrow{{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#5a6775}}p{{margin:0 0 12px;color:#344054}}.actions{{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}}button{{min-height:44px;padding:0 18px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}}.primary{{border:1px solid #24415f;background:#24415f;color:#fff}}.note{{margin-top:14px;font-size:13px;color:#5a6775}}</style></head><body><main class=\"box\"><p class=\"eyebrow\">DigiLegacy · 签到确认</p><h1>{title}</h1><p>{message}</p>{form}<p class=\"note\">{note}</p></main></body></html>",
+        title = escape_family_text(title),
+        message = escape_family_text(message),
+        note = note,
+    )
+}
+
+async fn checkin_link_get(State(state): State<AppState>, Path(token): Path<String>) -> Response {
+    let valid = state
+        .app
+        .checkin_link_state(&token)
+        .map(|value| value["valid"].as_bool().unwrap_or(false))
+        .unwrap_or(false);
+    if valid {
+        family_html_response(
+            StatusCode::OK,
+            checkin_page(
+                "确认签到",
+                "点击下方按钮完成签到。签到会重置触发计时，并撤回等待中的交接流程。",
+                Some(&token),
+            ),
+        )
+    } else {
+        family_html_response(
+            StatusCode::GONE,
+            checkin_page(
+                "签到链接已失效",
+                "这个签到链接已被使用、被新的提醒替换，或从未存在。请登录控制台完成签到。",
+                None,
+            ),
+        )
+    }
+}
+
+async fn checkin_link_post(State(state): State<AppState>, Path(token): Path<String>) -> Response {
+    match state.app.checkin_via_token(&token) {
+        Ok(result) => {
+            let next: String = result["nextCheckAt"]
+                .as_str()
+                .unwrap_or("")
+                .chars()
+                .take(10)
+                .collect();
+            let message = if next.is_empty() {
+                "签到成功，触发计时已重置，等待中的交接流程已一并撤回。".to_string()
+            } else {
+                format!("签到成功，触发计时已重置。下一次签到日期：{next}。等待中的交接流程已一并撤回。")
+            };
+            family_html_response(StatusCode::OK, checkin_page("已确认签到", &message, None))
+        }
+        Err(error) => {
+            let status = StatusCode::from_u16(error.http_status)
+                .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+            family_html_response(status, checkin_page("签到未完成", &error.message, None))
+        }
+    }
+}
+
 fn family_message_response(error: &PlatformError) -> Response {
     let status =
         StatusCode::from_u16(error.http_status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
@@ -1280,6 +1375,18 @@ async fn checkpoint_verify(
     )
 }
 
+async fn checkpoint_drill(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    dispatch(
+        &state,
+        "security.checkpoint.drill",
+        json!({ "id": id }),
+        None,
+    )
+}
+
 async fn checkpoint_restore(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -1329,6 +1436,21 @@ async fn security_recover(
     Json(input): Json<Value>,
 ) -> impl IntoResponse {
     dispatch(&state, "security.recover", input, None)
+}
+
+async fn security_shares_create(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<Value>,
+) -> impl IntoResponse {
+    dispatch(&state, "security.shares.create", input, Some(&headers))
+}
+
+async fn security_shares_recover(
+    State(state): State<AppState>,
+    Json(input): Json<Value>,
+) -> impl IntoResponse {
+    dispatch(&state, "security.shares.recover", input, None)
 }
 
 async fn security_lock(State(state): State<AppState>) -> impl IntoResponse {
@@ -1580,6 +1702,10 @@ async fn static_web_or_not_found(
         || path == "/api"
         || path.starts_with("/family/")
         || path == "/family"
+        || path.starts_with("/checkin/")
+        || path == "/checkin"
+        || path.starts_with("/verify/")
+        || path == "/verify"
     {
         return not_found().await.into_response();
     }
@@ -2289,6 +2415,60 @@ mod tests {
         assert!(page["total"].as_i64().unwrap() >= 0);
     }
 
+    #[tokio::test]
+    async fn audit_verify_route_is_open_and_reanchor_requires_the_write_token() {
+        let state = test_app_with_token(Some("test-token"));
+        let app = router(state);
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/audit/verify")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        let verify: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(verify["success"], true);
+        assert_eq!(verify["data"]["valid"], true);
+        assert_eq!(verify["data"]["chainValid"], true);
+        // In-memory stores have no anchor file: verification is chain-only.
+        assert_eq!(verify["data"]["anchorStatus"], "none");
+        assert!(verify["data"]["anchorId"].is_null());
+
+        // Re-anchoring is a write: no token -> 401, token -> CONFLICT on a memory store.
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/audit/reanchor")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/audit/reanchor")
+                    .header("authorization", "Bearer test-token")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+    }
+
     #[test]
     fn draft_provenance_write_is_allowed_and_audited() {
         let state = test_app();
@@ -2795,5 +2975,77 @@ mod tests {
         let html = String::from_utf8(bytes.to_vec()).unwrap();
         assert!(html.contains("领取链接无效或已撤销"));
         assert!(!html.contains("林若岚"));
+    }
+
+    #[tokio::test]
+    async fn checkin_link_get_is_read_only_and_post_is_single_use() {
+        let state = test_app_with_token(Some("test-token"));
+        let token = state
+            .app
+            .store()
+            .write(|conn| {
+                Ok(digilegacy_domains::checkin::issue_token(
+                    conn,
+                    "2026-12-30T00:00:00+00:00",
+                )?)
+            })
+            .unwrap();
+
+        let page = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/checkin/{token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(page.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(page.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("确认签到"));
+        assert!(html.contains("/checkin/"));
+        let checked: i64 = state
+            .app
+            .store()
+            .read(|conn| conn.query_row("SELECT count(*) FROM check_in_log", [], |r| r.get(0)))
+            .unwrap();
+        assert_eq!(checked, 0, "打开页面（含邮件扫描器预取）不会签到");
+
+        let done = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/checkin/{token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(done.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(done.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("已确认签到"));
+        let checked: i64 = state
+            .app
+            .store()
+            .read(|conn| conn.query_row("SELECT count(*) FROM check_in_log", [], |r| r.get(0)))
+            .unwrap();
+        assert_eq!(checked, 1);
+
+        let stale = router(state)
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/checkin/{token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(stale.status(), StatusCode::GONE);
     }
 }

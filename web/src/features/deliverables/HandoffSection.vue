@@ -21,6 +21,7 @@ const revokedNote = ref("");
 const offlineBusy = ref(false);
 const offlineError = ref("");
 const offlineUrl = ref("");
+const offlineHash = ref("");
 const passcodeInput = ref("");
 const passcodeBusy = ref(false);
 const passcodeError = ref("");
@@ -36,6 +37,7 @@ async function downloadOfflinePack() {
   offlineBusy.value = true;
   offlineError.value = "";
   offlineUrl.value = "";
+  offlineHash.value = "";
   try {
     const envelope = await platformClient.exportDeliverable("handoff", locale.value);
     if (!envelope.success || !envelope.data) {
@@ -53,6 +55,7 @@ async function downloadOfflinePack() {
           status: detail.data.status === "succeeded" ? "succeeded" : detail.data.status === "failed" ? "failed" : job.status,
           progress: detail.data.progress ?? job.progress,
           downloadUrl: result.downloadUrl ?? job.downloadUrl,
+          hash: result.hash ?? job.hash,
         };
       }
     }
@@ -61,6 +64,7 @@ async function downloadOfflinePack() {
       return;
     }
     offlineUrl.value = platformClient.exportUrl(job.downloadUrl);
+    offlineHash.value = job.hash ?? "";
     const anchor = document.createElement("a");
     anchor.href = offlineUrl.value;
     anchor.download = job.fileName || "digilegacy-handoff.html";
@@ -280,6 +284,9 @@ onMounted(() => {
         </AppButton>
         <p v-if="offlineError" class="handoff-error" role="alert">{{ offlineError }}</p>
         <a v-if="offlineUrl" class="handoff-offline-link" :href="offlineUrl">{{ t("handoff.offline.ready") }}</a>
+        <p v-if="offlineHash" class="handoff-offline-hash" style="flex-basis: 100%; overflow-wrap: anywhere">
+          {{ t("handoff.offline.hash", { hash: offlineHash }) }}
+        </p>
       </div>
 
       <div class="handoff-passcode">

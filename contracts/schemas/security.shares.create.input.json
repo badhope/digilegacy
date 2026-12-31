@@ -1,0 +1,27 @@
+{
+  "title": "SecuritySharesCreateInput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "threshold",
+    "total"
+  ],
+  "properties": {
+    "threshold": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 10
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 10
+    },
+    "passphrase": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -9,7 +9,7 @@
 use chrono::{DateTime, Duration, Utc};
 use rand::RngCore;
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use digilegacy_store::Store;
@@ -155,6 +155,125 @@ pub fn verify_passcode(conn: &Connection, code: &str) -> rusqlite::Result<bool> 
         passcode_hash(salt, code.trim()).as_bytes(),
         hash.as_bytes(),
     ))
+}
+
+/// Passcode failure throttle (persisted). Each family link keeps its own
+/// counter under `app_settings` key `handoff.passcode.guard.<linkId>` so the
+/// block survives a server restart and cannot be bypassed by parallel
+/// requests. Mirrors the reference services' persistent rate limiting:
+/// 5 failures inside a 15-minute window block the link for 15 minutes; a
+/// correct passcode clears the counter; changing or clearing the passcode
+/// wipes every counter.
+pub const THROTTLE_PREFIX: &str = "handoff.passcode.guard.";
+pub const PASSCODE_MAX_FAILURES: u32 = 5;
+pub const PASSCODE_WINDOW_SECS: i64 = 15 * 60;
+pub const PASSCODE_BLOCK_SECS: i64 = 15 * 60;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ThrottleState {
+    failures: u32,
+    /// Unix seconds when the current counting window opened.
+    window_start: i64,
+    /// Unix seconds until which the link is blocked (0 = not blocked).
+    blocked_until: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PasscodeOutcome {
+    /// Passcode matched; the counter for this link has been cleared.
+    Ok,
+    /// Passcode did not match. `blocked` is true when this failure tripped the block.
+    Wrong { blocked: bool },
+    /// Link is blocked; even the correct passcode is refused until the timer ends.
+    Locked { retry_after_seconds: u64 },
+}
+
+fn throttle_key(link_id: i64) -> String {
+    format!("{THROTTLE_PREFIX}{link_id}")
+}
+
+fn load_throttle(conn: &Connection, link_id: i64) -> rusqlite::Result<ThrottleState> {
+    let value: Option<String> = conn
+        .query_row(
+            "SELECT value FROM app_settings WHERE key=?1",
+            [throttle_key(link_id)],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(value
+        .and_then(|raw| serde_json::from_str::<ThrottleState>(&raw).ok())
+        .unwrap_or_default())
+}
+
+fn save_throttle(
+    conn: &Connection,
+    link_id: i64,
+    state: &ThrottleState,
+    now_s: i64,
+) -> rusqlite::Result<()> {
+    let value = serde_json::to_string(state).unwrap_or_default();
+    conn.execute(
+        "INSERT INTO app_settings (key,value,updated_at) VALUES (?1,?2,?3)
+         ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+        params![throttle_key(link_id), value, now_s.to_string()],
+    )?;
+    Ok(())
+}
+
+/// Remove every link's throttle state (called when the passcode changes).
+pub fn clear_passcode_throttle(conn: &Connection) -> rusqlite::Result<usize> {
+    conn.execute(
+        "DELETE FROM app_settings WHERE key LIKE ?1",
+        [format!("{THROTTLE_PREFIX}%")],
+    )
+}
+
+/// Check the block, verify the passcode and update the counter inside one
+/// transaction so concurrent guesses cannot slip past the limit.
+pub fn attempt_passcode(
+    conn: &mut Connection,
+    link_id: i64,
+    code: &str,
+    now: DateTime<Utc>,
+) -> rusqlite::Result<PasscodeOutcome> {
+    let now_s = now.timestamp();
+    let tx = conn.transaction()?;
+    let mut state = load_throttle(&tx, link_id)?;
+    if state.blocked_until > now_s {
+        return Ok(PasscodeOutcome::Locked {
+            retry_after_seconds: (state.blocked_until - now_s) as u64,
+        });
+    }
+    if state.blocked_until != 0 {
+        // The block just ran out: start counting from scratch.
+        state = ThrottleState {
+            failures: 0,
+            window_start: now_s,
+            blocked_until: 0,
+        };
+    }
+    if state.window_start == 0 || now_s - state.window_start > PASSCODE_WINDOW_SECS {
+        state.failures = 0;
+        state.window_start = now_s;
+    }
+    if verify_passcode(&tx, code)? {
+        tx.execute(
+            "DELETE FROM app_settings WHERE key=?1",
+            [throttle_key(link_id)],
+        )?;
+        tx.commit()?;
+        return Ok(PasscodeOutcome::Ok);
+    }
+    state.failures += 1;
+    let blocked = state.failures >= PASSCODE_MAX_FAILURES;
+    if blocked {
+        state.blocked_until = now_s + PASSCODE_BLOCK_SECS;
+        state.failures = 0;
+    }
+    save_throttle(&tx, link_id, &state, now_s)?;
+    tx.commit()?;
+    Ok(PasscodeOutcome::Wrong { blocked })
 }
 
 pub fn valid_token(token: &str) -> bool {
@@ -564,6 +683,22 @@ mod tests {
         let expired = resolve(&store, &token).unwrap_err();
         assert!(matches!(expired, DomainError::NotFound(message) if message.contains("过期")));
 
+        // An opened link follows the 30-day active window: 50 days old but last
+        // opened 40 days ago must be refused even though the first window (90 days) has not ended.
+        let created_50 = (now - Duration::days(50)).to_rfc3339();
+        let opened_40 = (now - Duration::days(40)).to_rfc3339();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "UPDATE handoff_links SET created_at=?1, last_used_at=?2, use_count=1 WHERE token_hash=?3",
+                    params![created_50, opened_40, hash_token(&token)],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let stale = resolve(&store, &token).unwrap_err();
+        assert!(matches!(stale, DomainError::NotFound(message) if message.contains("过期")));
+
         let recent = (now - Duration::days(2)).to_rfc3339();
         store
             .write(|conn| {
@@ -627,5 +762,109 @@ mod tests {
         assert!(!cleared);
         assert!(!store.read(passcode_enabled).unwrap());
         assert!(store.read(|conn| verify_passcode(conn, "wrong")).unwrap());
+    }
+
+    fn attempt(store: &Store, link_id: i64, code: &str, at: DateTime<Utc>) -> PasscodeOutcome {
+        store
+            .write(|conn| Ok(attempt_passcode(conn, link_id, code, at)?))
+            .unwrap()
+    }
+
+    #[test]
+    fn passcode_throttle_blocks_fifth_failure_and_ignores_correct_code_while_locked() {
+        let store = store();
+        store
+            .write(|conn| Ok(set_passcode(conn, Some("246810"), "now")?))
+            .unwrap();
+        let t0 = parse_time("2026-12-27T09:00:00+00:00").unwrap();
+        for _ in 0..4 {
+            assert_eq!(
+                attempt(&store, 7, "000000", t0 + Duration::seconds(1)),
+                PasscodeOutcome::Wrong { blocked: false }
+            );
+        }
+        assert_eq!(
+            attempt(&store, 7, "000000", t0 + Duration::seconds(2)),
+            PasscodeOutcome::Wrong { blocked: true }
+        );
+        // Even the right passcode is refused while the block is active.
+        match attempt(&store, 7, "246810", t0 + Duration::seconds(3)) {
+            PasscodeOutcome::Locked {
+                retry_after_seconds,
+            } => {
+                assert!(retry_after_seconds > 0);
+                assert!(retry_after_seconds <= PASSCODE_BLOCK_SECS as u64);
+            }
+            other => panic!("expected Locked, got {other:?}"),
+        }
+        // Another link is not affected by link 7's block.
+        assert_eq!(
+            attempt(&store, 8, "246810", t0 + Duration::seconds(3)),
+            PasscodeOutcome::Ok
+        );
+        // Once the block expires the correct passcode is accepted and clears the state.
+        let after_block = t0 + Duration::seconds(2 + PASSCODE_BLOCK_SECS + 1);
+        assert_eq!(
+            attempt(&store, 7, "246810", after_block),
+            PasscodeOutcome::Ok
+        );
+        assert_eq!(
+            store
+                .read(|conn| load_throttle(conn, 7).map(|s| s.failures))
+                .unwrap(),
+            0
+        );
+    }
+
+    #[test]
+    fn passcode_throttle_state_lives_in_app_settings_and_window_expires() {
+        let store = store();
+        store
+            .write(|conn| Ok(set_passcode(conn, Some("246810"), "now")?))
+            .unwrap();
+        let t0 = parse_time("2026-12-27T09:00:00+00:00").unwrap();
+        for _ in 0..3 {
+            attempt(&store, 3, "000000", t0);
+        }
+        let raw: String = store
+            .read(|conn| {
+                conn.query_row(
+                    "SELECT value FROM app_settings WHERE key=?1",
+                    [format!("{THROTTLE_PREFIX}3")],
+                    |row| row.get(0),
+                )
+            })
+            .unwrap();
+        assert!(raw.contains("\"failures\":3"));
+        assert!(!raw.contains("246810"));
+
+        // 15 minutes later the window restarts, so 3 more failures do not block yet.
+        let later = t0 + Duration::seconds(PASSCODE_WINDOW_SECS + 1);
+        for _ in 0..3 {
+            assert_eq!(
+                attempt(&store, 3, "000000", later),
+                PasscodeOutcome::Wrong { blocked: false }
+            );
+        }
+
+        // Changing the passcode wipes every counter.
+        store
+            .write(|conn| {
+                set_passcode(conn, Some("135790"), "now")?;
+                clear_passcode_throttle(conn)?;
+                Ok(())
+            })
+            .unwrap();
+        let remaining: i64 = store
+            .read(|conn| {
+                conn.query_row(
+                    "SELECT count(*) FROM app_settings WHERE key LIKE ?1",
+                    [format!("{THROTTLE_PREFIX}%")],
+                    |row| row.get(0),
+                )
+            })
+            .unwrap();
+        assert_eq!(remaining, 0);
+        assert_eq!(attempt(&store, 3, "135790", later), PasscodeOutcome::Ok);
     }
 }

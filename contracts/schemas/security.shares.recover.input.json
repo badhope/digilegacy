@@ -1,0 +1,25 @@
+{
+  "title": "SecuritySharesRecoverInput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "codes"
+  ],
+  "properties": {
+    "codes": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128
+      }
+    },
+    "passphrase": {
+      "type": "string",
+      "maxLength": 128
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

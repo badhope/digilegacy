@@ -136,6 +136,7 @@ const notificationsNotice = ref("");
 const notifying = ref(false);
 const profileEditing = ref(false);
 const profileName = ref("");
+const profileEmail = ref("");
 const profileBusy = ref(false);
 const profileError = ref("");
 const profileNotice = ref("");
@@ -310,6 +311,7 @@ async function checkIn() {
 
 function startProfileEdit() {
   profileName.value = data.value?.holder.name ?? "";
+  profileEmail.value = data.value?.holder.email ?? "";
   profileError.value = "";
   profileNotice.value = "";
   profileEditing.value = true;
@@ -321,10 +323,15 @@ async function saveProfile() {
     profileError.value = t("planning.form.nameRequired");
     return;
   }
+  const email = profileEmail.value.trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    profileError.value = t("planning.profile.emailInvalid");
+    return;
+  }
   profileBusy.value = true;
   profileError.value = "";
   try {
-    const envelope = await platformClient.setPlanProfile(name);
+    const envelope = await platformClient.setPlanProfile(name, email);
     if (!envelope.success || !envelope.data) {
       profileError.value =
         envelope.code === "AUTH_REQUIRED"
@@ -475,6 +482,11 @@ async function saveHeirs() {
               <span>{{ t("planning.profile.name") }}</span>
               <input v-model="profileName" type="text" maxlength="120" @keyup.enter="saveProfile" />
             </label>
+            <label class="form-field">
+              <span>{{ t("planning.profile.email") }}</span>
+              <input v-model="profileEmail" type="email" maxlength="254" autocomplete="email" @keyup.enter="saveProfile" />
+              <small class="form-hint">{{ t("planning.profile.emailHint") }}</small>
+            </label>
             <div class="form-actions">
               <AppButton variant="primary" size="sm" :disabled="profileBusy" @click="saveProfile">
                 {{ profileBusy ? t("planning.form.saving") : t("common.save") }}
@@ -489,6 +501,7 @@ async function saveHeirs() {
             <span class="holder-mark"><AppIcon name="shield" :size="24" /></span>
             <div>
               <h3>{{ data.holder.name || t("planning.holder.empty") }}</h3>
+              <p v-if="data.holder.email" class="holder-email">{{ data.holder.email }}</p>
               <p class="mono">{{ formatDate(data.holder.updatedAt, locale) }}</p>
             </div>
           </div>
@@ -638,6 +651,10 @@ async function saveHeirs() {
           <span class="trigger-foot">
             <AppIcon name="clock" :size="15" />
             <span>{{ t("planning.trigger.note") }}</span>
+          </span>
+          <span class="trigger-foot">
+            <AppIcon name="mail" :size="15" />
+            <span>{{ t("planning.trigger.remindNote") }}</span>
           </span>
         </div>
         <div v-if="triggerNotice" class="trigger-notice" role="status">{{ triggerNotice }}</div>
@@ -796,6 +813,17 @@ async function saveHeirs() {
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 12.5px;
+}
+
+.holder-block .holder-email {
+  color: var(--accent-strong);
+}
+
+.form-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .heir-list {

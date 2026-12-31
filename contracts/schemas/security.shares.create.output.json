@@ -1,0 +1,41 @@
+{
+  "title": "SecuritySharesCreateOutput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "threshold",
+    "total",
+    "fingerprint",
+    "createdAt",
+    "passphraseProtected",
+    "codes",
+    "html"
+  ],
+  "properties": {
+    "threshold": {
+      "type": "integer"
+    },
+    "total": {
+      "type": "integer"
+    },
+    "fingerprint": {
+      "type": "string"
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "passphraseProtected": {
+      "type": "boolean"
+    },
+    "codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "html": {
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

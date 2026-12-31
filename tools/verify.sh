@@ -34,6 +34,8 @@ python3 -m py_compile \
   tools/visual/responsive_063.py \
   tools/visual/ollama_smoke.py \
   tools/visual/smtp_trigger.py \
+  tools/visual/benchmark_r5_mcp_models.py \
+  tools/visual/benchmark_r6_frontend_a11y.py \
   tools/procedures/link_check.py
 
 echo "== rust =="

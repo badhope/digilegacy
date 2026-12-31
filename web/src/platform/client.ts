@@ -5,10 +5,10 @@ import { cachedQuery, clearQueryCache, invalidateQuery, queryCacheKey } from "./
 import type {
   ReleaseView,
   ReleaseConfigureInput,
-  ClaimCaseView, CheckupFixStep, HandoffCheckup, DemoStatus, DemoTriggerResult, DrillPage, DrillRecordInput, DrillRun, HandoffPasscodeResult, HandoffRevokeResult, HandoffStatus, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, Attachment, AttachmentPage, AttachmentContent, AttachmentDeleteResult, Checkpoint, CheckpointPage, CheckpointVerify, CheckpointRestore, CheckpointExport, LocalModelsPayload, LocalModelDiscovery, ConnectionKind,
+  ClaimCaseView, CheckupFixStep, HandoffCheckup, DemoStatus, DemoTriggerResult, DrillPage, DrillRecordInput, DrillRun, HandoffPasscodeResult, HandoffRevokeResult, HandoffStatus, HeirDraft, UsageSummary, AgentRuns, ApprovalPage, Approval, AssetsPage, Asset, AssetMutationInput, AssetDeleteResult, Attachment, AttachmentPage, AttachmentContent, AttachmentDeleteResult, Checkpoint, CheckpointPage, CheckpointVerify, CheckpointDrillResult, CheckpointRestore, CheckpointExport, LocalModelsPayload, LocalModelDiscovery, ConnectionKind,
   ConnectionItem,
   ConnectionUpsertInput,
-  ConnectionDeleteResult, ConnectionPage, ConnectionTestResult, DiscoveryResult, HarnessStatus, AgentSkillPage, AgentSkill, SkillUpsertInput, SkillDeleteResult, BulkCreateResult, AuditPage, CheckinResult, DeliverableExport, Envelope, JobDetail, NotificationPage, NotificationSendResult, Overview, Plan, PoliciesPage, Policy, PolicyCandidate, PolicyCandidatePage, PolicySyncResult, RunDetail, RunPlan, SecurityStatus, Trigger, TriggerEventPage } from "./types";
+  ConnectionDeleteResult, ConnectionPage, ConnectionTestResult, DiscoveryResult, HarnessStatus, AgentSkillPage, AgentSkill, SkillUpsertInput, SkillDeleteResult, BulkCreateResult, AuditPage, AuditVerifyResult, CheckinResult, DeliverableExport, Envelope, JobDetail, NotificationPage, NotificationSendResult, Overview, Plan, PoliciesPage, Policy, PolicyCandidate, PolicyCandidatePage, PolicySyncResult, RunDetail, RunPlan, SecuritySharesCreateInput, SecuritySharesKit, SecuritySharesRecoverInput, SecurityStatus, Trigger, TriggerEventPage } from "./types";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 const API_BASE = import.meta.env.VITE_API_BASE ?? "";
@@ -552,8 +552,12 @@ export const platformClient = {
   bulkCreateAssets: (items: Array<{ name: string; kind: string; platform?: string; value?: string; note?: string }>) =>
     write<BulkCreateResult>(COMMANDS.assetsBulkCreate, { items }, ["assets", "overview", "assets.discover"]),
   getPlan: () => read<Plan>(COMMANDS.planGet, {}, "plan"),
-  setPlanProfile: (name: string) =>
-    write<Plan>(COMMANDS.planProfileSet, { name }, ["plan", "overview"]),
+  setPlanProfile: (name: string, email?: string) =>
+    write<Plan>(
+      COMMANDS.planProfileSet,
+      email === undefined ? { name } : { name, email },
+      ["plan", "overview"],
+    ),
   setPlanHeirs: (heirs: HeirDraft[]) =>
     write<Plan>(COMMANDS.planHeirsSet, { heirs }, ["plan", "overview"]),
   configureTrigger: (args: { enabled?: boolean; days?: number; pauseDays?: number }) =>
@@ -631,13 +635,31 @@ export const platformClient = {
   createCheckpoint: (label: string) =>
     write<Checkpoint>(COMMANDS.securityCheckpointCreate, { label }, ["checkpoints", "security"]),
   verifyCheckpoint: (id: string) => invoke<CheckpointVerify>(COMMANDS.securityCheckpointVerify, { id }),
+  drillCheckpoint: (id: string) => invoke<CheckpointDrillResult>(COMMANDS.securityCheckpointDrill, { id }),
   restoreCheckpoint: (id: string) =>
     write<CheckpointRestore>(COMMANDS.securityCheckpointRestore, { id }, ["checkpoints", "security"]),
   exportCheckpoint: (id: string) => invoke<CheckpointExport>(COMMANDS.securityCheckpointExport, { id }),
   importCheckpoint: (payload: { fileName: string; label?: string; manifest: Record<string, unknown>; databaseBase64: string }) =>
     write<CheckpointRestore>(COMMANDS.securityCheckpointImport, payload, ["checkpoints", "security"]),
   getSecurity: () => read<SecurityStatus>(COMMANDS.securityStatus, {}, "security"),
+  createSecurityShares: (input: SecuritySharesCreateInput) =>
+    write<SecuritySharesKit>(
+      COMMANDS.securitySharesCreate,
+      {
+        threshold: input.threshold,
+        total: input.total,
+        ...(input.passphrase ? { passphrase: input.passphrase } : {}),
+      },
+      ["security"],
+    ),
+  recoverSecurityShares: (input: SecuritySharesRecoverInput) =>
+    invoke<SecurityStatus>(COMMANDS.securitySharesRecover, {
+      codes: input.codes,
+      ...(input.passphrase ? { passphrase: input.passphrase } : {}),
+    }),
   listAudit: (args: Record<string, unknown> = {}) => read<AuditPage>(COMMANDS.auditList, args, "audit"),
+  verifyAudit: () => invoke<AuditVerifyResult>(COMMANDS.auditVerify, {}),
+  reanchorAudit: () => write<AuditVerifyResult>(COMMANDS.auditReanchor, {}, ["audit"]),
   handoffCheckup: () => invoke<HandoffCheckup>(COMMANDS.handoffCheckup, {}),
   getDemo: () => read<DemoStatus>(COMMANDS.demoStatus, {}, "demo"),
   loadDemo: () =>

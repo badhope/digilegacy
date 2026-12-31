@@ -100,6 +100,54 @@
       ]
     },
     {
+      "name": "audit.verify",
+      "domain": "audit",
+      "summary": "校验审计哈希链，并把链头与数据库外的锚点比对，识别回滚或被替换的历史",
+      "permission": "read",
+      "requiresUnlock": false,
+      "idempotent": true,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/audit.verify.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "audit verify",
+        "http": "POST /api/v1/audit/verify",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": false,
+      "errors": [
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "audit.reanchor",
+      "domain": "audit",
+      "summary": "在审计链完整的前提下，把当前链头接受为新的锚点（用于恢复旧检查点之后）",
+      "permission": "write",
+      "requiresUnlock": false,
+      "idempotent": false,
+      "input": "schemas/empty.input.json",
+      "output": "schemas/audit.verify.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "invoke audit.reanchor",
+        "http": "POST /api/v1/audit/reanchor",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "CONFLICT",
+        "VAULT_LOCKED",
+        "STORE_NOT_READY",
+        "INTERNAL"
+      ]
+    },
+    {
       "name": "assets.list",
       "domain": "assets",
       "summary": "按状态与关键词列出资产，游标分页",
@@ -1213,6 +1261,56 @@
       ]
     },
     {
+      "name": "security.shares.create",
+      "domain": "security",
+      "summary": "把数据密钥拆分为可打印的 Shamir 恢复份额（2–10 份，任意门限份可恢复），并保存恢复元数据",
+      "permission": "write",
+      "requiresUnlock": true,
+      "idempotent": false,
+      "input": "schemas/security.shares.create.input.json",
+      "output": "schemas/security.shares.create.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "security shares create",
+        "http": "POST /api/v1/security/shares",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "required",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "VAULT_LOCKED",
+        "CONFLICT",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "security.shares.recover",
+      "domain": "security",
+      "summary": "用集齐的 Shamir 恢复份额（及可选恢复口令）解锁当前服务进程的保险库会话",
+      "permission": "draft",
+      "requiresUnlock": false,
+      "idempotent": true,
+      "input": "schemas/security.shares.recover.input.json",
+      "output": "schemas/security.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "security shares recover",
+        "http": "POST /api/v1/security/shares/recover",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": true,
+      "errors": [
+        "INVALID_ARGS",
+        "CONFLICT",
+        "RATE_LIMITED",
+        "INTERNAL"
+      ]
+    },
+    {
       "name": "agent.harness.status",
       "domain": "agent",
       "summary": "读取 Agent harness 的真实运行态：规划器来源、运行/审批/用量、工具与 MCP/Skill 计数",
@@ -1533,6 +1631,31 @@
       "errors": [
         "INVALID_ARGS",
         "NOT_FOUND",
+        "INTERNAL"
+      ]
+    },
+    {
+      "name": "security.checkpoint.drill",
+      "domain": "security",
+      "summary": "把检查点恢复到一个临时目录并打开，执行完整性与审计链校验后清理，不触碰线上数据库",
+      "permission": "read",
+      "requiresUnlock": false,
+      "idempotent": true,
+      "input": "schemas/id.input.json",
+      "output": "schemas/checkpoint.drill.output.json",
+      "transports": {
+        "ipc": true,
+        "cli": "security drill",
+        "http": "POST /api/v1/checkpoints/{id}/drill",
+        "mcp": false,
+        "agent": false
+      },
+      "agentApproval": "none",
+      "audit": false,
+      "errors": [
+        "INVALID_ARGS",
+        "NOT_FOUND",
+        "STORE_NOT_READY",
         "INTERNAL"
       ]
     },

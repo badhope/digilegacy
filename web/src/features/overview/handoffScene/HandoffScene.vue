@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useReducedMotion } from "@/shared/useReducedMotion";
 import type { HandoffSceneRenderer } from "./renderer";
 
 const props = defineProps<{
@@ -108,8 +109,20 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+const reducedMotion = useReducedMotion();
+
+// OS-level toggle during the session: stop the render loop and show the static
+// fallback image. Toggling back does not rebuild the WebGL context (see R6 note §6).
+watch(reducedMotion, (next) => {
+  reduced = next;
+  if (!next || fallback.value) return;
+  renderer?.stop();
+  fallback.value = true;
+  ready.value = false;
+});
+
 onMounted(async () => {
-  reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  reduced = reducedMotion.value;
   if (reduced || !webgl2Available()) {
     fallback.value = true;
     return;
@@ -122,7 +135,7 @@ onMounted(async () => {
     if (disposed) return;
     renderer = new Renderer(canvasEl, {
       onReady: () => {
-        if (disposed) return;
+        if (disposed || reduced) return;
         ready.value = true;
         renderer?.resize(stageEl.clientWidth, stageEl.clientHeight);
         syncPlayback();
@@ -135,6 +148,13 @@ onMounted(async () => {
     await renderer.init();
     if (disposed) {
       renderer.destroy();
+      return;
+    }
+    if (reduced) {
+      renderer.destroy();
+      renderer = null;
+      fallback.value = true;
+      ready.value = false;
       return;
     }
     observer = new IntersectionObserver(

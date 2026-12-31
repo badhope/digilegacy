@@ -1,0 +1,42 @@
+{
+  "title": "CheckpointDrillResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "ok",
+    "integrity",
+    "schemaVersion",
+    "tables",
+    "auditValid",
+    "auditChecked",
+    "auditHead"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "integrity": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "integer"
+    },
+    "tables": {
+      "type": "integer"
+    },
+    "auditValid": {
+      "type": "boolean"
+    },
+    "auditChecked": {
+      "type": "integer"
+    },
+    "auditHead": {
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

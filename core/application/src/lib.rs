@@ -28,8 +28,7 @@ pub mod skills_admin;
 use digilegacy_foundation::PlatformError;
 use digilegacy_security::derive_domain_key;
 use digilegacy_security::keyring::FileKeyring;
-use digilegacy_store::{checkpoint, Store};
-use std::collections::HashMap;
+use digilegacy_store::{anchor, checkpoint, Store};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -172,7 +171,6 @@ pub struct Application {
     config_key: Option<Zeroizing<[u8; 32]>>,
     db_key: Option<Zeroizing<[u8; 32]>>,
     unlock_guard: Arc<Mutex<UnlockGuard>>,
-    passcode_guard: Arc<Mutex<HashMap<String, handoff::PasscodeGuard>>>,
 }
 
 impl Application {
@@ -182,7 +180,6 @@ impl Application {
             config_key: None,
             db_key: None,
             unlock_guard: Arc::new(Mutex::new(UnlockGuard::default())),
-            passcode_guard: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -193,7 +190,6 @@ impl Application {
             config_key: Some(Zeroizing::new(key)),
             db_key: None,
             unlock_guard: Arc::new(Mutex::new(UnlockGuard::default())),
-            passcode_guard: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -252,7 +248,6 @@ impl Application {
             config_key,
             db_key,
             unlock_guard: Arc::new(Mutex::new(UnlockGuard::default())),
-            passcode_guard: Arc::new(Mutex::new(HashMap::new())),
         };
         policy::seed_if_empty(app.store()).map_err(|e| format!("政策库初始化失败: {e}"))?;
         app.seed_environment_connections()?;
@@ -288,7 +283,11 @@ impl Application {
             )
             && !matches!(
                 name,
-                "security.status" | "security.unlock" | "security.recover" | "security.lock"
+                "security.status"
+                    | "security.unlock"
+                    | "security.recover"
+                    | "security.shares.recover"
+                    | "security.lock"
             )
         {
             return Err(PlatformError::new(
@@ -299,6 +298,8 @@ impl Application {
         match name {
             "app.overview" => self.overview(),
             "audit.list" => self.audit_list(args),
+            "audit.verify" => self.audit_verify(),
+            "audit.reanchor" => self.audit_reanchor(),
             "assets.list" => self.assets_list(args),
             "assets.get" => self.assets_get(args),
             "assets.create" => self.assets_create(args),
@@ -347,10 +348,13 @@ impl Application {
             "security.init" => self.security_init_command(args),
             "security.unlock" => self.security_unlock(args),
             "security.recover" => self.security_recover(args),
+            "security.shares.create" => self.security_shares_create(args),
+            "security.shares.recover" => self.security_shares_recover(args),
             "security.lock" => self.security_lock(),
             "security.checkpoint.list" => self.checkpoints_list(),
             "security.checkpoint.create" => self.checkpoint_create(args),
             "security.checkpoint.verify" => self.checkpoint_verify(args),
+            "security.checkpoint.drill" => self.checkpoint_drill(args),
             "security.checkpoint.restore" => self.checkpoint_restore(args),
             "security.checkpoint.export" => self.checkpoint_export(args),
             "security.checkpoint.import" => self.checkpoint_import(args),
@@ -542,6 +546,165 @@ impl Application {
         Ok(json!(page))
     }
 
+    /// Where the audit anchor lives: next to the live database only. An
+    /// in-memory store has no anchor to persist, so verification is chain-only.
+    fn audit_anchor_dir(&self) -> Option<&Path> {
+        if self.store.path() == Path::new(":memory:") {
+            None
+        } else {
+            Some(self.checkpoint_root())
+        }
+    }
+
+    /// Verify the audit hash chain and settle the anchor (after immudb's
+    /// client state file): the first clean run anchors the head, later runs
+    /// advance it, and a chain whose anchored entry disappeared or changed is
+    /// reported as `rollback` without touching the stored anchor.
+    pub fn audit_verify(&self) -> Result<Value, PlatformError> {
+        let verified_at = chrono::Utc::now().to_rfc3339();
+        let verification = self
+            .store
+            .verify_audit_chain()
+            .map_err(|e| map_domain(DomainError::Store(e)))?;
+        let head = self
+            .store
+            .audit_head()
+            .map_err(|e| map_domain(DomainError::Store(e)))?;
+        let (head_id, head_hash) = match &head {
+            Some((id, hash)) => (id.to_string(), hash.clone()),
+            None => (String::new(), String::new()),
+        };
+        let mut valid = verification.valid;
+        let mut status = "none";
+        let mut anchor_id: Option<String> = None;
+        let mut anchor_hash: Option<String> = None;
+        let mut anchor_verified_at: Option<String> = None;
+        if verification.valid {
+            if let (Some(dir), Some((head_id_num, head_hash_value))) =
+                (self.audit_anchor_dir(), &head)
+            {
+                match anchor::read_anchor(dir) {
+                    None => {
+                        let fresh = anchor::AuditAnchor {
+                            id: *head_id_num,
+                            hash: head_hash_value.clone(),
+                            verified_at: verified_at.clone(),
+                        };
+                        anchor::write_anchor(dir, &fresh).map_err(anchor_write_error)?;
+                        status = "created";
+                        anchor_id = Some(head_id_num.to_string());
+                        anchor_hash = Some(head_hash_value.clone());
+                        anchor_verified_at = Some(verified_at.clone());
+                    }
+                    Some(previous) => {
+                        let stored = self
+                            .store
+                            .audit_hash_at(previous.id)
+                            .map_err(|e| map_domain(DomainError::Store(e)))?;
+                        if stored.as_deref() != Some(previous.hash.as_str()) {
+                            // The anchored entry is gone or differs: rollback or rewrite.
+                            status = "rollback";
+                            valid = false;
+                            anchor_id = Some(previous.id.to_string());
+                            anchor_hash = Some(previous.hash.clone());
+                            anchor_verified_at = Some(previous.verified_at.clone());
+                        } else if previous.id == *head_id_num {
+                            status = "ok";
+                            anchor_id = Some(previous.id.to_string());
+                            anchor_hash = Some(previous.hash.clone());
+                            anchor_verified_at = Some(previous.verified_at.clone());
+                        } else {
+                            let next = anchor::AuditAnchor {
+                                id: *head_id_num,
+                                hash: head_hash_value.clone(),
+                                verified_at: verified_at.clone(),
+                            };
+                            anchor::write_anchor(dir, &next).map_err(anchor_write_error)?;
+                            status = "advanced";
+                            anchor_id = Some(head_id_num.to_string());
+                            anchor_hash = Some(head_hash_value.clone());
+                            anchor_verified_at = Some(verified_at.clone());
+                        }
+                    }
+                }
+            }
+        }
+        Ok(json!({
+            "valid": valid,
+            "chainValid": verification.valid,
+            "checked": verification.checked,
+            "brokenAt": verification.broken_at.map(|id| id.to_string()),
+            "headId": head_id,
+            "headHash": head_hash,
+            "anchorStatus": status,
+            "anchorId": anchor_id,
+            "anchorHash": anchor_hash,
+            "anchorVerifiedAt": anchor_verified_at,
+            "verifiedAt": verified_at,
+        }))
+    }
+
+    /// Accept the current chain head as the new anchor after a deliberate
+    /// restore. Refuses when the chain itself is broken.
+    pub fn audit_reanchor(&self) -> Result<Value, PlatformError> {
+        let verification = self
+            .store
+            .verify_audit_chain()
+            .map_err(|e| map_domain(DomainError::Store(e)))?;
+        if !verification.valid {
+            return Err(PlatformError::new(
+                "CONFLICT",
+                "审计链自身已断裂，不能重新锚定；请先排查被改写的记录",
+            ));
+        }
+        let Some(dir) = self.audit_anchor_dir() else {
+            return Err(PlatformError::new(
+                "CONFLICT",
+                "内存数据库没有可持久化的审计锚点",
+            ));
+        };
+        let previous = anchor::read_anchor(dir);
+        let note = match &previous {
+            Some(prev) => format!(
+                "previous=#{} hash={}…",
+                prev.id,
+                &prev.hash[..prev.hash.len().min(12)]
+            ),
+            None => "previous=none".to_string(),
+        };
+        self.audit("audit.reanchor", &note)?;
+        let Some((head_id, head_hash)) = self
+            .store
+            .audit_head()
+            .map_err(|e| map_domain(DomainError::Store(e)))?
+        else {
+            return Err(PlatformError::new(
+                "CONFLICT",
+                "审计链为空，没有可锚定的链头",
+            ));
+        };
+        let verified_at = chrono::Utc::now().to_rfc3339();
+        let fresh = anchor::AuditAnchor {
+            id: head_id,
+            hash: head_hash.clone(),
+            verified_at: verified_at.clone(),
+        };
+        anchor::write_anchor(dir, &fresh).map_err(anchor_write_error)?;
+        Ok(json!({
+            "valid": true,
+            "chainValid": true,
+            "checked": verification.checked,
+            "brokenAt": Value::Null,
+            "headId": head_id.to_string(),
+            "headHash": head_hash,
+            "anchorStatus": "reanchored",
+            "anchorId": head_id.to_string(),
+            "anchorHash": fresh.hash,
+            "anchorVerifiedAt": verified_at,
+            "verifiedAt": verified_at,
+        }))
+    }
+
     pub fn policies_set_provenance(&self, args: Value) -> Result<Value, PlatformError> {
         let input: policy::ProvenanceInput = parse(args)?;
         let updated = policy::set_provenance(&self.store, &input).map_err(map_domain)?;
@@ -550,6 +713,25 @@ impl Application {
     }
 
     pub fn checkin(&self) -> Result<Value, PlatformError> {
+        self.checkin_with(None)
+    }
+
+    /// 邮件签到链接：令牌必须与 `app_settings` 里的摘要一致才执行签到，
+    /// 成功后令牌立即作废（与 lastsignal 的一次性 checkin token 相同思路）。
+    pub fn checkin_via_token(&self, token: &str) -> Result<Value, PlatformError> {
+        self.checkin_with(Some(token))
+    }
+
+    /// 只读检查签到链接当前是否有效（GET 页面用，不改变状态）。
+    pub fn checkin_link_state(&self, token: &str) -> Result<Value, PlatformError> {
+        let valid = self
+            .store
+            .read(|conn| digilegacy_domains::checkin::verify_token(conn, token))
+            .map_err(|error| PlatformError::new("INTERNAL", error.to_string()))?;
+        Ok(json!({ "valid": valid }))
+    }
+
+    fn checkin_with(&self, token: Option<&str>) -> Result<Value, PlatformError> {
         let now = chrono::Utc::now();
         let interval = self
             .store
@@ -567,6 +749,11 @@ impl Application {
             .store
             .write(|conn| {
                 let tx = conn.transaction()?;
+                if let Some(token) = token {
+                    if !digilegacy_domains::checkin::verify_token(&tx, token)? {
+                        return Ok(None);
+                    }
+                }
                 tx.execute(
                     "INSERT INTO check_in_log (checked_at, status, note) VALUES (?1,'ok','')",
                     [&checked],
@@ -581,11 +768,25 @@ impl Application {
                 )?;
                 let revoked = digilegacy_domains::handoff::revoke_all_in(&tx, &checked)?;
                 digilegacy_domains::release::reset_round_in(&tx, &checked, true)?;
+                digilegacy_domains::checkin::clear_token(&tx)?;
                 tx.commit()?;
-                Ok(revoked)
+                Ok(Some(revoked))
             })
             .map_err(|e| PlatformError::new("INTERNAL", e.to_string()))?;
-        self.audit("trigger.checkin", "")?;
+        let Some(revoked) = revoked else {
+            return Err(PlatformError::new(
+                "INVALID_ARGS",
+                "签到链接无效或已失效，请登录控制台完成签到",
+            ));
+        };
+        self.audit(
+            "trigger.checkin",
+            if token.is_some() {
+                "via=email_link"
+            } else {
+                ""
+            },
+        )?;
         if revoked > 0 {
             self.audit(
                 "deliver.handoff.revoke",
@@ -975,6 +1176,60 @@ impl Application {
         }))
     }
 
+    /// Restore a checkpoint into a throw-away directory, open it, and check
+    /// integrity + the audit chain there. The live database is never touched,
+    /// so the drill can run while the server is serving requests.
+    pub fn checkpoint_drill(&self, args: Value) -> Result<Value, PlatformError> {
+        let id = checkpoint_id(&args)?;
+        let meta = self.find_checkpoint(&id)?;
+        checkpoint::verify_checkpoint(&meta, self.db_key.as_deref())
+            .map_err(|error| PlatformError::new("INTERNAL", format!("校验检查点失败: {error}")))?;
+        let stamp = chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default();
+        let dir =
+            std::env::temp_dir().join(format!("digilegacy-drill-{}-{stamp}", std::process::id()));
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| PlatformError::new("IO", format!("创建演练目录失败: {e}")))?;
+        let target = dir.join("restored.db");
+        let outcome = (|| -> Result<Value, PlatformError> {
+            checkpoint::restore_checkpoint(&meta, &target, self.db_key.as_deref()).map_err(
+                |error| PlatformError::new("INTERNAL", format!("恢复检查点失败: {error}")),
+            )?;
+            let restored = Store::open(&target, self.db_key.as_deref()).map_err(|error| {
+                PlatformError::new("INTERNAL", format!("打开恢复后的数据库失败: {error}"))
+            })?;
+            let integrity = restored
+                .integrity_check()
+                .map_err(|e| map_domain(DomainError::Store(e)))?;
+            let schema_version = restored
+                .schema_version()
+                .map_err(|e| map_domain(DomainError::Store(e)))?;
+            let tables = restored
+                .table_count()
+                .map_err(|e| map_domain(DomainError::Store(e)))?;
+            let audit = restored
+                .verify_audit_chain()
+                .map_err(|e| map_domain(DomainError::Store(e)))?;
+            let audit_head = restored
+                .audit_head()
+                .map_err(|e| map_domain(DomainError::Store(e)))?
+                .map(|(_, hash)| hash)
+                .unwrap_or_default();
+            let ok = integrity == "ok" && audit.valid;
+            Ok(json!({
+                "id": meta.id,
+                "ok": ok,
+                "integrity": integrity,
+                "schemaVersion": schema_version,
+                "tables": tables,
+                "auditValid": audit.valid,
+                "auditChecked": audit.checked,
+                "auditHead": audit_head,
+            }))
+        })();
+        let _ = std::fs::remove_dir_all(&dir);
+        outcome
+    }
+
     fn checkpoint_root(&self) -> &Path {
         self.store
             .path()
@@ -1217,15 +1472,6 @@ impl Application {
             .map_err(|_| PlatformError::new("INTERNAL", "解锁限速器不可用"))
     }
 
-    pub(crate) fn passcode_guard(
-        &self,
-    ) -> Result<std::sync::MutexGuard<'_, HashMap<String, handoff::PasscodeGuard>>, PlatformError>
-    {
-        self.passcode_guard
-            .lock()
-            .map_err(|_| PlatformError::new("INTERNAL", "口令限速器不可用"))
-    }
-
     /// Bootstrap the vault from the local CLI. This is deliberately absent from
     /// the HTTP/Agent surfaces: only the machine owner can set the first password.
     pub fn security_init(&self, password: &str) -> Result<Value, PlatformError> {
@@ -1364,6 +1610,135 @@ impl Application {
         self.security_status()
     }
 
+    /// SEC-03：把当前保险库的数据密钥拆成可打印的 Shamir 恢复份额。
+    /// 份额只在本次响应里出现一次（不落库）；落库的只有恢复元数据
+    /// （门限、批次指纹、KDF 盐），供 `security.shares.recover` 校验与解包。
+    pub fn security_shares_create(&self, args: Value) -> Result<Value, PlatformError> {
+        #[derive(serde::Deserialize)]
+        struct Input {
+            threshold: u8,
+            total: u8,
+            #[serde(default)]
+            passphrase: Option<String>,
+        }
+        let input: Input = parse(args)?;
+        let key = digilegacy_security::vault::get_key()
+            .ok_or_else(|| PlatformError::new("VAULT_LOCKED", "保险库已锁定；请先解锁"))?;
+        let kit = digilegacy_security::shares::generate_shares(
+            &key,
+            input.threshold,
+            input.total,
+            input.passphrase.as_deref(),
+        )
+        .map_err(|e| PlatformError::new("INVALID_ARGS", e))?;
+        let html = digilegacy_security::shares::render_kit_html(&kit.meta, &kit.codes);
+        let stored = json!({ "meta": kit.meta, "kdfSalt": kit.kdf_salt }).to_string();
+        self.store
+            .write(|conn| {
+                conn.execute(
+                    "INSERT INTO app_settings (key,value,updated_at) VALUES (?1,?2,?3)
+                     ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                    rusqlite::params![
+                        "security.shares",
+                        stored,
+                        chrono::Utc::now().to_rfc3339()
+                    ],
+                )?;
+                Ok(())
+            })
+            .map_err(|e| PlatformError::new("INTERNAL", e.to_string()))?;
+        self.audit("security.shares.create", "vault")?;
+        Ok(json!({
+            "threshold": kit.meta.threshold,
+            "total": kit.meta.total,
+            "fingerprint": kit.meta.fingerprint,
+            "createdAt": kit.meta.created_at,
+            "passphraseProtected": kit.meta.passphrase_protected,
+            "codes": kit.codes,
+            "html": html,
+        }))
+    }
+
+    /// SEC-03：用集齐的恢复份额（+ 可选恢复口令）重建数据密钥并解锁会话。
+    /// 与恢复码共用同一把解锁限速器；重建出的密钥必须通过保险库校验器，
+    /// 否则按失败计数并拒绝进入（绝不清空现有数据）。
+    pub fn security_shares_recover(&self, args: Value) -> Result<Value, PlatformError> {
+        #[derive(serde::Deserialize)]
+        struct Input {
+            codes: Vec<String>,
+            #[serde(default)]
+            passphrase: Option<String>,
+        }
+        let input: Input = parse(args)?;
+        let config = self.vault_config()?.ok_or_else(|| {
+            PlatformError::new(
+                "CONFLICT",
+                "保险库尚未初始化；请先在控制台或本地 CLI 初始化保险库",
+            )
+        })?;
+        let stored: Option<String> = self
+            .store
+            .read(|conn| {
+                Ok(conn
+                    .query_row(
+                        "SELECT value FROM app_settings WHERE key='security.shares'",
+                        [],
+                        |row| row.get::<_, String>(0),
+                    )
+                    .ok())
+            })
+            .map_err(|e| PlatformError::new("INTERNAL", e.to_string()))?;
+        let stored = stored.ok_or_else(|| {
+            PlatformError::new("CONFLICT", "尚未生成恢复份额；请先在安全设置中生成恢复包")
+        })?;
+        let parsed: Value = serde_json::from_str(&stored)
+            .map_err(|e| PlatformError::new("INTERNAL", format!("恢复份额元数据损坏: {e}")))?;
+        let meta: digilegacy_security::shares::KitMeta =
+            serde_json::from_value(parsed.get("meta").cloned().unwrap_or(Value::Null))
+                .map_err(|e| PlatformError::new("INTERNAL", format!("恢复份额元数据损坏: {e}")))?;
+        let kdf_salt = parsed.get("kdfSalt").and_then(Value::as_str);
+        let mut guard = self.unlock_guard()?;
+        guard.check()?;
+        let key = match digilegacy_security::shares::recover_from_shares(
+            &input.codes,
+            &meta,
+            input.passphrase.as_deref(),
+            kdf_salt,
+        ) {
+            Ok(key) => key,
+            Err(error) => {
+                let blocked = guard.fail();
+                drop(guard);
+                if blocked {
+                    return Err(PlatformError::new(
+                        "RATE_LIMITED",
+                        "尝试次数过多，请稍后再试",
+                    ));
+                }
+                return Err(PlatformError::new("INVALID_ARGS", error));
+            }
+        };
+        if !digilegacy_security::vault::verify_key(&config.verifier, &key) {
+            let blocked = guard.fail();
+            drop(guard);
+            if blocked {
+                return Err(PlatformError::new(
+                    "RATE_LIMITED",
+                    "尝试次数过多，请稍后再试",
+                ));
+            }
+            return Err(PlatformError::new(
+                "INVALID_ARGS",
+                "这些份额不属于当前保险库（主密钥不匹配）",
+            ));
+        }
+        digilegacy_security::vault::set_key(key);
+        guard.reset();
+        drop(guard);
+        self.audit("security.shares.recover", "vault")?;
+        self.security_status()
+    }
+
     pub fn security_lock(&self) -> Result<Value, PlatformError> {
         digilegacy_security::session::lock();
         self.audit("security.lock", "vault")?;
@@ -1417,6 +1792,10 @@ impl Application {
             .map(|_| ())
             .map_err(|e| PlatformError::new("INTERNAL", format!("审计写入失败: {e}")))
     }
+}
+
+fn anchor_write_error(error: digilegacy_store::StoreError) -> PlatformError {
+    PlatformError::new("INTERNAL", format!("写入审计锚点失败: {error}"))
 }
 
 fn checkpoint_summary(meta: &checkpoint::CheckpointMeta) -> Value {
@@ -1672,6 +2051,124 @@ mod tests {
     }
 
     #[test]
+    fn security_shares_create_and_recover_unlock_the_vault() {
+        let app = Application::new(Arc::new(Store::open_in_memory(None).unwrap()));
+        app.security_init("correct horse battery").unwrap();
+        let created = app
+            .dispatch(
+                "security.shares.create",
+                json!({ "threshold": 3, "total": 5 }),
+            )
+            .unwrap();
+        let codes: Vec<String> = created["codes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(codes.len(), 5);
+        assert_eq!(created["threshold"], 3);
+        assert_eq!(created["passphraseProtected"], false);
+        assert!(created["html"].as_str().unwrap().contains("恢复步骤"));
+
+        // 份额只在响应里出现一次，不落库；落库的只有元数据（门限/指纹/盐）
+        let stored: String = app
+            .store
+            .read(|conn| {
+                conn.query_row(
+                    "SELECT value FROM app_settings WHERE key='security.shares'",
+                    [],
+                    |row| row.get(0),
+                )
+            })
+            .unwrap();
+        assert!(stored.contains("fingerprint"));
+        assert!(!stored.contains(&codes[0]));
+
+        digilegacy_security::session::lock();
+        assert_eq!(app.security_status().unwrap()["locked"], true);
+        // 锁定态下普通命令被挡住，但份额恢复仍可达
+        assert_eq!(
+            app.dispatch("assets.list", json!({})).unwrap_err().code,
+            "VAULT_LOCKED"
+        );
+        // 份额不足 → 明确报错，不进入
+        let short = app
+            .dispatch("security.shares.recover", json!({ "codes": codes[0..2] }))
+            .unwrap_err();
+        assert_eq!(short.code, "INVALID_ARGS");
+        assert_eq!(app.security_status().unwrap()["locked"], true);
+        let status = app
+            .dispatch("security.shares.recover", json!({ "codes": codes[0..3] }))
+            .unwrap();
+        assert_eq!(status["locked"], false);
+        assert_eq!(status["configured"], true);
+        digilegacy_security::session::lock();
+    }
+
+    #[test]
+    fn security_shares_passphrase_protection_is_enforced() {
+        let app = Application::new(Arc::new(Store::open_in_memory(None).unwrap()));
+        app.security_init("correct horse battery").unwrap();
+        let created = app
+            .dispatch(
+                "security.shares.create",
+                json!({ "threshold": 2, "total": 3, "passphrase": "correct horse battery" }),
+            )
+            .unwrap();
+        assert_eq!(created["passphraseProtected"], true);
+        let codes: Vec<String> = created["codes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_str().unwrap().to_string())
+            .collect();
+        digilegacy_security::session::lock();
+        let missing = app
+            .dispatch("security.shares.recover", json!({ "codes": codes[0..2] }))
+            .unwrap_err();
+        assert_eq!(missing.code, "INVALID_ARGS");
+        let wrong = app
+            .dispatch(
+                "security.shares.recover",
+                json!({ "codes": codes[0..2], "passphrase": "wrong passphrase" }),
+            )
+            .unwrap_err();
+        assert_eq!(wrong.code, "INVALID_ARGS");
+        let status = app
+            .dispatch(
+                "security.shares.recover",
+                json!({ "codes": codes[0..2], "passphrase": "correct horse battery" }),
+            )
+            .unwrap();
+        assert_eq!(status["locked"], false);
+        digilegacy_security::session::lock();
+    }
+
+    #[test]
+    fn security_shares_recover_requires_a_generated_kit() {
+        let app = Application::new(Arc::new(Store::open_in_memory(None).unwrap()));
+        app.security_init("correct horse battery").unwrap();
+        digilegacy_security::session::lock();
+        let missing = app
+            .dispatch(
+                "security.shares.recover",
+                json!({ "codes": ["DGL1-AAAA-AAAA-AAAA", "DGL1-BBBB-BBBB-BBBB"] }),
+            )
+            .unwrap_err();
+        assert_eq!(missing.code, "CONFLICT");
+        // 未解锁时不能生成份额
+        let locked = app
+            .dispatch(
+                "security.shares.create",
+                json!({ "threshold": 2, "total": 3 }),
+            )
+            .unwrap_err();
+        assert_eq!(locked.code, "VAULT_LOCKED");
+        digilegacy_security::session::lock();
+    }
+
+    #[test]
     fn security_init_command_is_one_time_and_returns_recovery_code() {
         let app = Application::new(Arc::new(Store::open_in_memory(None).unwrap()));
         let short = app
@@ -1742,7 +2239,6 @@ mod tests {
             config_key: None,
             db_key: Some(Zeroizing::new(key)),
             unlock_guard: Arc::new(Mutex::new(UnlockGuard::default())),
-            passcode_guard: Arc::new(Mutex::new(HashMap::new())),
         };
 
         let meta = app.security_checkpoint("before-upgrade").unwrap();
@@ -2389,6 +2885,86 @@ mod tests {
     }
 
     #[test]
+    fn checkin_link_token_is_single_use_and_resets_trigger() {
+        let app = app();
+        app.dispatch(
+            "trigger.configure",
+            json!({ "enabled": true, "days": 1, "pauseDays": 0 }),
+        )
+        .unwrap();
+        app.store()
+            .write(|conn| {
+                conn.execute(
+                    "UPDATE dms_config SET last_check_in='2020-01-01T00:00:00+00:00' WHERE id=1",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let evaluated = app.dispatch("trigger.evaluate", json!({})).unwrap();
+        assert_eq!(evaluated["status"], "triggered");
+
+        let token = app
+            .store()
+            .write(|conn| {
+                Ok(digilegacy_domains::checkin::issue_token(
+                    conn,
+                    "2026-01-01T00:00:00+00:00",
+                )?)
+            })
+            .unwrap();
+        assert_eq!(app.checkin_link_state(&token).unwrap()["valid"], true);
+        assert_eq!(
+            app.checkin_link_state("not-a-real-token").unwrap()["valid"],
+            false
+        );
+
+        let result = app.checkin_via_token(&token).unwrap();
+        assert_eq!(result["status"], "ok");
+        assert_eq!(
+            app.checkin_link_state(&token).unwrap()["valid"],
+            false,
+            "签到成功后令牌立即作废"
+        );
+        assert!(
+            app.checkin_via_token(&token).is_err(),
+            "同一链接不能二次签到"
+        );
+
+        let plan = app.dispatch("plan.get", json!({})).unwrap();
+        assert_eq!(plan["trigger"]["status"], "armed");
+        assert_eq!(plan["trigger"]["triggeredAt"], "");
+    }
+
+    #[test]
+    fn profile_set_keeps_or_clears_holder_email_for_reminders() {
+        let app = app();
+        let with_email = app
+            .dispatch(
+                "plan.profile.set",
+                json!({ "name": "林知远", "email": " holder@example.com " }),
+            )
+            .unwrap();
+        assert_eq!(with_email["holder"]["email"], "holder@example.com");
+
+        let kept = app
+            .dispatch("plan.profile.set", json!({ "name": "林知远" }))
+            .unwrap();
+        assert_eq!(kept["holder"]["email"], "holder@example.com");
+
+        let cleared = app
+            .dispatch("plan.profile.set", json!({ "name": "林知远", "email": "" }))
+            .unwrap();
+        assert_eq!(cleared["holder"]["email"], "");
+
+        let rejected = app.dispatch(
+            "plan.profile.set",
+            json!({ "name": "林知远", "email": "not-an-email" }),
+        );
+        assert!(rejected.is_err());
+    }
+
+    #[test]
     fn trigger_lifecycle_configures_evaluates_and_records_events() {
         let app = app();
         let configured = app
@@ -2594,6 +3170,166 @@ mod tests {
     }
 
     #[test]
+    fn audit_verify_anchors_tracks_rollback_and_reanchor_accepts_restored_chain() {
+        let dir = std::env::temp_dir().join(format!(
+            "dgl_app_audit_{}_{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("live.db");
+        let store = Store::open(&db, None).unwrap();
+        let app = Application::with_config_key(Arc::new(store), [5u8; 32]);
+
+        // Empty chain: nothing to anchor, nothing written on disk.
+        let empty = app.dispatch("audit.verify", json!({})).unwrap();
+        assert_eq!(empty["valid"], true);
+        assert_eq!(empty["checked"], 0);
+        assert_eq!(empty["headId"], "");
+        assert_eq!(empty["anchorStatus"], "none");
+        assert!(empty["anchorId"].is_null());
+        assert!(!anchor::anchor_path(&dir).exists());
+
+        // First non-empty verification anchors the head outside the database.
+        app.audit("test.event", "one").unwrap();
+        let first = app.dispatch("audit.verify", json!({})).unwrap();
+        assert_eq!(first["valid"], true);
+        assert_eq!(first["anchorStatus"], "created");
+        assert_eq!(first["headId"], "1");
+        assert_eq!(first["anchorId"], "1");
+        assert_eq!(first["headHash"], first["anchorHash"]);
+        let hash1 = first["headHash"].as_str().unwrap().to_string();
+        assert_eq!(hash1.len(), 64);
+        let stored = anchor::read_anchor(&dir).expect("anchor file");
+        assert_eq!(stored.id, 1);
+        assert_eq!(stored.hash, hash1);
+        assert!(anchor::anchor_path(&dir).starts_with(&dir));
+
+        // Unchanged chain: ok, anchor untouched.
+        let again = app.dispatch("audit.verify", json!({})).unwrap();
+        assert_eq!(again["anchorStatus"], "ok");
+        assert_eq!(again["anchorId"], "1");
+        assert_eq!(again["anchorHash"], first["anchorHash"]);
+
+        // New entries move the anchor forward.
+        app.audit("test.event", "two").unwrap();
+        let advanced = app.dispatch("audit.verify", json!({})).unwrap();
+        assert_eq!(advanced["anchorStatus"], "advanced");
+        assert_eq!(advanced["headId"], "2");
+        assert_eq!(advanced["anchorId"], "2");
+        assert_eq!(advanced["anchorHash"], advanced["headHash"]);
+        app.audit("test.event", "three").unwrap();
+        let third = app.dispatch("audit.verify", json!({})).unwrap();
+        assert_eq!(third["anchorStatus"], "advanced");
+        assert_eq!(third["anchorId"], "3");
+        let hash3 = anchor::read_anchor(&dir).unwrap().hash;
+
+        // Simulate a restore of an older copy: the anchored row 3 is gone but
+        // the remaining chain is still internally valid -> rollback.
+        app.store
+            .write(|conn| {
+                conn.execute("DELETE FROM audit_log WHERE id >= 3", [])?;
+                Ok(())
+            })
+            .unwrap();
+        let rollback = app.dispatch("audit.verify", json!({})).unwrap();
+        assert_eq!(rollback["valid"], false);
+        assert_eq!(rollback["chainValid"], true);
+        assert_eq!(rollback["checked"], 2);
+        assert_eq!(rollback["headId"], "2");
+        assert_eq!(rollback["anchorStatus"], "rollback");
+        assert_eq!(rollback["anchorId"], "3");
+        assert_eq!(rollback["anchorHash"].as_str().unwrap(), hash3);
+        // The old anchor stays on disk until someone explicitly accepts the new head.
+        assert_eq!(anchor::read_anchor(&dir).unwrap().id, 3);
+
+        // Re-anchoring is a write: it records itself in the chain and anchors the new head.
+        let reanchor = app.dispatch("audit.reanchor", json!({})).unwrap();
+        assert_eq!(reanchor["valid"], true);
+        assert_eq!(reanchor["anchorStatus"], "reanchored");
+        let new_head: i64 = reanchor["headId"].as_str().unwrap().parse().unwrap();
+        assert!(new_head >= 3);
+        assert_eq!(reanchor["anchorId"], reanchor["headId"]);
+        assert_eq!(anchor::read_anchor(&dir).unwrap().id, new_head);
+        let list = app
+            .dispatch("audit.list", json!({ "kind": "audit.reanchor" }))
+            .unwrap();
+        assert_eq!(list["total"], 1);
+        let subject = list["items"][0]["subject"].as_str().unwrap();
+        assert!(subject.contains("previous=#3"), "{subject}");
+        assert!(
+            subject.contains(&format!("hash={}…", &hash3[..12])),
+            "{subject}"
+        );
+        let after = app.dispatch("audit.verify", json!({})).unwrap();
+        assert_eq!(after["valid"], true);
+        assert_eq!(after["anchorStatus"], "ok");
+        assert_eq!(after["anchorId"], reanchor["headId"]);
+
+        // Tampering breaks the chain itself: verification reports the row and re-anchor refuses.
+        app.store
+            .write(|conn| {
+                conn.execute("UPDATE audit_log SET subject = 'tampered' WHERE id = 1", [])?;
+                Ok(())
+            })
+            .unwrap();
+        let broken = app.dispatch("audit.verify", json!({})).unwrap();
+        assert_eq!(broken["valid"], false);
+        assert_eq!(broken["chainValid"], false);
+        assert_eq!(broken["brokenAt"], "1");
+        let refused = app.dispatch("audit.reanchor", json!({})).unwrap_err();
+        assert_eq!(refused.code, "CONFLICT");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn checkpoint_drill_restores_into_a_scratch_dir_without_touching_the_live_store() {
+        let dir = std::env::temp_dir().join(format!(
+            "dgl_app_drill_{}_{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("live.db");
+        let store = Store::open(&db, None).unwrap();
+        let app = Application::with_config_key(Arc::new(store), [5u8; 32]);
+        app.audit("test.event", "before-checkpoint").unwrap();
+        let created = app
+            .dispatch("security.checkpoint.create", json!({ "label": "演练前" }))
+            .unwrap();
+        let id = created["id"].as_str().unwrap().to_string();
+        // Entries after the checkpoint must not leak into the drilled copy.
+        app.audit("test.event", "after-checkpoint").unwrap();
+        let drill = app
+            .dispatch("security.checkpoint.drill", json!({ "id": id }))
+            .unwrap();
+        assert_eq!(drill["id"], id);
+        assert_eq!(drill["ok"], true);
+        assert_eq!(drill["integrity"], "ok");
+        assert_eq!(drill["schemaVersion"], 22);
+        assert_eq!(drill["tables"], 34);
+        assert_eq!(drill["auditValid"], true);
+        assert_eq!(drill["auditChecked"], 1);
+        assert_eq!(drill["auditHead"].as_str().unwrap().len(), 64);
+        // The live store keeps its own newer chain and the checkpoint list.
+        let live = app.dispatch("audit.verify", json!({})).unwrap();
+        // checkpoint.create records itself in the live chain right after snapshotting.
+        assert_eq!(live["checked"], 3);
+        assert_eq!(
+            app.dispatch("security.checkpoint.list", json!({})).unwrap()["total"],
+            1
+        );
+        let missing = app
+            .dispatch(
+                "security.checkpoint.drill",
+                json!({ "id": "20990101-000000-000000" }),
+            )
+            .unwrap_err();
+        assert!(!missing.code.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn demo_flow_loads_checkup_trigger_and_family_page_then_resets() {
         let app = app();
         let initial = app.dispatch("demo.status", json!({})).unwrap();
@@ -2741,7 +3477,6 @@ mod tests {
             config_key: None,
             db_key: Some(Zeroizing::new(key)),
             unlock_guard: Arc::new(Mutex::new(UnlockGuard::default())),
-            passcode_guard: Arc::new(Mutex::new(HashMap::new())),
         };
         let created = app
             .dispatch("security.checkpoint.create", json!({ "label": "导出源" }))

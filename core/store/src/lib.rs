@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod anchor;
 mod audit;
 mod builtin_skills;
 pub mod checkpoint;

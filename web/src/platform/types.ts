@@ -355,7 +355,7 @@ export interface ConnectionDeleteResult {
 }
 
 export interface Plan {
-  holder: { name: string; updatedAt: string };
+  holder: { name: string; email: string; updatedAt: string };
   heirs: Heir[];
   trigger: Trigger;
 }
@@ -553,6 +553,7 @@ export interface DeliverableExport {
   fileName?: string;
   downloadUrl?: string;
   generatedAt?: string;
+  hash?: string;
 }
 
 export interface JobDetail {
@@ -574,6 +575,27 @@ export interface SecurityStatus {
   recoveryConfigured: boolean;
   keySource: "os" | "passphrase" | "unknown";
   lastBackupAt: string;
+}
+
+export interface SecuritySharesKit {
+  threshold: number;
+  total: number;
+  fingerprint: string;
+  createdAt: string;
+  passphraseProtected: boolean;
+  codes: string[];
+  html: string;
+}
+
+export interface SecuritySharesCreateInput {
+  threshold: number;
+  total: number;
+  passphrase?: string;
+}
+
+export interface SecuritySharesRecoverInput {
+  codes: string[];
+  passphrase?: string;
 }
 
 export interface AuditItem {
@@ -645,12 +667,24 @@ export interface LocalModelsPayload {
   runtime: LocalModelRuntime;
 }
 
+export interface LocalModelModelDetail {
+  id: string;
+  parameterSize?: string;
+  quantization?: string;
+  family?: string;
+  sizeBytes?: number;
+}
+
 export interface LocalModelService {
   id: string;
   name: string;
   port: number;
   baseUrl: string;
   models: string[];
+  probe?: "ollama-tags" | "openai-models" | "health";
+  status?: "ready" | "loading" | "auth_required";
+  version?: string;
+  modelDetails?: LocalModelModelDetail[];
 }
 
 export interface LocalModelDiscovery {
@@ -760,6 +794,33 @@ export interface CheckpointVerify {
   id: string;
   schemaVersion: number;
   createdAt: string;
+}
+
+export interface CheckpointDrillResult {
+  id: string;
+  ok: boolean;
+  integrity: string;
+  schemaVersion: number;
+  tables: number;
+  auditValid: boolean;
+  auditChecked: number;
+  auditHead: string;
+}
+
+export type AuditAnchorStatus = "created" | "advanced" | "ok" | "rollback" | "reanchored" | "none";
+
+export interface AuditVerifyResult {
+  valid: boolean;
+  chainValid: boolean;
+  checked: number;
+  brokenAt: string | null;
+  headId: string;
+  headHash: string;
+  anchorStatus: AuditAnchorStatus;
+  anchorId: string | null;
+  anchorHash: string | null;
+  anchorVerifiedAt: string | null;
+  verifiedAt: string;
 }
 
 export interface CheckpointRestore {

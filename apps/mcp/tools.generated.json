@@ -19,10 +19,97 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "AssetsDiscoverOutput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "categories",
+        "suggestions",
+        "total"
+      ],
+      "properties": {
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label",
+              "labelEn",
+              "count"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "labelEn": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "suggestions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "kind",
+              "platform",
+              "category",
+              "reason",
+              "reasonEn",
+              "exists"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "platform": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "reasonEn": {
+                "type": "string"
+              },
+              "exists": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "assets.discover"
@@ -38,10 +125,150 @@
       "additionalProperties": false,
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "Overview",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace",
+        "completion",
+        "assetsTotal",
+        "heirsTotal",
+        "approvalsPending",
+        "alerts",
+        "modules",
+        "activity",
+        "drillsTotal",
+        "drillsPassed",
+        "lastDrillAt",
+        "triggerEnabled",
+        "heirsMissingEmail",
+        "profileReady",
+        "assetKinds"
+      ],
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "completion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "assetsTotal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "heirsTotal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "approvalsPending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "alerts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "drillsTotal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "drillsPassed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastDrillAt": {
+          "type": "string"
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "planned",
+                  "degraded"
+                ]
+              }
+            }
+          }
+        },
+        "activity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "at",
+              "title",
+              "kind"
+            ],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "triggerEnabled": {
+          "type": "boolean"
+        },
+        "heirsMissingEmail": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "profileReady": {
+          "type": "boolean"
+        },
+        "assetKinds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "count"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "app.overview"
@@ -79,10 +306,69 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "AuditPage",
+      "type": "object",
+      "required": [
+        "items",
+        "total"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "at",
+              "kind",
+              "subject",
+              "outcome",
+              "hash",
+              "prevHash"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "outcome": {
+                "type": "string"
+              },
+              "hash": {
+                "type": "string"
+              },
+              "prevHash": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "audit.list"
@@ -145,10 +431,40 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "AssetsListOutput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "asset.output.json"
+          }
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "assets.list"
@@ -174,10 +490,121 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "Asset",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "status",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "account",
+            "file",
+            "device",
+            "domain",
+            "subscription",
+            "physical",
+            "financial",
+            "real_estate",
+            "vehicle",
+            "intellectual_property",
+            "business",
+            "virtual_item",
+            "membership",
+            "identity",
+            "other"
+          ]
+        },
+        "platform": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "archived"
+          ]
+        },
+        "value": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "valueStatus": {
+          "type": "string",
+          "enum": [
+            "market",
+            "appraised",
+            "insured",
+            "unknown"
+          ]
+        },
+        "identifier": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "登录名、卡号后四位或证照编号；不存放口令。"
+        },
+        "ownershipShare": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "如 100%、50% 或 1/2。"
+        },
+        "beneficiary": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "继承人或指定接收人。"
+        },
+        "beneficiaryContact": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "电话或邮箱。"
+        },
+        "credentialLocation": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "密码管理器条目、保险柜或纸质文件位置。"
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 10,
+          "description": "YYYY-MM-DD，留空表示无期限。"
+        },
+        "quantity": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "可留空。"
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "份、股、台、件等。"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "assets.get"
@@ -193,10 +620,114 @@
       "additionalProperties": false,
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "Plan",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "holder",
+        "heirs",
+        "trigger"
+      ],
+      "properties": {
+        "holder": {
+          "type": "object",
+          "required": [
+            "name",
+            "email",
+            "updatedAt"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "email": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "string"
+            }
+          }
+        },
+        "heirs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "role",
+              "email",
+              "phone"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "trigger": {
+          "type": "object",
+          "required": [
+            "mode",
+            "days",
+            "status",
+            "lastCheckIn",
+            "nextCheckAt",
+            "pausedUntil",
+            "triggeredAt",
+            "stage"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string"
+            },
+            "days": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            },
+            "lastCheckIn": {
+              "type": "string"
+            },
+            "nextCheckAt": {
+              "type": "string"
+            },
+            "pausedUntil": {
+              "type": "string"
+            },
+            "triggeredAt": {
+              "type": "string"
+            },
+            "stage": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            }
+          }
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "plan.get"
@@ -234,10 +765,48 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "PoliciesListOutput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "nextCursor",
+        "total",
+        "categories"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "policy.output.json"
+          }
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "policies.list"
@@ -263,10 +832,117 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "Policy",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "category",
+        "requiredDocuments",
+        "processDescription",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nameEn": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "subtype": {
+          "type": "string"
+        },
+        "hasProperty": {
+          "type": "boolean"
+        },
+        "hasPersonality": {
+          "type": "boolean"
+        },
+        "inheritable": {
+          "type": "boolean"
+        },
+        "requiredDocuments": {
+          "type": "string"
+        },
+        "processDescription": {
+          "type": "string"
+        },
+        "estimatedDifficulty": {
+          "type": "string"
+        },
+        "officialPolicyUrl": {
+          "type": "string"
+        },
+        "estimatedTimeDays": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "dataSource": {
+          "type": "string"
+        },
+        "inheritanceFormUrl": {
+          "type": "string"
+        },
+        "monetizationPath": {
+          "type": "string"
+        },
+        "legalTemplateIds": {
+          "type": "string"
+        },
+        "riskWarnings": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "string"
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "sourceUrl",
+            "verifiedAt",
+            "note"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "unverified",
+                "source_cited",
+                "verified",
+                "disputed"
+              ]
+            },
+            "sourceUrl": {
+              "type": "string"
+            },
+            "verifiedAt": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "policies.get"
@@ -308,10 +984,117 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "Policy",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "category",
+        "requiredDocuments",
+        "processDescription",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nameEn": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "subtype": {
+          "type": "string"
+        },
+        "hasProperty": {
+          "type": "boolean"
+        },
+        "hasPersonality": {
+          "type": "boolean"
+        },
+        "inheritable": {
+          "type": "boolean"
+        },
+        "requiredDocuments": {
+          "type": "string"
+        },
+        "processDescription": {
+          "type": "string"
+        },
+        "estimatedDifficulty": {
+          "type": "string"
+        },
+        "officialPolicyUrl": {
+          "type": "string"
+        },
+        "estimatedTimeDays": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "dataSource": {
+          "type": "string"
+        },
+        "inheritanceFormUrl": {
+          "type": "string"
+        },
+        "monetizationPath": {
+          "type": "string"
+        },
+        "legalTemplateIds": {
+          "type": "string"
+        },
+        "riskWarnings": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "string"
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "sourceUrl",
+            "verifiedAt",
+            "note"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "unverified",
+                "source_cited",
+                "verified",
+                "disputed"
+              ]
+            },
+            "sourceUrl": {
+              "type": "string"
+            },
+            "verifiedAt": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "policies.provenance.set"
@@ -352,10 +1135,49 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "PolicyCandidatesListOutput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "nextCursor",
+        "total",
+        "lastSyncAt",
+        "lastStatus"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "policy.candidate.output.json"
+          }
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastSyncAt": {
+          "type": "string"
+        },
+        "lastStatus": {
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "policies.candidates.list"
@@ -389,10 +1211,58 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "RunsListOutput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "status",
+              "title",
+              "steps"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "integer"
+              },
+              "startedAt": {
+                "type": "string"
+              },
+              "tokens": {
+                "type": "integer"
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "agent.runs.list"
@@ -416,10 +1286,177 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "AgentUsageSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "since",
+        "days",
+        "totals",
+        "byDay",
+        "byModel"
+      ],
+      "properties": {
+        "since": {
+          "type": "string"
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90
+        },
+        "totals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "plans",
+            "runs",
+            "tokensIn",
+            "tokensOut",
+            "tokens",
+            "costMicros",
+            "pricedPlans",
+            "unpricedPlans"
+          ],
+          "properties": {
+            "plans": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "runs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tokensIn": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tokensOut": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "costMicros": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pricedPlans": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unpricedPlans": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "byDay": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "day",
+              "plans",
+              "runs",
+              "tokensIn",
+              "tokensOut",
+              "tokens",
+              "costMicros",
+              "unpricedPlans"
+            ],
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "plans": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "runs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tokensIn": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tokensOut": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "costMicros": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unpricedPlans": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "byModel": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "model",
+              "plans",
+              "tokensIn",
+              "tokensOut",
+              "tokens",
+              "costMicros",
+              "unpricedPlans"
+            ],
+            "properties": {
+              "model": {
+                "type": "string"
+              },
+              "plans": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tokensIn": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tokensOut": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "costMicros": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unpricedPlans": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "agent.usage.summary"
@@ -445,10 +1482,126 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "AgentRunDetail",
+      "type": "object",
+      "required": [
+        "id",
+        "status",
+        "task",
+        "steps",
+        "toolsUsed",
+        "rounds",
+        "startedAt",
+        "tokens",
+        "tokensIn",
+        "tokensOut",
+        "costMicros",
+        "usagePriced",
+        "planId"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "waiting_approval",
+            "succeeded",
+            "failed",
+            "rejected",
+            "cancelling",
+            "cancelled"
+          ]
+        },
+        "task": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "tool",
+              "status"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string"
+              },
+              "args": {
+                "type": "object"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "pending_approval",
+                  "done",
+                  "failed",
+                  "rejected",
+                  "cancelled"
+                ]
+              },
+              "result": {},
+              "error": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "toolsUsed": {
+          "type": "string"
+        },
+        "rounds": {
+          "type": "integer"
+        },
+        "startedAt": {
+          "type": "string"
+        },
+        "finalText": {
+          "type": "string"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokensIn": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokensOut": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "costMicros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "usagePriced": {
+          "type": "boolean"
+        },
+        "planId": {
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "agent.runs.get"
@@ -477,10 +1630,73 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "ApprovalPage",
+      "type": "object",
+      "required": [
+        "items",
+        "pending"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "runId",
+              "tool",
+              "status",
+              "createdAt"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "runId": {
+                "type": "string"
+              },
+              "tool": {
+                "type": "string"
+              },
+              "objectKey": {
+                "type": "string"
+              },
+              "diff": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "rejected",
+                  "expired"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "decidedAt": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "pending": {
+          "type": "integer"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "agent.approvals.list"
@@ -496,10 +1712,46 @@
       "additionalProperties": false,
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "SecurityStatus",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "configured",
+        "locked",
+        "recoveryConfigured",
+        "keySource",
+        "lastBackupAt"
+      ],
+      "properties": {
+        "configured": {
+          "type": "boolean"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "recoveryConfigured": {
+          "type": "boolean"
+        },
+        "keySource": {
+          "type": "string",
+          "enum": [
+            "os",
+            "passphrase",
+            "unknown"
+          ]
+        },
+        "lastBackupAt": {
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "security.status"
@@ -543,10 +1795,50 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "Job",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jobId",
+        "status"
+      ],
+      "properties": {
+        "jobId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "progress": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "downloadUrl": {
+          "type": "string"
+        },
+        "generatedAt": {
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
+      "idempotentHint": false,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "deliver.export"
@@ -572,10 +1864,64 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "JobDetail",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jobId",
+        "kind",
+        "status",
+        "progress"
+      ],
+      "properties": {
+        "jobId": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "progress": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "payload": {
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        },
+        "errorCode": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "finishedAt": {
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "jobs.get"
@@ -604,10 +1950,64 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "TriggerEventsPage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "nextCursor",
+        "total"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "createdAt",
+              "kind",
+              "stage",
+              "detail"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "integer"
+              },
+              "detail": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "trigger.events.list"
@@ -643,10 +2043,100 @@
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "NotificationPage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "nextCursor",
+        "total"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "createdAt",
+              "triggerEventId",
+              "kind",
+              "recipient",
+              "recipientRole",
+              "subject",
+              "body",
+              "status",
+              "attempts",
+              "lastError",
+              "sentAt"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "triggerEventId": {
+                "type": "integer"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "recipient": {
+                "type": "string"
+              },
+              "recipientRole": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "sent",
+                  "failed",
+                  "blocked"
+                ]
+              },
+              "attempts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lastError": {
+                "type": "string"
+              },
+              "sentAt": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "nextCursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "notifications.list"
@@ -662,10 +2152,99 @@
       "additionalProperties": false,
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     },
+    "outputSchema": {
+      "title": "ConnectionPage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "total"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "label",
+              "enabled",
+              "lastCheckAt",
+              "lastStatus",
+              "lastError",
+              "updatedAt",
+              "source"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "llm",
+                  "policy",
+                  "smtp",
+                  "imap",
+                  "heartbeat",
+                  "webhook",
+                  "feishu",
+                  "wecom",
+                  "mcp"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "lastCheckAt": {
+                "type": "string"
+              },
+              "lastStatus": {
+                "type": "string",
+                "enum": [
+                  "unconfigured",
+                  "ok",
+                  "degraded",
+                  "error",
+                  "disabled"
+                ]
+              },
+              "lastError": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "env",
+                  "stored"
+                ]
+              }
+            }
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     },
     "_meta": {
       "digilegacy/command": "connections.list"

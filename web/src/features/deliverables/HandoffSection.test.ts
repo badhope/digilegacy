@@ -183,6 +183,7 @@ describe("HandoffSection", () => {
         fileName: "digilegacy-handoff.html",
         downloadUrl: "/api/v1/exports/job_handoff_1",
         generatedAt: "2026-12-26T10:00:00+08:00",
+        hash: "a".repeat(64),
       }),
     );
     vi.spyOn(platformClient, "exportUrl").mockReturnValue("/api/v1/exports/job_handoff_1");
@@ -199,5 +200,6 @@ describe("HandoffSection", () => {
     expect(exportDeliverable).toHaveBeenCalledWith("handoff", "zh-CN");
     expect(wrapper.text()).toContain("离线交接包已生成");
     expect(wrapper.find(".handoff-offline-link").attributes("href")).toBe("/api/v1/exports/job_handoff_1");
+    expect(wrapper.find(".handoff-offline-hash").text()).toContain("a".repeat(64));
   });
 });

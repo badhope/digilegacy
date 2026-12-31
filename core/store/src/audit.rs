@@ -163,6 +163,28 @@ impl Store {
         })
     }
 
+    /// Latest `(id, hash)` of the chain, or `None` when the log is empty.
+    pub fn audit_head(&self) -> Result<Option<(i64, String)>> {
+        self.read(|conn| {
+            conn.query_row(
+                "SELECT id, hash FROM audit_log ORDER BY id DESC LIMIT 1",
+                [],
+                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+            )
+            .optional()
+        })
+    }
+
+    /// Stored hash of one audit row (used by the anchor comparison).
+    pub fn audit_hash_at(&self, id: i64) -> Result<Option<String>> {
+        self.read(|conn| {
+            conn.query_row("SELECT hash FROM audit_log WHERE id=?1", [id], |r| {
+                r.get::<_, String>(0)
+            })
+            .optional()
+        })
+    }
+
     pub fn audit_count(&self, kind: Option<&str>) -> Result<i64> {
         self.read(|conn| {
             let count = conn.query_row(
@@ -235,6 +257,18 @@ mod tests {
         let assets = store.audit_page(10, None, Some("asset.create")).unwrap();
         assert_eq!(assets.len(), 1);
         assert_eq!(store.audit_count(Some("asset.update")).unwrap(), 1);
+    }
+
+    #[test]
+    fn head_and_lookup_track_the_last_row() {
+        let store = Store::open_in_memory(None).unwrap();
+        assert!(store.audit_head().unwrap().is_none());
+        assert!(store.audit_hash_at(1).unwrap().is_none());
+        let a = store.append_audit("a", "s", "ok", "").unwrap();
+        let b = store.append_audit("b", "s", "ok", "").unwrap();
+        assert_eq!(store.audit_head().unwrap(), Some((b.id, b.hash.clone())));
+        assert_eq!(store.audit_hash_at(a.id).unwrap(), Some(a.hash.clone()));
+        assert_eq!(store.audit_hash_at(99).unwrap(), None);
     }
 
     #[test]

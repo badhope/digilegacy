@@ -782,40 +782,227 @@ const LOCAL_SERVICES: &[(&str, &str, u16)] = &[
     ("vllm", "vLLM", 8000),
 ];
 
-fn probe_local_service(id: &str, name: &str, port: u16) -> Option<serde_json::Value> {
-    let client = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_millis(1200))
+const PROBE_TIMEOUT_MS: u64 = 1200;
+const MAX_PROBE_BODY: usize = 512 * 1024;
+const MAX_DISCOVERED_MODELS: usize = 80;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DiscoveredModelDetail {
+    id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parameter_size: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    quantization: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    family: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    size_bytes: Option<u64>,
+}
+
+enum V1Probe {
+    Models(Vec<String>),
+    AuthRequired,
+}
+
+enum HealthProbe {
+    Ready,
+    Loading,
+}
+
+fn local_probe_client() -> Option<reqwest::blocking::Client> {
+    reqwest::blocking::Client::builder()
+        .timeout(Duration::from_millis(PROBE_TIMEOUT_MS))
         .no_proxy()
+        // Loopback-only probes must never be bounced elsewhere by a redirect.
+        .redirect(reqwest::redirect::Policy::none())
         .build()
-        .ok()?;
+        .ok()
+}
+
+fn http_get_local(
+    client: &reqwest::blocking::Client,
+    port: u16,
+    path: &str,
+) -> Option<(u16, Vec<u8>)> {
     let response = client
-        .get(format!("http://127.0.0.1:{port}/v1/models"))
+        .get(format!("http://127.0.0.1:{port}{path}"))
         .send()
         .ok()?;
-    if !response.status().is_success() {
+    let status = response.status().as_u16();
+    if response
+        .content_length()
+        .is_some_and(|len| len > MAX_PROBE_BODY as u64)
+    {
         return None;
     }
-    let body: serde_json::Value = response.json().ok()?;
-    let mut models: Vec<String> = body
+    let bytes = response.bytes().ok()?;
+    if bytes.len() > MAX_PROBE_BODY {
+        return None;
+    }
+    Some((status, bytes.to_vec()))
+}
+
+fn non_empty_str(value: Option<&serde_json::Value>) -> Option<String> {
+    value
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string)
+}
+
+/// `GET /api/tags` — Ollama's native model list, which keeps per-model
+/// details (parameter size, quantization, family, size) that `/v1/models`
+/// drops, and also answers on deployments that do not expose `/v1`.
+fn probe_ollama_native(
+    client: &reqwest::blocking::Client,
+    port: u16,
+) -> Option<(Vec<String>, Vec<DiscoveredModelDetail>)> {
+    let (status, body) = http_get_local(client, port, "/api/tags")?;
+    if status != 200 {
+        return None;
+    }
+    let json: serde_json::Value = serde_json::from_slice(&body).ok()?;
+    let rows = json.get("models")?.as_array()?;
+    let mut models: Vec<String> = Vec::new();
+    let mut details: Vec<DiscoveredModelDetail> = Vec::new();
+    for row in rows {
+        let Some(id) = non_empty_str(row.get("name")).or_else(|| non_empty_str(row.get("model")))
+        else {
+            continue;
+        };
+        let info = row.get("details");
+        details.push(DiscoveredModelDetail {
+            id: id.clone(),
+            parameter_size: non_empty_str(info.and_then(|value| value.get("parameter_size"))),
+            quantization: non_empty_str(info.and_then(|value| value.get("quantization_level"))),
+            family: non_empty_str(info.and_then(|value| value.get("family"))),
+            size_bytes: row.get("size").and_then(serde_json::Value::as_u64),
+        });
+        models.push(id);
+    }
+    models.sort();
+    models.dedup();
+    models.truncate(MAX_DISCOVERED_MODELS);
+    details.sort_by(|left, right| left.id.cmp(&right.id));
+    details.dedup_by(|left, right| left.id == right.id);
+    details.truncate(MAX_DISCOVERED_MODELS);
+    Some((models, details))
+}
+
+fn probe_ollama_version(client: &reqwest::blocking::Client, port: u16) -> Option<String> {
+    let (status, body) = http_get_local(client, port, "/api/version")?;
+    if status != 200 {
+        return None;
+    }
+    let json: serde_json::Value = serde_json::from_slice(&body).ok()?;
+    non_empty_str(json.get("version"))
+}
+
+/// `GET /v1/models` — the OpenAI-compatible list. 401/403 means the server is
+/// alive but wants an API key (for example `llama-server --api-key …`).
+fn probe_v1_models(client: &reqwest::blocking::Client, port: u16) -> Option<V1Probe> {
+    let (status, body) = http_get_local(client, port, "/v1/models")?;
+    if status == 401 || status == 403 {
+        return Some(V1Probe::AuthRequired);
+    }
+    if status != 200 {
+        return None;
+    }
+    let json: serde_json::Value = serde_json::from_slice(&body).ok()?;
+    let mut models: Vec<String> = json
         .get("data")
-        .and_then(|value| value.as_array())
+        .and_then(serde_json::Value::as_array)
         .map(|rows| {
             rows.iter()
-                .filter_map(|row| row.get("id").and_then(|id| id.as_str()))
-                .map(str::to_string)
+                .filter_map(|row| non_empty_str(row.get("id")))
                 .collect()
         })
         .unwrap_or_default();
     models.sort();
     models.dedup();
-    models.truncate(80);
-    Some(serde_json::json!({
+    models.truncate(MAX_DISCOVERED_MODELS);
+    Some(V1Probe::Models(models))
+}
+
+/// `GET /health` — llama.cpp answers 200 `{"status":"ok"}` once the model is
+/// loaded and 503 `{"error":{"message":"Loading model"}}` while it is still
+/// loading; vLLM answers 200 with an empty body when ready.
+fn probe_health(client: &reqwest::blocking::Client, port: u16) -> Option<HealthProbe> {
+    let (status, body) = http_get_local(client, port, "/health")?;
+    match status {
+        200 => Some(HealthProbe::Ready),
+        503 => {
+            let text = String::from_utf8_lossy(&body).to_ascii_lowercase();
+            text.contains("loading").then_some(HealthProbe::Loading)
+        }
+        _ => None,
+    }
+}
+
+fn probe_local_service(id: &str, name: &str, port: u16) -> Option<serde_json::Value> {
+    let client = local_probe_client()?;
+    let mut probe = "openai-models";
+    let mut status = "ready";
+    let mut models: Vec<String> = Vec::new();
+    let mut model_details: Vec<DiscoveredModelDetail> = Vec::new();
+    let mut detected = false;
+
+    if id == "ollama" {
+        if let Some((names, details)) = probe_ollama_native(&client, port) {
+            probe = "ollama-tags";
+            models = names;
+            model_details = details;
+            detected = true;
+        }
+    }
+    if !detected {
+        match probe_v1_models(&client, port) {
+            Some(V1Probe::Models(names)) => {
+                models = names;
+                detected = true;
+            }
+            Some(V1Probe::AuthRequired) => {
+                status = "auth_required";
+                detected = true;
+            }
+            None => {
+                // The OpenAI list failed: the server may still be loading its
+                // model (llama.cpp 503) or ready without exposing a list.
+                probe = "health";
+                match probe_health(&client, port) {
+                    Some(HealthProbe::Ready) => detected = true,
+                    Some(HealthProbe::Loading) => {
+                        status = "loading";
+                        detected = true;
+                    }
+                    None => return None,
+                }
+            }
+        }
+    }
+    let version = if id == "ollama" && detected {
+        probe_ollama_version(&client, port)
+    } else {
+        None
+    };
+
+    let mut service = serde_json::json!({
         "id": id,
         "name": name,
         "port": port,
         "baseUrl": format!("http://127.0.0.1:{port}/v1"),
+        "probe": probe,
+        "status": status,
         "models": models,
-    }))
+    });
+    if let Some(version) = version {
+        service["version"] = serde_json::json!(version);
+    }
+    if !model_details.is_empty() {
+        service["modelDetails"] = serde_json::json!(model_details);
+    }
+    Some(service)
 }
 
 fn discovery_targets() -> Vec<(String, String, u16)> {
@@ -968,30 +1155,158 @@ mod tests {
         assert!(manager.is_verified(&spec));
         let _ = fs::remove_dir_all(root);
     }
-    #[test]
-    fn discovery_parses_openai_models_and_ignores_closed_port() {
+    type MockRoute = (&'static str, u16, &'static str);
+
+    /// Minimal loopback HTTP mock: answers every request from `routes`
+    /// (path → status/body), 404 for anything else. Thread lives until the
+    /// test process exits; each test binds its own ephemeral port.
+    fn spawn_models_mock(routes: Vec<MockRoute>) -> u16 {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
-        let worker = std::thread::spawn(move || {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut buf = [0u8; 512];
-            let _ = stream.read(&mut buf);
-            let body = r#"{"data":[{"id":"qwen-local"},{"id":"llama-local"}]}"#;
-            let _ = stream.write_all(
-                format!(
-                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                    body.len(),
-                    body
-                )
-                .as_bytes(),
-            );
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut buf = [0u8; 1024];
+                let read = stream.read(&mut buf).unwrap_or(0);
+                let request = String::from_utf8_lossy(&buf[..read]);
+                let target = request
+                    .lines()
+                    .next()
+                    .and_then(|line| line.split_whitespace().nth(1))
+                    .unwrap_or("/");
+                let path = target.split('?').next().unwrap_or(target);
+                let (status, body) = routes
+                    .iter()
+                    .find(|(route, _, _)| *route == path)
+                    .map(|(_, status, body)| (*status, *body))
+                    .unwrap_or((404, r#"{"error":"not found"}"#));
+                let reason = match status {
+                    200 => "OK",
+                    302 => "Found",
+                    401 => "Unauthorized",
+                    403 => "Forbidden",
+                    503 => "Service Unavailable",
+                    _ => "Error",
+                };
+                let mut head = format!(
+                    "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
+                    body.len()
+                );
+                if status == 302 {
+                    head.push_str("Location: http://example.com/elsewhere\r\n");
+                }
+                head.push_str("\r\n");
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(body.as_bytes());
+            }
         });
+        port
+    }
+
+    #[test]
+    fn discovery_parses_openai_models_and_ignores_closed_port() {
+        let port = spawn_models_mock(vec![(
+            "/v1/models",
+            200,
+            r#"{"data":[{"id":"qwen-local"},{"id":"llama-local"},{"id":"qwen-local"}]}"#,
+        )]);
+        // Ollama id with no native /api/tags falls back to the OpenAI list.
         let service = probe_local_service("ollama", "Ollama", port).unwrap();
         assert_eq!(service["baseUrl"], format!("http://127.0.0.1:{port}/v1"));
+        assert_eq!(service["probe"], "openai-models");
+        assert_eq!(service["status"], "ready");
         assert_eq!(service["models"][0], "llama-local");
         assert_eq!(service["models"][1], "qwen-local");
-        worker.join().unwrap();
+        assert_eq!(service["models"].as_array().unwrap().len(), 2);
+        assert!(service.get("version").is_none());
+        assert!(service.get("modelDetails").is_none());
         // Port 1 is closed/unbindable for a regular listener; discovery must skip it.
         assert!(probe_local_service("closed", "Closed", 1).is_none());
+    }
+
+    #[test]
+    fn discovery_prefers_ollama_native_tags_and_version() {
+        let port = spawn_models_mock(vec![
+            (
+                "/api/tags",
+                200,
+                r#"{"models":[
+                    {"name":"qwen2.5:1.5b","model":"qwen2.5:1.5b","size":986308096,
+                     "details":{"family":"qwen2","parameter_size":"1.5B","quantization_level":"Q4_K_M"}},
+                    {"name":"llama3.2:latest","model":"llama3.2:latest","size":2019393189,
+                     "details":{"family":"llama","parameter_size":"3.2B","quantization_level":"Q4_K_M"}}
+                ]}"#,
+            ),
+            ("/api/version", 200, r#"{"version":"0.5.7"}"#),
+        ]);
+        let service = probe_local_service("ollama", "Ollama", port).unwrap();
+        assert_eq!(service["probe"], "ollama-tags");
+        assert_eq!(service["status"], "ready");
+        assert_eq!(service["version"], "0.5.7");
+        assert_eq!(
+            service["models"],
+            serde_json::json!(["llama3.2:latest", "qwen2.5:1.5b"])
+        );
+        let details = service["modelDetails"].as_array().unwrap();
+        assert_eq!(details.len(), 2);
+        assert_eq!(details[0]["id"], "llama3.2:latest");
+        assert_eq!(details[0]["parameterSize"], "3.2B");
+        assert_eq!(details[0]["quantization"], "Q4_K_M");
+        assert_eq!(details[0]["family"], "llama");
+        assert_eq!(details[0]["sizeBytes"], 2019393189u64);
+        assert_eq!(details[1]["id"], "qwen2.5:1.5b");
+        assert_eq!(details[1]["parameterSize"], "1.5B");
+    }
+
+    #[test]
+    fn discovery_reports_llama_cpp_loading_via_health() {
+        let port = spawn_models_mock(vec![
+            (
+                "/v1/models",
+                503,
+                r#"{"error":{"code":503,"message":"Loading model","type":"unavailable_error"}}"#,
+            ),
+            (
+                "/health",
+                503,
+                r#"{"error":{"code":503,"message":"Loading model","type":"unavailable_error"}}"#,
+            ),
+        ]);
+        let service = probe_local_service("llama-cpp", "llama.cpp", port).unwrap();
+        assert_eq!(service["probe"], "health");
+        assert_eq!(service["status"], "loading");
+        assert!(service["models"].as_array().unwrap().is_empty());
+        assert!(service.get("version").is_none());
+    }
+
+    #[test]
+    fn discovery_marks_api_key_protected_servers() {
+        let port = spawn_models_mock(vec![
+            ("/v1/models", 401, r#"{"error":"unauthorized"}"#),
+            // /health is public on llama.cpp; it must not mask the missing key.
+            ("/health", 200, r#"{"status":"ok"}"#),
+        ]);
+        let service = probe_local_service("llama-cpp", "llama.cpp", port).unwrap();
+        assert_eq!(service["probe"], "openai-models");
+        assert_eq!(service["status"], "auth_required");
+        assert!(service["models"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn discovery_falls_back_to_health_for_ready_servers_without_a_model_list() {
+        let port = spawn_models_mock(vec![("/health", 200, r#"{"status":"ok"}"#)]);
+        let service = probe_local_service("llama-cpp", "llama.cpp", port).unwrap();
+        assert_eq!(service["probe"], "health");
+        assert_eq!(service["status"], "ready");
+        assert!(service["models"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn discovery_does_not_follow_redirects() {
+        let port = spawn_models_mock(vec![
+            ("/v1/models", 302, ""),
+            ("/health", 404, r#"{"error":"not found"}"#),
+        ]);
+        assert!(probe_local_service("llama-cpp", "llama.cpp", port).is_none());
     }
 }

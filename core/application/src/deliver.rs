@@ -532,9 +532,36 @@ pub fn handoff_page_with_link(
 }
 
 /// Self-contained copy the holder can keep, print or hand over offline.
-/// Unlike the bearer link it never expires, so its boundary copy says so.
+/// Unlike the bearer link it never expires, so its boundary copy says so, and
+/// it carries a checksum the family can re-compute to prove the file was not
+/// altered after export.
 pub fn handoff_offline_page(store: &Store, generated_at: &str) -> Result<String, PlatformError> {
-    handoff_page_inner(store, generated_at, true, None)
+    let html = handoff_page_inner(store, generated_at, true, None)?;
+    Ok(stamp_offline_checksum(html))
+}
+
+/// 64 zero characters stand in for the checksum while it is being computed.
+pub const OFFLINE_CHECKSUM_PLACEHOLDER: &str =
+    "0000000000000000000000000000000000000000000000000000000000000000";
+
+/// Insert the self-checksum block before `</footer>` and replace its placeholder
+/// with the SHA-256 of the whole document computed with the placeholder in place.
+/// To verify, replace the displayed 64 hex digits back with 64 zeros and hash the
+/// file again: a match proves nothing else in the page was edited.
+fn stamp_offline_checksum(html: String) -> String {
+    const ANCHOR: &str = "</footer></main></body></html>";
+    let block = format!(
+        "<p class=\"checksum\">内容自校验（SHA-256）：<code class=\"mono\" id=\"dgl-checksum\">{OFFLINE_CHECKSUM_PLACEHOLDER}</code><br>自检方法：把上面这串 64 位十六进制改成 64 个 0，再用 <code>sha256sum</code> 对整份 HTML 文件求值，结果应等于上面这串校验和；对不上说明文件在导出后被改动过。</p>"
+    );
+    let Some(pos) = html.rfind(ANCHOR) else {
+        return html;
+    };
+    let mut stamped = String::with_capacity(html.len() + block.len());
+    stamped.push_str(&html[..pos]);
+    stamped.push_str(&block);
+    stamped.push_str(&html[pos..]);
+    let digest = hash(stamped.as_bytes());
+    stamped.replacen(OFFLINE_CHECKSUM_PLACEHOLDER, &digest, 1)
 }
 
 fn claim_status_zh(status: &str) -> &'static str {
@@ -1161,6 +1188,68 @@ mod tests {
         assert!(html.contains("工具包"));
         assert!(html.contains("@media print"));
         assert!(!html.contains("<script"));
+        let _ = std::fs::remove_file(store.path());
+    }
+
+    #[test]
+    fn offline_pack_is_self_contained_and_carries_a_recomputable_checksum() {
+        let store = temp_store("handoff_offline_selfcheck");
+        policy::seed_if_empty(&store).unwrap();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "INSERT INTO user_profile (id, full_name, created_at, updated_at) VALUES (1, '林建国', 'now', 'now')
+                     ON CONFLICT(id) DO UPDATE SET full_name=excluded.full_name",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT OR IGNORE INTO platforms (id,name,category) VALUES (1,'支付宝','支付')",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT INTO digital_assets (platform_id,category,account_description,created_at,updated_at) VALUES (1,'account','主账号','now','now')",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT INTO heirs (name,relation,phone,email,share_note,is_executor,created_at,updated_at)
+                     VALUES ('林若岚','妹妹','13800000000','sister@example.com','',1,'now','now')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let html = handoff_offline_page(&store, "2026-12-25T10:00:00+08:00").unwrap();
+
+        // Self-contained: no scripts, no <link>, no images, no imported fonts or CSS urls;
+        // every URL left in the page is a plain hyperlink the reader may choose to open.
+        assert!(html.contains("@media print"));
+        assert!(html.contains("name=\"viewport\""));
+        assert!(!html.contains("<script"));
+        assert!(!html.contains("<link"));
+        assert!(!html.contains("<img"));
+        assert!(!html.contains(" src="));
+        assert!(!html.contains("@import"));
+        assert!(!html.contains("url("));
+        assert!(html.contains("id=\"dgl-checksum\""));
+        // Plain-text URLs (policy sources) stay visible but nothing embeds, frames or submits.
+        assert!(!html.contains("<iframe"));
+        assert!(!html.contains("<object"));
+        assert!(!html.contains("<embed"));
+        assert!(!html.contains("<form"));
+        assert!(!html.contains("<base"));
+
+        // Self-verifiable: zero the displayed checksum, hash the whole file,
+        // and the result must equal the displayed value.
+        let marker = "id=\"dgl-checksum\">";
+        let start = html.find(marker).unwrap() + marker.len();
+        let displayed = &html[start..start + 64];
+        assert!(displayed.bytes().all(|b| b.is_ascii_hexdigit()));
+        let zeroed = html.replacen(displayed, OFFLINE_CHECKSUM_PLACEHOLDER, 1);
+        assert_eq!(hash(zeroed.as_bytes()), displayed);
+        let tampered = html.replacen("林建国", "林建X", 1);
+        assert_ne!(hash(tampered.as_bytes()), displayed);
+        assert!(html.contains("自检方法"));
+        assert!(html.contains("sha256sum"));
         let _ = std::fs::remove_file(store.path());
     }
 

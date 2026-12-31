@@ -58,7 +58,7 @@ Web console        CLI        MCP        HTTP clients
                  audit · jobs · approvals
 ```
 
-- **Backend.** A Rust modular monolith. Every entry point calls the same command layer; commands, tools, error codes and schemas are declared once in `contracts/` and generated into Rust, TypeScript, OpenAPI and MCP manifests (74 commands / 23 tools / 97 schemas / 21 errors).
+- **Backend.** A Rust modular monolith. Every entry point calls the same command layer; commands, tools, error codes and schemas are declared once in `contracts/` and generated into Rust, TypeScript, OpenAPI and MCP manifests (79 commands / 23 tools / 102 schemas / 21 errors).
 - **Console.** Vue 3 + Vite, light and dark themes, responsive from 320 to 1440 px. The overview hero is a real WebGL2 Cook-Torrance PBR handoff box that falls back to a rendered still when WebGL2 is unavailable or reduced motion is requested.
 - **Storage.** SQLCipher (schema v22, 34 tables) with key files at mode 0600; exports are blocked while the vault is locked.
 
@@ -95,10 +95,10 @@ In another terminal: `cd web && npm install && npm run dev`, then open `http://1
 
 ## Verification
 
-Release evidence for 0.0.63 is in [release-0.0.63-2026-12-28.json](docs/operations/measurements/release-0.0.63-2026-12-28.json); gates are described in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+Release evidence for 0.0.63 is in [release-0.0.63-2026-12-28.json](docs/operations/measurements/release-0.0.63-2026-12-28.json); gates are described in [docs/VERIFICATION.md](docs/VERIFICATION.md). The latest full gate run after the R1–R7 benchmark batches is recorded in [R7-regression-closure.md](docs/benchmark/R7-regression-closure.md).
 
-- `./tools/verify.sh` exits 0: **263 Rust + 163 Web tests (31 files)**, strict `fmt` / `clippy`, contract checks (74/23/97/21), and a 15-route browser gate PASS (WebGL and fallback, backup import, passcode throttle, keyless local-model E2E, mobile Agent entry).
-- Responsive audit **121/121 PASS** across 16 routes at 320/360/414/768/1024/1440 px in light mode plus dark spot checks; budget PASS (entry 156.12/158 KB, JS gzip 240.48/242 KB, CSS gzip 51.26/52 KB, total gzip 291.74/294 KB).
+- `./tools/verify.sh` exits 0: **299 Rust + 174 Web tests (33 files)**, strict `fmt` / `clippy`, contract checks (**79 commands / 23 tools / 102 schemas / 21 errors**, 56/79 mock fixtures with 56/56 conforming, Cargo/web version lock 0.0.63), web budget PASS (entry 166 KB, JS gzip 247.76/248 KB, CSS gzip 52.02/53 KB, total gzip 299.78/301 KB), and a 15-route browser gate PASS (WebGL and fallback, backup import, passcode throttle, keyless local-model E2E, mobile Agent entry).
+- 0.0.63 release audit: responsive check **121/121 PASS** across 16 routes at 320/360/414/768/1024/1440 px in light mode plus dark spot checks.
 - Windows 0.0.63 exe under Wine 12: 24/24 route smoke PASS, 0 axe violations; Linux clean-host install drill 14/14 PASS.
 
 ## Repository layout

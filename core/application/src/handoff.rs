@@ -3,73 +3,11 @@
 
 use chrono::Utc;
 use serde_json::{json, Value};
-use std::time::{Duration, Instant};
 
 use digilegacy_domains::{claim, handoff, release, DomainError};
 use digilegacy_foundation::PlatformError;
 
 use crate::{deliver, map_domain, parse, Application};
-
-pub const PASSCODE_MAX_FAILURES: u32 = 5;
-pub const PASSCODE_WINDOW: Duration = Duration::from_secs(15 * 60);
-pub const PASSCODE_BLOCK: Duration = Duration::from_secs(15 * 60);
-
-/// Per-link failed-passcode throttle. Process-local: restarting the server
-/// clears the counters, same trade-off as the vault unlock throttle.
-#[derive(Debug)]
-pub struct PasscodeGuard {
-    failures: u32,
-    window_start: Instant,
-    blocked_until: Option<Instant>,
-}
-
-impl Default for PasscodeGuard {
-    fn default() -> Self {
-        Self {
-            failures: 0,
-            window_start: Instant::now(),
-            blocked_until: None,
-        }
-    }
-}
-
-impl PasscodeGuard {
-    /// Returns `Err(retryAfterSeconds)` while the link is blocked.
-    pub fn check_at(&mut self, now: Instant) -> Result<(), u64> {
-        if let Some(until) = self.blocked_until {
-            if until > now {
-                return Err((until - now).as_secs().max(1));
-            }
-            self.reset_at(now);
-        }
-        if now.duration_since(self.window_start) > PASSCODE_WINDOW {
-            self.failures = 0;
-            self.window_start = now;
-        }
-        Ok(())
-    }
-
-    /// Record a wrong passcode; returns true when this failure arms the block.
-    pub fn fail_at(&mut self, now: Instant) -> bool {
-        if now.duration_since(self.window_start) > PASSCODE_WINDOW {
-            self.failures = 0;
-            self.window_start = now;
-        }
-        self.failures += 1;
-        if self.failures >= PASSCODE_MAX_FAILURES {
-            self.blocked_until = Some(now + PASSCODE_BLOCK);
-            self.failures = 0;
-            return true;
-        }
-        false
-    }
-
-    pub fn reset_at(&mut self, now: Instant) {
-        self.failures = 0;
-        self.window_start = now;
-        self.blocked_until = None;
-    }
-}
 
 fn passcode_limited(seconds: u64, message: String) -> PlatformError {
     let mut error = PlatformError::new("RATE_LIMITED", message);
@@ -123,11 +61,12 @@ impl Application {
         let value = if code.is_empty() { None } else { Some(code) };
         let enabled = self
             .store()
-            .write(|conn| Ok(handoff::set_passcode(conn, value, &at)?))
+            .write(|conn| {
+                let enabled = handoff::set_passcode(conn, value, &at)?;
+                handoff::clear_passcode_throttle(conn)?;
+                Ok(enabled)
+            })
             .map_err(map_store)?;
-        if let Ok(mut guards) = self.passcode_guard() {
-            guards.clear();
-        }
         self.audit("deliver.handoff.passcode", &format!("enabled={enabled}"))?;
         Ok(json!({ "passcodeEnabled": enabled, "updatedAt": at }))
     }
@@ -254,58 +193,48 @@ impl Application {
     }
 
     /// Verify the optional family passcode and render the page on success.
+    /// The failure counter is persisted per link (`handoff.passcode.guard.<id>`),
+    /// so a restart does not reset the throttle.
     pub fn family_handoff_verify(&self, token: &str, code: &str) -> Result<String, PlatformError> {
         let resolved = self.family_resolve(token)?;
-        let key = resolved.id.to_string();
         let has_passcode = self
             .store()
             .read(handoff::passcode_enabled)
             .map_err(map_store)?;
-        if has_passcode {
-            let mut guards = self.passcode_guard()?;
-            let guard = guards.entry(key.clone()).or_default();
-            if let Err(seconds) = guard.check_at(Instant::now()) {
-                return Err(passcode_limited(
-                    seconds,
-                    format!("口令尝试次数过多，请在 {seconds} 秒后重试"),
-                ));
-            }
+        if !has_passcode {
+            return self.family_render(&resolved);
         }
-        let ok = self
+        let now = Utc::now();
+        let outcome = self
             .store()
-            .read(|conn| handoff::verify_passcode(conn, code))
+            .write(|conn| Ok(handoff::attempt_passcode(conn, resolved.id, code, now)?))
             .map_err(map_store)?;
-        if !ok {
-            let now = Instant::now();
-            let blocked = {
-                let mut guards = self.passcode_guard()?;
-                let guard = guards.entry(key.clone()).or_default();
-                guard.fail_at(now)
-            };
-            let _ = self.audit(
-                "handoff.passcode_failed",
-                &format!("link={};locked={blocked}", resolved.id),
-            );
-            if blocked {
-                return Err(passcode_limited(
-                    PASSCODE_BLOCK.as_secs(),
-                    format!(
-                        "口令错误次数过多，请在 {} 秒后重新打开领取链接",
-                        PASSCODE_BLOCK.as_secs()
-                    ),
-                ));
-            }
-            return Err(PlatformError::new(
-                "AUTH_REQUIRED",
-                "口令不正确，请重新输入",
-            ));
-        }
-        if let Ok(mut guards) = self.passcode_guard() {
-            if let Some(guard) = guards.get_mut(&key) {
-                guard.reset_at(Instant::now());
+        match outcome {
+            handoff::PasscodeOutcome::Ok => self.family_render(&resolved),
+            handoff::PasscodeOutcome::Locked {
+                retry_after_seconds,
+            } => Err(passcode_limited(
+                retry_after_seconds,
+                format!("口令尝试次数过多，请在 {retry_after_seconds} 秒后重试"),
+            )),
+            handoff::PasscodeOutcome::Wrong { blocked } => {
+                let _ = self.audit(
+                    "handoff.passcode_failed",
+                    &format!("link={};locked={blocked}", resolved.id),
+                );
+                if blocked {
+                    let seconds = handoff::PASSCODE_BLOCK_SECS as u64;
+                    return Err(passcode_limited(
+                        seconds,
+                        format!("口令错误次数过多，请在 {seconds} 秒后重新打开领取链接"),
+                    ));
+                }
+                Err(PlatformError::new(
+                    "AUTH_REQUIRED",
+                    "口令不正确，请重新输入",
+                ))
             }
         }
-        self.family_render(&resolved)
     }
 }
 
@@ -455,28 +384,40 @@ mod tests {
     }
 
     #[test]
-    fn passcode_guard_locks_after_five_failures_and_recovers_after_window() {
-        let mut guard = PasscodeGuard::default();
-        let t0 = Instant::now();
-        guard.reset_at(t0);
-        for attempt in 0..4 {
-            assert!(!guard.fail_at(t0 + Duration::from_secs(attempt)));
-            assert!(guard.check_at(t0 + Duration::from_secs(attempt)).is_ok());
+    fn passcode_throttle_survives_an_application_restart() {
+        let store = Arc::new(digilegacy_store::Store::open_in_memory(None).unwrap());
+        let first = Application::new(store.clone());
+        enable(&first);
+        let token = issue(&first);
+        first
+            .handoff_set_passcode(json!({ "passcode": "246810" }))
+            .unwrap();
+        for _ in 0..5 {
+            let _ = first.family_handoff_verify(&token, "000000").unwrap_err();
         }
-        assert!(guard.fail_at(t0 + Duration::from_secs(10)));
-        let retry = guard.check_at(t0 + Duration::from_secs(11)).unwrap_err();
-        assert!(retry > 0 && retry <= PASSCODE_BLOCK.as_secs());
-        // Even a correct passcode must not be accepted while blocked: check_at
-        // is called before verification in `family_handoff_verify`.
-        assert!(guard
-            .check_at(t0 + Duration::from_secs(10) + PASSCODE_BLOCK - Duration::from_secs(1))
-            .is_err());
-        assert!(guard
-            .check_at(t0 + Duration::from_secs(10) + PASSCODE_BLOCK + Duration::from_secs(1))
-            .is_ok());
-        assert!(
-            !guard.fail_at(t0 + Duration::from_secs(10) + PASSCODE_BLOCK + Duration::from_secs(2))
-        );
+        let locked = first.family_handoff_verify(&token, "246810").unwrap_err();
+        assert_eq!(locked.code, "RATE_LIMITED");
+        assert_eq!(locked.http_status, 429);
+
+        // A brand new Application over the same store (a server restart) still
+        // refuses both the right and the wrong passcode until the block ends.
+        let restarted = Application::new(store.clone());
+        let still_locked = restarted
+            .family_handoff_verify(&token, "246810")
+            .unwrap_err();
+        assert_eq!(still_locked.code, "RATE_LIMITED");
+        assert!(still_locked
+            .details
+            .as_ref()
+            .and_then(|d| d.get("retryAfterSeconds"))
+            .and_then(Value::as_u64)
+            .is_some_and(|seconds| seconds > 0 && seconds <= handoff::PASSCODE_BLOCK_SECS as u64));
+
+        // Setting a new passcode wipes the persisted counter.
+        restarted
+            .handoff_set_passcode(json!({ "passcode": "135790" }))
+            .unwrap();
+        assert!(restarted.family_handoff_verify(&token, "135790").is_ok());
     }
 
     #[test]

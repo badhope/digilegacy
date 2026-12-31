@@ -30,7 +30,13 @@
     },
     "agent.approvals.decide": {
       "id": "apr_demo_01",
+      "runId": "run_01",
+      "tool": "assets.update",
+      "objectKey": "ast_01",
+      "diff": "{\n  \"field\": \"status\",\n  \"before\": \"active\",\n  \"after\": \"archived\"\n}",
       "status": "approved",
+      "reason": "",
+      "createdAt": "2026-11-19T09:31:00+08:00",
       "decidedAt": "2026-11-19T10:00:00+08:00"
     },
     "app.overview": {
@@ -377,6 +383,7 @@
     "plan.get": {
       "holder": {
         "name": "林知远",
+        "email": "lin.zhiyuan@example.com",
         "updatedAt": "2026-11-18T09:00:00+08:00"
       },
       "heirs": [
@@ -406,6 +413,8 @@
         "mode": "安全签到 + 双人确认",
         "days": 90,
         "status": "已启用",
+        "lastCheckIn": "2026-11-17T09:00:00+08:00",
+        "nextCheckAt": "2027-02-15T09:00:00+08:00",
         "pausedUntil": "",
         "triggeredAt": "",
         "stage": 0
@@ -893,8 +902,8 @@
       },
       "tools": {
         "total": 23,
-        "mcp": 13,
-        "write": 8,
+        "mcp": 20,
+        "write": 3,
         "draft": 2
       },
       "mcp": {
@@ -903,8 +912,65 @@
       },
       "skills": {
         "total": 0,
-        "enabled": 0
-      }
+        "enabled": 0,
+        "builtin": 0
+      },
+      "builtinMcp": [
+        {
+          "id": "digilegacy-platform",
+          "name": "DigiLegacy 平台 MCP",
+          "source": "bundled",
+          "transport": "stdio",
+          "command": "digilegacy-mcp",
+          "description": "随安装包提供的平台 MCP server，暴露 20 个只读/草稿工具；3 个写工具不通过 MCP 暴露，仍走平台审批。把 bin 目录加入 PATH 后即可被 Claude Desktop、Cursor 等 stdio 客户端调用。",
+          "docsUrl": "https://github.com/Morningstar202604/DigiLegacy"
+        },
+        {
+          "id": "filesystem",
+          "name": "Filesystem",
+          "source": "official",
+          "transport": "stdio",
+          "command": "npx -y @modelcontextprotocol/server-filesystem <你的数字遗产资料目录>",
+          "description": "官方参考实现：在指定根目录内读写和搜索文件。根目录必须白名单到单独的资料目录，不要指向用户主目录或根盘。",
+          "docsUrl": "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem"
+        },
+        {
+          "id": "markitdown",
+          "name": "MarkItDown",
+          "source": "vendor",
+          "transport": "stdio",
+          "command": "uvx markitdown-mcp",
+          "description": "Microsoft 文档转换：PDF、Word、Excel、PPT、HTML、EPub 等转 Markdown，适合把合同、账单、说明整理进资产库；扫描版 PDF 无文本层时会接近空结果，必须另配 OCR。",
+          "docsUrl": "https://github.com/microsoft/markitdown"
+        },
+        {
+          "id": "memory",
+          "name": "Memory",
+          "source": "official",
+          "transport": "stdio",
+          "command": "npx -y @modelcontextprotocol/server-memory",
+          "description": "官方参考实现：本地知识图谱，保存人物、账户、偏好之间的关系。适合记录“谁负责哪一类资产”，不要把密码或助记词写进图谱。",
+          "docsUrl": "https://github.com/modelcontextprotocol/servers/tree/main/src/memory"
+        },
+        {
+          "id": "sequential-thinking",
+          "name": "Sequential Thinking",
+          "source": "official",
+          "transport": "stdio",
+          "command": "npx -y @modelcontextprotocol/server-sequential-thinking",
+          "description": "官方参考实现：显式的多步推理草稿区，适合拆解跨境继承、平台申诉、加密资产交接等长链条任务。",
+          "docsUrl": "https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking"
+        },
+        {
+          "id": "fetch",
+          "name": "Fetch",
+          "source": "official",
+          "transport": "stdio",
+          "command": "uvx mcp-server-fetch",
+          "description": "官方参考实现：抓取公开网页并转成 Markdown。适合核对平台 Legacy 政策原文；只抓公开页面，不登录账户、不绕过访问控制。",
+          "docsUrl": "https://github.com/modelcontextprotocol/servers/tree/main/src/fetch"
+        }
+      ]
     },
     "skills.list": {
       "items": [],
@@ -916,6 +982,7 @@
       "description": "查找来源并引用",
       "instructions": "优先引用可验证来源。",
       "enabled": true,
+      "builtin": false,
       "createdAt": "2026-11-21T18:40:00+08:00",
       "updatedAt": "2026-11-21T18:40:00+08:00"
     },
@@ -1502,6 +1569,42 @@
         }
       ],
       "activity": []
+    },
+    "audit.verify": {
+      "valid": true,
+      "chainValid": true,
+      "checked": 3,
+      "brokenAt": null,
+      "headId": "3",
+      "headHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "anchorStatus": "ok",
+      "anchorId": "3",
+      "anchorHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "anchorVerifiedAt": "2026-11-19T06:07:30+00:00",
+      "verifiedAt": "2026-11-19T06:08:00+00:00"
+    },
+    "audit.reanchor": {
+      "valid": true,
+      "chainValid": true,
+      "checked": 3,
+      "brokenAt": null,
+      "headId": "4",
+      "headHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "anchorStatus": "reanchored",
+      "anchorId": "4",
+      "anchorHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "anchorVerifiedAt": "2026-11-19T06:09:00+00:00",
+      "verifiedAt": "2026-11-19T06:09:00+00:00"
+    },
+    "security.checkpoint.drill": {
+      "id": "20261120-093000-000000",
+      "ok": true,
+      "integrity": "ok",
+      "schemaVersion": 22,
+      "tables": 34,
+      "auditValid": true,
+      "auditChecked": 12,
+      "auditHead": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     }
   }
 }

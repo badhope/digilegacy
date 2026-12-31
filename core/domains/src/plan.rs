@@ -20,6 +20,7 @@ const MAX_PAUSE_DAYS: i64 = 3650;
 #[serde(rename_all = "camelCase")]
 pub struct Holder {
     pub name: String,
+    pub email: String,
     pub updated_at: String,
 }
 
@@ -188,12 +189,31 @@ fn insert_event(
     kind: &str,
     stage: i64,
     detail: &str,
-) -> rusqlite::Result<()> {
+) -> rusqlite::Result<i64> {
     conn.execute(
         "INSERT INTO trigger_events (created_at, kind, stage, detail) VALUES (?1,?2,?3,?4)",
         params![at, kind, stage, detail],
     )?;
-    Ok(())
+    Ok(conn.last_insert_rowid())
+}
+
+/// 本轮签到周期内是否已经发过同类提醒（事件时间晚于上次签到即算）。
+fn reminder_sent_since(
+    conn: &Connection,
+    kind: &str,
+    since: DateTime<FixedOffset>,
+) -> rusqlite::Result<bool> {
+    let latest: Option<String> = conn
+        .query_row(
+            "SELECT created_at FROM trigger_events WHERE kind=?1 ORDER BY id DESC LIMIT 1",
+            [kind],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(latest
+        .and_then(|value| parse_time(&value))
+        .map(|at| at > since)
+        .unwrap_or(false))
 }
 
 const MAX_HEIRS: usize = 20;
@@ -204,6 +224,10 @@ const MAX_ROLE: usize = 80;
 #[serde(rename_all = "camelCase")]
 pub struct ProfileInput {
     pub name: String,
+    /// Holder's own email for check-in reminders. `None` keeps the stored
+    /// value; `Some("")` clears it.
+    #[serde(default)]
+    pub email: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -281,14 +305,20 @@ fn clean_text(value: &str, max: usize, field: &str) -> Result<String, DomainErro
 /// Update the holder display name. The rest of the profile is untouched.
 pub fn set_profile(store: &Store, input: &ProfileInput) -> Result<Plan, DomainError> {
     let name = clean_text(&input.name, MAX_NAME, "持有人姓名")?;
+    let email = match input.email.as_deref() {
+        Some(value) => clean_email(Some(value))?.unwrap_or_default(),
+        None => String::new(),
+    };
     let now = Utc::now().to_rfc3339();
     store
         .write(|conn| {
             conn.execute(
-                "INSERT INTO user_profile (id, full_name, created_at, updated_at)
-                 VALUES (1, ?1, ?2, ?2)
-                 ON CONFLICT(id) DO UPDATE SET full_name=excluded.full_name, updated_at=excluded.updated_at",
-                params![name, now],
+                "INSERT INTO user_profile (id, full_name, email, created_at, updated_at)
+                 VALUES (1, ?1, ?2, ?3, ?3)
+                 ON CONFLICT(id) DO UPDATE SET full_name=excluded.full_name,
+                     email=CASE WHEN ?4=1 THEN excluded.email ELSE user_profile.email END,
+                     updated_at=excluded.updated_at",
+                params![name, email, now, i64::from(input.email.is_some())],
             )?;
             Ok(())
         })
@@ -409,18 +439,21 @@ pub fn get(store: &Store) -> Result<Plan, DomainError> {
         .read(|conn| {
             let holder = conn
                 .query_row(
-                    "SELECT coalesce(full_name,''), coalesce(updated_at,'') FROM user_profile WHERE id=1",
+                    "SELECT coalesce(full_name,''), coalesce(email,''), coalesce(updated_at,'')
+                     FROM user_profile WHERE id=1",
                     [],
                     |r| {
                         Ok(Holder {
                             name: r.get(0)?,
-                            updated_at: r.get(1)?,
+                            email: r.get(1)?,
+                            updated_at: r.get(2)?,
                         })
                     },
                 )
                 .optional()?
                 .unwrap_or(Holder {
                     name: String::new(),
+                    email: String::new(),
                     updated_at: String::new(),
                 });
 
@@ -561,7 +594,8 @@ pub fn evaluate(store: &Store) -> Result<Trigger, DomainError> {
                             3 => ("stage3", "第二等待期结束，进入第三通知阶段"),
                             _ => ("stage1", "触发开始，进入第一等待阶段"),
                         };
-                        insert_event(conn, &now.to_rfc3339(), kind, stage, detail)?;
+                        let event_id = insert_event(conn, &now.to_rfc3339(), kind, stage, detail)?;
+                        notify::enqueue_stage(conn, &now.to_rfc3339(), event_id, stage)?;
                     }
                     conn.execute(
                         "UPDATE dms_config SET trigger_stage=?1 WHERE id=1",
@@ -575,14 +609,13 @@ pub fn evaluate(store: &Store) -> Result<Trigger, DomainError> {
                     match crate::release::gate_stage4_in(conn, &now.to_rfc3339())? {
                         crate::release::Stage4Outcome::Legacy => {
                             let at = now.to_rfc3339();
-                            insert_event(
+                            let event_id = insert_event(
                                 conn,
                                 &at,
                                 "final",
                                 4,
                                 "全部等待期结束，进入最终交付阶段",
                             )?;
-                            let event_id = conn.last_insert_rowid();
                             notify::enqueue_final(conn, &at, event_id)?;
                             conn.execute("UPDATE dms_config SET trigger_stage=4 WHERE id=1", [])?;
                             config.stage = 4;
@@ -614,6 +647,28 @@ pub fn evaluate(store: &Store) -> Result<Trigger, DomainError> {
             };
             let due_at = last + Duration::days(config.days);
             if now < due_at {
+                let remaining = due_at.signed_duration_since(now);
+                let bucket = if remaining <= Duration::days(1) {
+                    Some(("remind.1d", "1 天", notify::REMIND_LEAD_1D))
+                } else if remaining <= Duration::days(7) {
+                    Some(("remind.7d", "7 天", notify::REMIND_LEAD_7D))
+                } else {
+                    None
+                };
+                if let Some((kind, label, bucket)) = bucket {
+                    if !reminder_sent_since(conn, kind, last)? {
+                        let at = now.to_rfc3339();
+                        let event_id = insert_event(
+                            conn,
+                            &at,
+                            kind,
+                            0,
+                            &format!("距离下次签到不足 {label}，向持有人发送签到提醒"),
+                        )?;
+                        let token = crate::checkin::issue_token(conn, &at)?;
+                        notify::enqueue_holder_reminder(conn, &at, event_id, bucket, Some(&token))?;
+                    }
+                }
                 return Ok(trigger_from(&config, now));
             }
 
@@ -622,12 +677,21 @@ pub fn evaluate(store: &Store) -> Result<Trigger, DomainError> {
                 "UPDATE dms_config SET triggered_at=?1, trigger_stage=1 WHERE id=1",
                 params![started],
             )?;
-            insert_event(
+            let event_id = insert_event(
                 conn,
                 &started,
                 "stage1",
                 1,
                 "签到超期，触发链启动，进入第一等待阶段",
+            )?;
+            notify::enqueue_stage(conn, &started, event_id, 1)?;
+            let token = crate::checkin::issue_token(conn, &started)?;
+            notify::enqueue_holder_reminder(
+                conn,
+                &started,
+                event_id,
+                notify::REMIND_DUE,
+                Some(&token),
             )?;
             config.triggered_at = started;
             config.stage = 1;
@@ -705,6 +769,7 @@ mod tests {
             &store,
             &ProfileInput {
                 name: "  林知远  ".to_string(),
+                email: Some("holder@example.com".to_string()),
             },
         )
         .unwrap();
@@ -789,6 +854,7 @@ mod tests {
                 &store,
                 &ProfileInput {
                     name: "   ".to_string(),
+                    email: None,
                 },
             ),
             Err(DomainError::Invalid(_))
@@ -1009,13 +1075,37 @@ mod tests {
                 conn.query_row("SELECT count(*) FROM notification_outbox", [], |r| r.get(0))
             })
             .unwrap();
-        assert_eq!(notifications, 2);
+        assert_eq!(
+            notifications, 9,
+            "阶梯阶段通知 + 超期提醒 + 最终通知各就各位"
+        );
+        let by_kind: Vec<(String, i64)> = store
+            .read(|conn| {
+                let mut stmt = conn.prepare(
+                    "SELECT kind, count(*) FROM notification_outbox GROUP BY kind ORDER BY kind",
+                )?;
+                let rows = stmt
+                    .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(rows)
+            })
+            .unwrap();
+        assert_eq!(
+            by_kind,
+            vec![
+                ("trigger.final".to_string(), 2),
+                ("trigger.overdue".to_string(), 1),
+                ("trigger.stage1".to_string(), 2),
+                ("trigger.stage2".to_string(), 2),
+                ("trigger.stage3".to_string(), 2),
+            ]
+        );
         let (links, body): (i64, String) = store
             .read(|conn| {
                 let links =
                     conn.query_row("SELECT count(*) FROM handoff_links", [], |r| r.get(0))?;
                 let body = conn.query_row(
-                    "SELECT body FROM notification_outbox ORDER BY id LIMIT 1",
+                    "SELECT body FROM notification_outbox WHERE kind='trigger.final' LIMIT 1",
                     [],
                     |r| r.get(0),
                 )?;
@@ -1035,6 +1125,166 @@ mod tests {
             .read(|conn| conn.query_row("SELECT count(*) FROM handoff_links", [], |r| r.get(0)))
             .unwrap();
         assert_eq!(links_after, 1);
+    }
+
+    #[test]
+    fn pre_due_reminders_fire_once_per_bucket_with_checkin_link() {
+        let store = Store::open_in_memory(None).unwrap();
+        let now = Utc::now();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "INSERT INTO user_profile (full_name, email, created_at, updated_at)
+                     VALUES ('张三','holder@example.com','2026-01-01','2026-01-01')",
+                    [],
+                )?;
+                conn.execute(
+                    "UPDATE dms_config SET enabled=1, check_in_interval_days=30 WHERE id=1",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+
+        // 距到期 6 天：进入 7 天档
+        let last7 = (now - Duration::days(24)).to_rfc3339();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "UPDATE dms_config SET last_check_in=?1 WHERE id=1",
+                    [&last7],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let trigger = evaluate(&store).unwrap();
+        assert_eq!(trigger.status, "armed");
+        let (remind_events, outbox, body): (i64, i64, String) = store
+            .read(|conn| {
+                let ev = conn.query_row(
+                    "SELECT count(*) FROM trigger_events WHERE kind='remind.7d'",
+                    [],
+                    |r| r.get(0),
+                )?;
+                let out = conn.query_row(
+                    "SELECT count(*) FROM notification_outbox WHERE kind='trigger.remind' AND recipient='holder@example.com'",
+                    [],
+                    |r| r.get(0),
+                )?;
+                let body = conn.query_row(
+                    "SELECT body FROM notification_outbox WHERE kind='trigger.remind' ORDER BY id DESC LIMIT 1",
+                    [],
+                    |r| r.get(0),
+                )?;
+                Ok((ev, out, body))
+            })
+            .unwrap();
+        assert_eq!(remind_events, 1);
+        assert_eq!(outbox, 1);
+        assert!(body.contains("/checkin/"), "提醒里带一次性签到链接: {body}");
+
+        // 反复评估不会重复提醒
+        evaluate(&store).unwrap();
+        let again: i64 = store
+            .read(|conn| {
+                conn.query_row(
+                    "SELECT count(*) FROM notification_outbox WHERE kind='trigger.remind'",
+                    [],
+                    |r| r.get(0),
+                )
+            })
+            .unwrap();
+        assert_eq!(again, 1);
+
+        // 距到期不足 1 天：进入 1 天档，追加一条
+        let last1 = (now - Duration::days(29) - Duration::hours(6)).to_rfc3339();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "UPDATE dms_config SET last_check_in=?1 WHERE id=1",
+                    [&last1],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        evaluate(&store).unwrap();
+        let (one_day_events, total): (i64, i64) = store
+            .read(|conn| {
+                let ev = conn.query_row(
+                    "SELECT count(*) FROM trigger_events WHERE kind='remind.1d'",
+                    [],
+                    |r| r.get(0),
+                )?;
+                let total = conn.query_row(
+                    "SELECT count(*) FROM notification_outbox WHERE kind='trigger.remind'",
+                    [],
+                    |r| r.get(0),
+                )?;
+                Ok((ev, total))
+            })
+            .unwrap();
+        assert_eq!(one_day_events, 1);
+        assert_eq!(total, 2);
+    }
+
+    #[test]
+    fn overdue_start_notifies_holder_and_heirs_in_stages() {
+        let store = Store::open_in_memory(None).unwrap();
+        let now = Utc::now();
+        let last = (now - Duration::days(2)).to_rfc3339();
+        store
+            .write(|conn| {
+                conn.execute(
+                    "INSERT INTO user_profile (full_name, email, created_at, updated_at)
+                     VALUES ('张三','holder@example.com','2026-01-01','2026-01-01')",
+                    [],
+                )?;
+                conn.execute(
+                    "INSERT INTO heirs (name, relation, email, is_executor, sort_order, created_at, updated_at)
+                     VALUES ('王五','子女','wangwu@example.com',1,1,'2026-01-01','2026-01-01')",
+                    [],
+                )?;
+                conn.execute(
+                    "UPDATE dms_config SET enabled=1, check_in_interval_days=1, last_check_in=?1,
+                     stage1_wait_days=3, stage2_wait_days=7, stage3_wait_days=14 WHERE id=1",
+                    [&last],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let trigger = evaluate(&store).unwrap();
+        assert_eq!(trigger.stage, 1);
+        let rows: Vec<(String, String)> = store
+            .read(|conn| {
+                let mut stmt =
+                    conn.prepare("SELECT kind, recipient FROM notification_outbox ORDER BY id")?;
+                let rows = stmt
+                    .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(rows)
+            })
+            .unwrap();
+        assert!(rows.contains(&(
+            "trigger.stage1".to_string(),
+            "wangwu@example.com".to_string()
+        )));
+        assert!(rows.contains(&(
+            "trigger.overdue".to_string(),
+            "holder@example.com".to_string()
+        )));
+        assert!(
+            rows.iter().all(|(kind, _)| kind != "trigger.remind"),
+            "超期后不再发到期前提醒"
+        );
+
+        // 重跑 evaluate：幂等，不新增
+        evaluate(&store).unwrap();
+        let total: i64 = store
+            .read(|conn| {
+                conn.query_row("SELECT count(*) FROM notification_outbox", [], |r| r.get(0))
+            })
+            .unwrap();
+        assert_eq!(total as usize, rows.len());
     }
 
     #[test]

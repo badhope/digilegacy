@@ -603,6 +603,18 @@ enum AuditCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Verify the audit hash chain and settle the on-disk anchor.
+    Verify {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Accept the current head as the anchor (write; requires --allow-write).
+    Reanchor {
+        #[arg(long)]
+        allow_write: bool,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -647,6 +659,39 @@ enum SecurityCommand {
     /// Verify one checkpoint without writing.
     Verify {
         id: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Restore one checkpoint into a scratch directory and check it there.
+    Drill {
+        id: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Shamir recovery shares: generate a printable kit, or unlock with shares.
+    Shares {
+        #[command(subcommand)]
+        command: SharesCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum SharesCommand {
+    /// Split the vault key into printable shares (default 3-of-5).
+    Create {
+        #[arg(long, default_value_t = 3)]
+        threshold: u8,
+        #[arg(long, default_value_t = 5)]
+        total: u8,
+        /// Read the optional recovery passphrase from stdin (one line).
+        #[arg(long)]
+        passphrase: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Unlock this process with shares read from stdin (whitespace separated).
+    /// The optional passphrase comes from DIGILEGACY_SHARE_PASSPHRASE.
+    Recover {
         #[arg(long)]
         json: bool,
     },
@@ -1160,6 +1205,11 @@ fn main() -> ExitCode {
                 as_json,
                 false,
             ),
+            AuditCommand::Verify { json: as_json } => local(app.audit_verify(), as_json),
+            AuditCommand::Reanchor {
+                allow_write,
+                json: as_json,
+            } => run(&app, "audit.reanchor", json!({}), as_json, allow_write),
         },
         Commands::Diagnostics { command } => match command {
             DiagnosticsCommand::Export {
@@ -1216,6 +1266,49 @@ fn main() -> ExitCode {
             SecurityCommand::Verify { id, json: as_json } => {
                 local(app.security_verify_checkpoint(&id), as_json)
             }
+            SecurityCommand::Drill { id, json: as_json } => {
+                local(app.checkpoint_drill(json!({ "id": id })), as_json)
+            }
+            SecurityCommand::Shares { command } => match command {
+                SharesCommand::Create {
+                    threshold,
+                    total,
+                    passphrase,
+                    json: as_json,
+                } => {
+                    let mut args = json!({ "threshold": threshold, "total": total });
+                    if passphrase {
+                        match read_secret("恢复口令") {
+                            Ok(value) => args["passphrase"] = json!(value.as_str()),
+                            Err(error) => return fail(error),
+                        }
+                    }
+                    run(&app, "security.shares.create", args, as_json, true)
+                }
+                SharesCommand::Recover { json: as_json } => {
+                    let mut buffer = String::new();
+                    if let Err(error) =
+                        std::io::Read::read_to_string(&mut std::io::stdin().lock(), &mut buffer)
+                    {
+                        return fail(PlatformError::new(
+                            "IO",
+                            format!("读取恢复份额失败：{error}"),
+                        ));
+                    }
+                    let codes: Vec<String> = buffer
+                        .split(|c: char| c.is_whitespace() || c == ',' || c == ';' || c == '，')
+                        .filter(|part| !part.trim().is_empty())
+                        .map(|part| part.trim().to_string())
+                        .collect();
+                    let mut args = json!({ "codes": codes });
+                    if let Ok(pass) = std::env::var("DIGILEGACY_SHARE_PASSPHRASE") {
+                        if !pass.is_empty() {
+                            args["passphrase"] = json!(pass);
+                        }
+                    }
+                    run(&app, "security.shares.recover", args, as_json, false)
+                }
+            },
         },
         Commands::Usage { command } => match command {
             UsageCommand::Summary {
@@ -1322,6 +1415,9 @@ fn security_passthrough(command: &Commands) -> bool {
                 | SecurityCommand::Recover { .. }
                 | SecurityCommand::Status { .. }
                 | SecurityCommand::Lock { .. }
+                | SecurityCommand::Shares {
+                    command: SharesCommand::Recover { .. }
+                }
         }
     )
 }

@@ -4,6 +4,7 @@ import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import { unlockVault } from "@/platform/securityUnlock";
 import { recoverVault } from "@/platform/securityRecover";
+import { recoverVaultWithShares } from "@/platform/securitySharesRecover";
 import { ui } from "@/platform/ui";
 import { useI18n } from "@/platform/i18n";
 import { useDialogFocus } from "./dialogFocus";
@@ -12,9 +13,13 @@ import VaultSetup from "./VaultSetup.vue";
 const { t } = useI18n();
 const panel = ref<HTMLElement | null>(null);
 const input = ref<HTMLInputElement | null>(null);
-const mode = ref<"password" | "recovery">("password");
+const sharesInput = ref<HTMLTextAreaElement | null>(null);
+type LockMode = "password" | "recovery" | "shares";
+const mode = ref<LockMode>("password");
 const password = ref("");
 const recovery = ref("");
+const sharesCodes = ref("");
+const sharesPassphrase = ref("");
 const busy = ref(false);
 const error = ref("");
 const restoreFocus = ref(true);
@@ -46,13 +51,50 @@ function skipSetup() {
   void nextTick(() => document.getElementById("main")?.focus({ preventScroll: true }));
 }
 
-function switchMode() {
-  mode.value = mode.value === "password" ? "recovery" : "password";
+function setMode(target: LockMode) {
+  mode.value = target;
   error.value = "";
-  void nextTick(() => input.value?.focus());
+  void nextTick(() => (target === "shares" ? sharesInput.value : input.value)?.focus());
+}
+
+function parseShares(raw: string): string[] {
+  return raw
+    .split(/[\s,;，；]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 async function submit() {
+  if (mode.value === "shares") {
+    const codes = parseShares(sharesCodes.value);
+    if (codes.length < 2) {
+      error.value = t("lock.sharesRequired");
+      return;
+    }
+    busy.value = true;
+    error.value = "";
+    const envelope = await recoverVaultWithShares(codes, sharesPassphrase.value);
+    busy.value = false;
+    if (!envelope.success) {
+      if (envelope.code === "RATE_LIMITED") {
+        error.value = t("lock.rateLimited");
+      } else if (envelope.code === "INVALID_ARGS" || envelope.code === "CONFLICT") {
+        error.value = envelope.message || t("lock.invalidShares");
+      } else {
+        error.value = envelope.message || envelope.code;
+      }
+      await nextTick();
+      sharesInput.value?.focus();
+      return;
+    }
+    sharesCodes.value = "";
+    sharesPassphrase.value = "";
+    restoreFocus.value = false;
+    ui.locked = false;
+    await nextTick();
+    document.getElementById("main")?.focus({ preventScroll: true });
+    return;
+  }
   const value = mode.value === "password" ? password.value : recovery.value;
   if (!value.trim()) {
     error.value = t(mode.value === "password" ? "lock.passwordRequired" : "lock.recoveryRequired");
@@ -100,9 +142,33 @@ async function submit() {
         <div class="lock-mark"><AppIcon name="lock" :size="26" /></div>
         <span class="eyebrow">DIGILEGACY / LOCKED</span>
         <h1>{{ t("lock.title") }}</h1>
-        <p>{{ t(mode === "password" ? "lock.note" : "lock.recoveryNote") }}</p>
+        <p>{{ t(mode === "password" ? "lock.note" : mode === "recovery" ? "lock.recoveryNote" : "lock.sharesNote") }}</p>
         <form class="lock-form" @submit.prevent="submit">
-          <label class="lock-field">
+          <template v-if="mode === 'shares'">
+            <label class="lock-field">
+              <span>{{ t("lock.shares") }}</span>
+              <textarea
+                ref="sharesInput"
+                v-model="sharesCodes"
+                rows="4"
+                spellcheck="false"
+                autocomplete="off"
+                :disabled="busy"
+                :placeholder="t('lock.sharesPlaceholder')"
+              ></textarea>
+            </label>
+            <label class="lock-field">
+              <span>{{ t("lock.sharesPassphrase") }}</span>
+              <input
+                v-model="sharesPassphrase"
+                type="password"
+                autocomplete="off"
+                :disabled="busy"
+                :placeholder="t('lock.sharesPassphrasePlaceholder')"
+              />
+            </label>
+          </template>
+          <label v-else class="lock-field">
             <span>{{ t(mode === "password" ? "lock.password" : "lock.recovery") }}</span>
             <input
               v-if="mode === 'password'"
@@ -124,13 +190,33 @@ async function submit() {
             />
           </label>
           <AppButton variant="primary" type="submit" :disabled="busy">
-            {{ busy ? t(mode === "password" ? "lock.unlocking" : "lock.recovering") : t("lock.action") }}
+            {{ busy ? t(mode === "password" ? "lock.unlocking" : mode === "recovery" ? "lock.recovering" : "lock.recoveringShares") : t(mode === "shares" ? "lock.sharesAction" : "lock.action") }}
             <AppIcon name="arrow-right" :size="14" />
           </AppButton>
         </form>
-        <button class="lock-switch" type="button" :disabled="busy" @click="switchMode">
-          {{ t(mode === "password" ? "lock.useRecovery" : "lock.usePassword") }}
-        </button>
+        <div class="lock-switches">
+          <button class="lock-switch" type="button" :disabled="busy" @click="setMode(mode === 'password' ? 'recovery' : 'password')">
+            {{ t(mode === "password" ? "lock.useRecovery" : "lock.usePassword") }}
+          </button>
+          <button
+            v-if="mode !== 'shares'"
+            class="lock-switch"
+            type="button"
+            :disabled="busy"
+            @click="setMode('shares')"
+          >
+            {{ t("lock.useShares") }}
+          </button>
+          <button
+            v-else
+            class="lock-switch"
+            type="button"
+            :disabled="busy"
+            @click="setMode('recovery')"
+          >
+            {{ t("lock.useRecovery") }}
+          </button>
+        </div>
         <p v-if="error" class="lock-error" role="status" aria-live="polite">{{ error }}</p>
         </template>
       </div>
@@ -212,7 +298,8 @@ async function submit() {
   color: var(--muted-strong);
 }
 
-.lock-field input {
+.lock-field input,
+.lock-field textarea {
   width: 100%;
   min-height: 42px;
   padding: 0 13px;
@@ -223,7 +310,17 @@ async function submit() {
   font: inherit;
 }
 
-.lock-field input:focus-visible {
+.lock-field textarea {
+  min-height: 96px;
+  padding: 10px 13px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.lock-field input:focus-visible,
+.lock-field textarea:focus-visible {
   border-color: var(--accent);
   outline: 2px solid var(--accent-soft);
 }
@@ -237,8 +334,14 @@ async function submit() {
   align-self: flex-start;
 }
 
-.lock-switch {
+.lock-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
   margin-top: 14px;
+}
+
+.lock-switch {
   padding: 0;
   border: 0;
   background: none;

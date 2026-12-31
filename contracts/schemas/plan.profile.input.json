@@ -2,12 +2,19 @@
   "title": "PlanProfileInput",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name"],
+  "required": [
+    "name"
+  ],
   "properties": {
     "name": {
       "type": "string",
       "minLength": 1,
       "maxLength": 120
+    },
+    "email": {
+      "type": "string",
+      "maxLength": 254,
+      "description": "持有人接收签到提醒的邮箱；省略表示不改，空字符串表示清空"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema"

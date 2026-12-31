@@ -7,7 +7,7 @@ import { clearQueryCache } from "@/platform/queryCache";
 import PlanningView from "./PlanningView.vue";
 
 const plan: Plan = {
-  holder: { name: "林知远", updatedAt: "2026-11-18T09:00:00+08:00" },
+  holder: { name: "林知远", email: "holder@example.com", updatedAt: "2026-11-18T09:00:00+08:00" },
   heirs: [],
   trigger: {
     mode: "dms",
@@ -76,9 +76,38 @@ describe("planning CRUD", () => {
     await wrapper.find(".edit-form .form-actions button").trigger("click");
     await flushPromises();
 
-    expect(update).toHaveBeenCalledWith("林知远（新）");
+    expect(update).toHaveBeenCalledWith("林知远（新）", "holder@example.com");
     expect(wrapper.text()).toContain("持有人已保存");
     expect(wrapper.text()).toContain("林知远（新）");
+  });
+
+  it("saves the reminder email and shows it on the holder card", async () => {
+    const update = vi.spyOn(platformClient, "setPlanProfile").mockResolvedValue(
+      envelope({ ...plan, holder: { ...plan.holder, email: "new@example.com" } }),
+    );
+    const wrapper = await mountView();
+    expect(wrapper.find(".holder-email").text()).toBe("holder@example.com");
+
+    await wrapper.findAll("button").find((button) => button.text() === "编辑")?.trigger("click");
+    await wrapper.find('.edit-form input[type="email"]').setValue("new@example.com");
+    await wrapper.find(".edit-form .form-actions button").trigger("click");
+    await flushPromises();
+
+    expect(update).toHaveBeenCalledWith("林知远", "new@example.com");
+    expect(wrapper.find(".holder-email").text()).toBe("new@example.com");
+  });
+
+  it("rejects an invalid reminder email before calling the API", async () => {
+    const update = vi.spyOn(platformClient, "setPlanProfile");
+    const wrapper = await mountView();
+
+    await wrapper.findAll("button").find((button) => button.text() === "编辑")?.trigger("click");
+    await wrapper.find('.edit-form input[type="email"]').setValue("not-an-email");
+    await wrapper.find(".edit-form .form-actions button").trigger("click");
+    await flushPromises();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(wrapper.find(".edit-form .form-error").text()).toBe("提醒邮箱格式不正确");
   });
 
   it("adds and saves a new heir", async () => {

@@ -35,6 +35,12 @@ pub const ARGON2_M_COST: u32 = 19 * 1024;
 pub const ARGON2_T_COST: u32 = 2;
 /// Argon2id 并行度
 pub const ARGON2_P_COST: u32 = 1;
+/// 强化档 Argon2id（v3 盐串自描述参数，老代码按上限即可解析）。
+/// 用于**低频、高价值、口令型**秘密：恢复份额的共同口令等。64 MiB / t=3 / p=1，
+/// 是产品允许的 Argon2 内存上限（见 `MAX_ARGON2_M_COST`）；解锁/登录等高频路径仍用标准档。
+pub const ARGON2_STRONG_M_COST: u32 = 64 * 1024;
+pub const ARGON2_STRONG_T_COST: u32 = 3;
+pub const ARGON2_STRONG_P_COST: u32 = 1;
 /// 产品级 KDF 资源上限：外部备份/数据库盐串不能请求失控的内存或 CPU。
 pub const MAX_ARGON2_M_COST: u32 = 64 * 1024;
 pub const MAX_ARGON2_T_COST: u32 = 10;
@@ -109,14 +115,28 @@ pub fn generate_salt_v2() -> String {
 
 /// 生成 v3 随机盐（Argon2id 参数随串存储，跨版本可解析）
 pub fn generate_salt_v3() -> String {
+    generate_salt_v3_with(ARGON2_M_COST, ARGON2_T_COST, ARGON2_P_COST)
+}
+
+/// 生成强化档 v3 随机盐（Argon2id 64 MiB / t=3 / p=1）。
+/// 只用于低频、高价值的口令型秘密（如恢复份额的共同口令）；格式与标准 v3 完全一致。
+pub fn generate_salt_v3_strong() -> String {
+    generate_salt_v3_with(
+        ARGON2_STRONG_M_COST,
+        ARGON2_STRONG_T_COST,
+        ARGON2_STRONG_P_COST,
+    )
+}
+
+fn generate_salt_v3_with(m_cost: u32, t_cost: u32, p_cost: u32) -> String {
     let mut salt = [0u8; 16];
     rand::rng().fill_bytes(&mut salt);
     format!(
         "{}{}.{}.{}.{}",
         SALT_PREFIX_V3,
-        ARGON2_M_COST,
-        ARGON2_T_COST,
-        ARGON2_P_COST,
+        m_cost,
+        t_cost,
+        p_cost,
         BASE64.encode(salt)
     )
 }
@@ -324,6 +344,42 @@ mod tests {
                 bad
             );
         }
+    }
+
+    /// 强化档 v3 盐：参数写进盐串、可被现有解析器接受；常量钉死不得下调。
+    #[test]
+    fn test_strong_v3_salt_is_self_describing() {
+        assert_eq!(ARGON2_STRONG_M_COST, 64 * 1024, "强化档内存代价不得下调");
+        assert_eq!(ARGON2_STRONG_T_COST, 3, "强化档迭代次数不得下调");
+        const {
+            assert!(
+                ARGON2_STRONG_M_COST <= MAX_ARGON2_M_COST,
+                "强化档不得超过产品上限"
+            );
+        }
+
+        let salt = generate_salt_v3_strong();
+        assert!(salt.starts_with(SALT_PREFIX_V3));
+        match parse_kdf_params(&salt).unwrap() {
+            KdfParams::Argon2id {
+                m_cost,
+                t_cost,
+                p_cost,
+                ..
+            } => {
+                assert_eq!(m_cost, ARGON2_STRONG_M_COST);
+                assert_eq!(t_cost, ARGON2_STRONG_T_COST);
+                assert_eq!(p_cost, ARGON2_STRONG_P_COST);
+            }
+            other => panic!("强化档盐必须解析为 Argon2id，实际 {:?}", other),
+        }
+
+        // 强化档派生仍是确定的，且能正常加解密
+        let k1 = derive_from_salt("pw", &salt).unwrap();
+        let k2 = derive_from_salt("pw", &salt).unwrap();
+        assert_eq!(*k1, *k2);
+        let ct = encrypt_with_key("强化档", &k1).unwrap();
+        assert_eq!(decrypt_with_key(&ct, &k1).unwrap(), "强化档");
     }
 
     #[test]

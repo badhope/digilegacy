@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useReducedMotion } from "@/shared/useReducedMotion";
 
 interface Mote {
   x: number;
@@ -26,6 +27,7 @@ let dpr = 1;
 let running = false;
 let disposed = false;
 let reduced = false;
+let liveBound = false;
 let resizeObserver: ResizeObserver | null = null;
 let motes: Mote[] = [];
 const pointer = { x: 0, y: 0, active: false };
@@ -210,10 +212,43 @@ function syncPlayback() {
   }
 }
 
+const reducedMotion = useReducedMotion();
+
+function bindLive() {
+  if (liveBound) return;
+  liveBound = true;
+  window.addEventListener("resize", resize, { passive: true });
+  window.addEventListener("pointermove", onPointerMove, { passive: true });
+  document.addEventListener("pointerleave", onPointerLeave);
+  document.addEventListener("visibilitychange", syncPlayback);
+  if (typeof ResizeObserver !== "undefined") {
+    resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(document.documentElement);
+  }
+}
+
+function applyReduced(next: boolean) {
+  const el = canvas.value;
+  reduced = next;
+  if (!el) return;
+  if (next) {
+    running = false;
+    window.cancelAnimationFrame(frame);
+    el.classList.add("is-static");
+    return;
+  }
+  if (!context) return;
+  el.classList.remove("is-static");
+  bindLive();
+  resize();
+  paint();
+  syncPlayback();
+}
+
 onMounted(() => {
   const el = canvas.value;
   if (!el) return;
-  reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  reduced = reducedMotion.value;
   try {
     context = el.getContext("2d", { alpha: true });
   } catch {
@@ -226,15 +261,13 @@ onMounted(() => {
     el.classList.add("is-static");
     return;
   }
-  window.addEventListener("resize", resize, { passive: true });
-  window.addEventListener("pointermove", onPointerMove, { passive: true });
-  document.addEventListener("pointerleave", onPointerLeave);
-  document.addEventListener("visibilitychange", syncPlayback);
-  if (typeof ResizeObserver !== "undefined") {
-    resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(document.documentElement);
-  }
+  bindLive();
   syncPlayback();
+});
+
+// Follow OS-level prefers-reduced-motion changes for the lifetime of the backdrop.
+watch(reducedMotion, (next) => {
+  applyReduced(next);
 });
 
 onBeforeUnmount(() => {
@@ -250,7 +283,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="ambient" aria-hidden="true" data-ambient="live">
+  <div ref="root" class="ambient" aria-hidden="true" :data-ambient="reducedMotion ? 'static' : 'live'">
     <div class="ambient-photo" />
     <div class="ambient-orb ambient-orb-a" />
     <div class="ambient-orb ambient-orb-b" />

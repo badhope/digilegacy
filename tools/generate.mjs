@@ -342,18 +342,25 @@ pub fn find(name: &str) -> Option<&'static CommandSpec> {
 
 const mcpTools = tools.tools
   .filter((tool) => tool.mcp)
-  .map((tool) => ({
-    name: tool.name,
-    title: tool.title,
-    description: tool.description,
-    inputSchema: readJson(path.join("contracts", tool.input_schema)),
-    annotations: {
-      readOnlyHint: tool.permission === "read",
-      destructiveHint: tool.permission === "write",
-      idempotentHint: tool.idempotent,
-    },
-    _meta: { "digilegacy/command": tool.human_equivalent },
-  }));
+  .map((tool) => {
+    const outputSchema = tool.output_schema
+      ? readJson(path.join("contracts", tool.output_schema))
+      : null;
+    return {
+      name: tool.name,
+      title: tool.title,
+      description: tool.description,
+      inputSchema: readJson(path.join("contracts", tool.input_schema)),
+      ...(outputSchema && outputSchema.type === "object" ? { outputSchema } : {}),
+      annotations: {
+        readOnlyHint: tool.permission === "read",
+        destructiveHint: tool.permission === "write",
+        idempotentHint: tool.idempotent,
+        openWorldHint: false,
+      },
+      _meta: { "digilegacy/command": tool.human_equivalent },
+    };
+  });
 write("apps/mcp/tools.generated.json", JSON.stringify(mcpTools, null, 2) + "\n");
 
 const mockValue = {};
@@ -441,11 +448,67 @@ function rewriteRefs(value) {
   return value;
 }
 
+const errorByCode = new Map(errors.errors.map((entry) => [entry.code, entry]));
+const errorCodeList = errors.errors.map((entry) => entry.code).filter((code) => code !== "OK");
+const toolByCommand = new Map(
+  tools.tools.filter((tool) => tool.human_equivalent).map((tool) => [tool.human_equivalent, tool]),
+);
+const ERROR_ENVELOPE_REF = { $ref: "#/components/schemas/ErrorEnvelope" };
 const openapiPaths = {};
 for (const command of commandList) {
   const match = command.transports.http.match(/^(GET|POST|PATCH|PUT|DELETE) (\/api\/v1\/[^\s]+)$/);
   if (!match) throw new Error(`bad http ${command.transports.http}`);
   const [, method, route] = match;
+  const tool = toolByCommand.get(command.name);
+  const requiresWriteToken = command.permission === "write";
+  const responses = {
+    200: {
+      description: "DigiLegacy envelope",
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            required: ["success", "code", "message", "data", "details", "traceId"],
+            properties: {
+              success: { const: true, type: "boolean" },
+              code: { const: "OK", type: "string" },
+              message: { type: "string" },
+              data: { $ref: `#/components/schemas/${command.output.replace(/\.json$/, "")}` },
+              details: { type: ["object", "null"] },
+              traceId: { type: "string" },
+            },
+          },
+        },
+      },
+    },
+  };
+  // Group the command's declared error codes by their HTTP status (contracts/errors.json).
+  // Every write command also gets 401 AUTH_REQUIRED: the server rejects a missing or wrong
+  // `Authorization: Bearer <DIGILEGACY_API_TOKEN>` before it ever reaches dispatch.
+  const errorsByStatus = new Map();
+  const addError = (code) => {
+    const entry = errorByCode.get(code);
+    if (!entry) return;
+    const list = errorsByStatus.get(entry.http) ?? [];
+    if (!list.includes(code)) list.push(code);
+    errorsByStatus.set(entry.http, list);
+  };
+  for (const code of command.errors || []) addError(code);
+  if (requiresWriteToken) {
+    addError("AUTH_REQUIRED");
+  }
+  for (const [status, codes] of [...errorsByStatus.entries()].sort((a, b) => a[0] - b[0])) {
+    const note =
+      status === 401
+        ? " — send `Authorization: Bearer <DIGILEGACY_API_TOKEN>`"
+        : status === 423
+          ? " — unlock the vault first"
+          : "";
+    responses[Number(status)] = {
+      description: `DigiLegacy error envelope: ${codes.join(", ")}${note}`,
+      content: { "application/json": { schema: ERROR_ENVELOPE_REF } },
+    };
+  }
   const operation = {
     operationId: command.name,
     summary: command.summary,
@@ -454,28 +517,13 @@ for (const command of commandList) {
     "x-permission": command.permission,
     "x-requires-unlock": command.requiresUnlock,
     "x-audit": command.audit,
-    responses: {
-      200: {
-        description: "DigiLegacy envelope",
-        content: {
-          "application/json": {
-            schema: {
-              type: "object",
-              required: ["success", "code", "message", "data"],
-              properties: {
-                success: { type: "boolean" },
-                code: { type: "string" },
-                message: { type: "string" },
-                data: { $ref: `#/components/schemas/${command.output.replace(/\.json$/, "")}` },
-                details: { type: ["object", "null"] },
-                traceId: { type: "string" },
-              },
-            },
-          },
-        },
-      },
-    },
+    "x-cli": command.transports.cli || null,
+    "x-tool": tool ? tool.name : null,
+    "x-mcp": Boolean(tool && tool.mcp),
+    "x-agent": Boolean(command.transports.agent),
+    responses,
   };
+  if (requiresWriteToken) operation.security = [{ bearerAuth: [] }];
   const pathParams = [...route.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map((m) => m[1]);
   if (pathParams.length) {
     operation.parameters = pathParams.map((name) => ({
@@ -503,16 +551,44 @@ const components = {};
 for (const file of schemaFiles) {
   components[file.replace(/\.json$/, "")] = rewriteRefs(readJson(path.join("contracts/schemas", file)));
 }
+components.ErrorEnvelope = {
+  title: "ErrorEnvelope",
+  description: "Envelope returned for every non-2xx response (success is always false, data is always null).",
+  type: "object",
+  additionalProperties: false,
+  required: ["success", "code", "message", "data", "details", "traceId"],
+  properties: {
+    success: { const: false, type: "boolean" },
+    code: { type: "string", enum: errorCodeList },
+    message: { type: "string" },
+    data: { type: "null" },
+    details: { type: ["object", "null"] },
+    traceId: { type: "string" },
+  },
+};
+const openapiTags = [...new Set(commandList.map((command) => command.domain))].map((name) => ({ name }));
 const openapi = {
   openapi: "3.1.0",
   info: {
     title: "DigiLegacy Platform API",
     version: WORKSPACE_VERSION,
-    description: "Generated from contracts/commands.json. Platform API for web, CLI, MCP and agents.",
+    description:
+      "Generated from contracts/commands.json, contracts/errors.json and contracts/tools.json. Platform API for web, CLI, MCP and agents. Write-permission operations require `Authorization: Bearer <DIGILEGACY_API_TOKEN>` (securitySchemes.bearerAuth) and answer 401 AUTH_REQUIRED without it; every non-2xx response uses ErrorEnvelope.",
   },
   servers: [{ url: "http://127.0.0.1:8787", description: "Local platform server" }],
+  tags: openapiTags,
   paths: openapiPaths,
-  components: { schemas: components },
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: "http",
+        scheme: "bearer",
+        description:
+          "Write-token issued by the operator via DIGILEGACY_API_TOKEN. Required only on operations with security=[{bearerAuth:[]}] (permission=write); read and draft operations are open on loopback.",
+      },
+    },
+    schemas: components,
+  },
 };
 write("contracts/openapi.json", JSON.stringify(openapi, null, 2) + "\n");
 

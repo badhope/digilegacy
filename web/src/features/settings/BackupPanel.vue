@@ -20,6 +20,7 @@ const importInput = ref<HTMLInputElement | null>(null);
 const creating = ref(false);
 const busyId = ref("");
 const verifyResult = ref<{ id: string; verified: boolean } | null>(null);
+const drillResult = ref<{ id: string; ok: boolean; detail: string } | null>(null);
 const restoreTargetId = ref("");
 const scheduled = ref<CheckpointRestore | null>(null);
 const notice = ref("");
@@ -59,6 +60,7 @@ async function createCheckpoint() {
   if (!label.value.trim()) return;
   clearFeedback();
   verifyResult.value = null;
+  drillResult.value = null;
   restoreTargetId.value = "";
   creating.value = true;
   try {
@@ -77,6 +79,7 @@ async function createCheckpoint() {
 
 async function verifyCheckpoint(item: Checkpoint) {
   clearFeedback();
+  drillResult.value = null;
   restoreTargetId.value = "";
   busyId.value = item.id;
   try {
@@ -87,6 +90,36 @@ async function verifyCheckpoint(item: Checkpoint) {
     }
     verifyResult.value = { id: item.id, verified: envelope.data.verified };
     if (envelope.data.verified) notice.value = t("backup.verified", { label: item.label });
+  } finally {
+    busyId.value = "";
+  }
+}
+
+async function drillCheckpoint(item: Checkpoint) {
+  clearFeedback();
+  verifyResult.value = null;
+  restoreTargetId.value = "";
+  busyId.value = item.id;
+  try {
+    const envelope = await platformClient.drillCheckpoint(item.id);
+    if (!envelope.success || !envelope.data) {
+      actionError.value = errorText(envelope.code, envelope.message);
+      return;
+    }
+    const data = envelope.data;
+    drillResult.value = {
+      id: item.id,
+      ok: data.ok,
+      detail: t("backup.drillDetail", {
+        integrity: data.integrity,
+        schema: data.schemaVersion,
+        tables: data.tables,
+        audit: data.auditChecked,
+        head: data.auditHead ? `${data.auditHead.slice(0, 12)}…` : "—",
+      }),
+    };
+    if (data.ok) notice.value = t("backup.drilled", { label: item.label });
+    else actionError.value = t("backup.drillFail");
   } finally {
     busyId.value = "";
   }
@@ -306,10 +339,18 @@ async function confirmRestore(item: Checkpoint) {
                   :tone="verifyResult.verified ? 'ready' : 'danger'"
                   :label="verifyResult.verified ? t('backup.verifyPass') : t('backup.verifyFail')"
                 />
+                <StatusPill
+                  v-if="drillResult?.id === item.id"
+                  :tone="drillResult.ok ? 'ready' : 'danger'"
+                  :label="drillResult.ok ? t('backup.drillPass') : t('backup.drillFail')"
+                />
               </div>
               <span class="mono backup-meta">
                 {{ formatDateTime(item.createdAt, locale, true) }} · schema v{{ item.schemaVersion }} ·
                 {{ formatSize(item.size) }}
+              </span>
+              <span v-if="drillResult?.id === item.id" class="mono backup-meta" data-testid="drill-detail">
+                {{ drillResult.detail }}
               </span>
             </div>
             <div class="backup-actions">
@@ -320,6 +361,14 @@ async function confirmRestore(item: Checkpoint) {
                 @click="verifyCheckpoint(item)"
               >
                 {{ busyId === item.id ? t("backup.working") : t("backup.verify") }}
+              </AppButton>
+              <AppButton
+                variant="secondary"
+                size="sm"
+                :disabled="busyId === item.id"
+                @click="drillCheckpoint(item)"
+              >
+                {{ t("backup.drill") }}
               </AppButton>
               <AppButton
                 variant="secondary"

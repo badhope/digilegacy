@@ -360,14 +360,18 @@ fn tcp_probe(endpoint: &str, timeout: Duration) -> ProbeResult {
 /// Probe one connection with a bounded timeout. `endpoint` must already be
 /// resolved by the caller; no secrets are accepted or returned.
 fn llm_models_url(endpoint: &str) -> String {
-    let endpoint = endpoint.trim();
-    if endpoint.ends_with("/v1") {
-        format!("{endpoint}/models")
-    } else if endpoint.ends_with("/models") {
-        endpoint.to_string()
-    } else {
-        format!("{}/models", endpoint.trim_end_matches('/'))
+    let endpoint = endpoint.trim().trim_end_matches('/');
+    if endpoint.ends_with("/models") {
+        return endpoint.to_string();
     }
+    // Users often paste the full chat URL instead of the API base: fall back
+    // to the sibling model list of the same root.
+    let base = endpoint
+        .strip_suffix("/chat/completions")
+        .or_else(|| endpoint.strip_suffix("/completions"))
+        .map(|base| base.trim_end_matches('/'))
+        .unwrap_or(endpoint);
+    format!("{base}/models")
 }
 
 /// List model ids exposed by an OpenAI-compatible endpoint. This is a
@@ -1358,6 +1362,42 @@ mod policy_tests {
             "zz".repeat(32).as_str(),
             SECRET
         ));
+    }
+
+    #[test]
+    fn llm_models_url_normalizes_trailing_slashes_and_full_chat_urls() {
+        assert_eq!(
+            llm_models_url("http://127.0.0.1:11434/v1"),
+            "http://127.0.0.1:11434/v1/models"
+        );
+        assert_eq!(
+            llm_models_url("http://127.0.0.1:11434/v1/"),
+            "http://127.0.0.1:11434/v1/models"
+        );
+        assert_eq!(
+            llm_models_url("http://127.0.0.1:11434/v1/chat/completions"),
+            "http://127.0.0.1:11434/v1/models"
+        );
+        assert_eq!(
+            llm_models_url("http://127.0.0.1:8080/v1/completions/"),
+            "http://127.0.0.1:8080/v1/models"
+        );
+        assert_eq!(
+            llm_models_url("http://127.0.0.1:1234/v1/models"),
+            "http://127.0.0.1:1234/v1/models"
+        );
+        assert_eq!(
+            llm_models_url("http://127.0.0.1:1234/v1/models/"),
+            "http://127.0.0.1:1234/v1/models"
+        );
+        assert_eq!(
+            llm_models_url("http://127.0.0.1:8080"),
+            "http://127.0.0.1:8080/models"
+        );
+        assert_eq!(
+            llm_models_url("  https://api.example.com/v1  "),
+            "https://api.example.com/v1/models"
+        );
     }
 
     #[test]

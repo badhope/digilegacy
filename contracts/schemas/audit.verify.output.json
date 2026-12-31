@@ -1,0 +1,74 @@
+{
+  "title": "AuditVerifyResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "valid",
+    "chainValid",
+    "checked",
+    "brokenAt",
+    "headId",
+    "headHash",
+    "anchorStatus",
+    "anchorId",
+    "anchorHash",
+    "anchorVerifiedAt",
+    "verifiedAt"
+  ],
+  "properties": {
+    "valid": {
+      "type": "boolean"
+    },
+    "chainValid": {
+      "type": "boolean"
+    },
+    "checked": {
+      "type": "integer"
+    },
+    "brokenAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "headId": {
+      "type": "string"
+    },
+    "headHash": {
+      "type": "string"
+    },
+    "anchorStatus": {
+      "type": "string",
+      "enum": [
+        "created",
+        "advanced",
+        "ok",
+        "rollback",
+        "reanchored",
+        "none"
+      ]
+    },
+    "anchorId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "anchorHash": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "anchorVerifiedAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "verifiedAt": {
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

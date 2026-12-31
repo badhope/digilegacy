@@ -45,6 +45,8 @@ const copy = computed(() =>
         use: "设为规划模型",
         using: "正在保存并测试…",
         noModels: "服务在线，但还没有模型。先在对应工具里拉取一个模型（如 ollama pull qwen2.5:1.5b）。",
+        loadingModel: "模型正在加载，稍候重新扫描即可选择。",
+        authRequired: "该服务要求 API Key（/v1/models 返回 401/403）：在下方连接里填写 Key，或给服务端关闭鉴权。",
         noneFound: "没有发现本机模型服务",
         noneFoundHint: "先启动 Ollama、LM Studio、llama.cpp 或 vLLM 的本地服务器，再点“扫描本机服务”。",
         serviceReady: "已设为规划模型",
@@ -107,6 +109,8 @@ const copy = computed(() =>
         use: "Use as planner model",
         using: "Saving and testing…",
         noModels: "Server is online but has no model yet. Pull one first (for example: ollama pull qwen2.5:1.5b).",
+        loadingModel: "The model is still loading — scan again in a moment to pick it.",
+        authRequired: "This server requires an API key (/v1/models returned 401/403): add the key in a connection below, or turn off auth on the server.",
         noneFound: "No local model server found",
         noneFoundHint: "Start the local server of Ollama, LM Studio, llama.cpp or vLLM, then press Scan local servers.",
         serviceReady: "Planner model updated",
@@ -420,8 +424,11 @@ onUnmounted(() => {
             <span class="service-dot" aria-hidden="true"></span>
             <strong>{{ service.name }}</strong>
             <code>{{ service.baseUrl }}</code>
+            <code v-if="service.version" data-testid="local-service-version">v{{ service.version }}</code>
           </div>
-          <p v-if="!service.models.length" class="local-service-empty">{{ copy.noModels }}</p>
+          <p v-if="service.status === 'loading'" class="local-service-empty" data-testid="local-service-loading">{{ copy.loadingModel }}</p>
+          <p v-else-if="service.status === 'auth_required'" class="local-service-empty" data-testid="local-service-auth">{{ copy.authRequired }}</p>
+          <p v-else-if="!service.models.length" class="local-service-empty">{{ copy.noModels }}</p>
           <div v-else class="local-service-controls">
             <label class="local-service-model">
               <span>{{ copy.model }}</span>

@@ -6,9 +6,11 @@ import { ui } from "@/platform/ui";
 
 const unlockVault = vi.hoisted(() => vi.fn());
 const recoverVault = vi.hoisted(() => vi.fn());
+const recoverVaultWithShares = vi.hoisted(() => vi.fn());
 const initVault = vi.hoisted(() => vi.fn());
 vi.mock("@/platform/securityUnlock", () => ({ unlockVault }));
 vi.mock("@/platform/securityRecover", () => ({ recoverVault }));
+vi.mock("@/platform/securitySharesRecover", () => ({ recoverVaultWithShares }));
 vi.mock("@/platform/securityInit", () => ({ initVault }));
 
 async function submit(password: string) {
@@ -31,6 +33,7 @@ beforeEach(() => {
   sessionStorage.clear();
   unlockVault.mockReset();
   recoverVault.mockReset();
+  recoverVaultWithShares.mockReset();
   initVault.mockReset();
   document.body.innerHTML = "";
 });
@@ -67,6 +70,49 @@ describe("LockScreen", () => {
     expect(recoverVault).toHaveBeenCalledWith("PTVC-L2HC-6EAH-LTY3-VJBS-Y6ZM");
     expect(unlockVault).not.toHaveBeenCalled();
     expect(ui.locked).toBe(false);
+  });
+
+  it("unlocks with recovery shares entered on the lock screen", async () => {
+    recoverVaultWithShares.mockResolvedValue({ success: true, code: "OK", data: { locked: false } });
+    wrapper = mount(LockScreen, { attachTo: document.body });
+    const sharesButton = Array.from(document.body.querySelectorAll<HTMLButtonElement>(".lock-switch")).find(
+      (button) => button.textContent?.includes("使用恢复份额"),
+    )!;
+    sharesButton.click();
+    await nextTick();
+    const textarea = document.body.querySelector<HTMLTextAreaElement>("textarea")!;
+    expect(textarea).not.toBeNull();
+    const codes = [
+      "DGL1-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA",
+      "DGL1-BBBB-BBBB-BBBB-BBBB-BBBB-BBBB-BBBB",
+      "DGL1-CCCC-CCCC-CCCC-CCCC-CCCC-CCCC-CCCC",
+    ];
+    textarea.value = codes.join("\n");
+    textarea.dispatchEvent(new Event("input"));
+    await nextTick();
+    document.body.querySelector("form")!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+    expect(recoverVaultWithShares).toHaveBeenCalledWith(codes, "");
+    expect(unlockVault).not.toHaveBeenCalled();
+    expect(ui.locked).toBe(false);
+  });
+
+  it("refuses to submit fewer than two share codes", async () => {
+    wrapper = mount(LockScreen, { attachTo: document.body });
+    const sharesButton = Array.from(document.body.querySelectorAll<HTMLButtonElement>(".lock-switch")).find(
+      (button) => button.textContent?.includes("使用恢复份额"),
+    )!;
+    sharesButton.click();
+    await nextTick();
+    const textarea = document.body.querySelector<HTMLTextAreaElement>("textarea")!;
+    textarea.value = "DGL1-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA";
+    textarea.dispatchEvent(new Event("input"));
+    await nextTick();
+    document.body.querySelector("form")!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+    expect(recoverVaultWithShares).not.toHaveBeenCalled();
+    expect(ui.locked).toBe(true);
+    expect(document.body.textContent).toContain("请至少输入 2 份份额码");
   });
 
   it("shows a rate-limit message and stays locked", async () => {

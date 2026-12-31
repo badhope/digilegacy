@@ -58,7 +58,7 @@ Web 控制台        CLI        MCP        HTTP 客户端
                  audit · jobs · approvals
 ```
 
-- **后端**：Rust 模块化单体，所有入口共用同一命令层；命令、工具、错误码与 schema 只在 `contracts/` 定义一次，再生成到 Rust、TypeScript、OpenAPI 与 MCP 清单（当前 74 命令 / 23 工具 / 97 schema / 21 错误码）。
+- **后端**：Rust 模块化单体，所有入口共用同一命令层；命令、工具、错误码与 schema 只在 `contracts/` 定义一次，再生成到 Rust、TypeScript、OpenAPI 与 MCP 清单（当前 79 命令 / 23 工具 / 102 schema / 21 错误码）。
 - **控制台**：Vue 3 + Vite，亮/暗双主题，响应式适配 320–1440px；总览首屏是真实 WebGL2 PBR 3D 交接箱，WebGL 不可用或减少动效时自动回退到静帧。
 - **存储**：SQLCipher（schema v22，34 张表），密钥文件权限 0600；导出时若保险库锁定会被阻止。
 
@@ -95,10 +95,10 @@ cargo run -p digilegacy-server
 
 ## 验证
 
-当前 0.0.63 的发布证据见 [release-0.0.63-2026-12-28.json](docs/operations/measurements/release-0.0.63-2026-12-28.json)，验证入口见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+当前 0.0.63 的发布证据见 [release-0.0.63-2026-12-28.json](docs/operations/measurements/release-0.0.63-2026-12-28.json)，验证入口见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。R1–R7 对标批次之后的最新全量门禁记录见 [R7-regression-closure.md](docs/benchmark/R7-regression-closure.md)。
 
-- `./tools/verify.sh` 通过：**263 Rust + 163 Web 测试（31 文件）**、严格 `fmt` / `clippy`、契约检查（74/23/97/21）、浏览器门禁 15 条路由 PASS（WebGL 与回退、备份导入、口令限流、无 Key 本地模型 E2E、手机 Agent 入口）。
-- 响应式审计 **121/121 PASS**：16 条路由 × 320/360/414/768/1024/1440 亮色 + 暗色抽查；预算通过（入口 156.12/158 KB，JS gzip 240.48/242 KB，CSS gzip 51.26/52 KB，总 gzip 291.74/294 KB）。
+- `./tools/verify.sh` 通过：**299 Rust + 174 Web 测试（33 文件）**、严格 `fmt` / `clippy`、契约检查（**79 命令 / 23 工具 / 102 schema / 21 错误码**，mock 样例 56/79 覆盖且 56/56 符合，Cargo/web 版本锁 0.0.63）、Web 预算通过（入口 166 KB，JS gzip 247.76/248 KB，CSS gzip 52.02/53 KB，总 gzip 299.78/301 KB）、浏览器门禁 15 条路由 PASS（WebGL 与回退、备份导入、口令限流、无 Key 本地模型 E2E、手机 Agent 入口）。
+- 0.0.63 发布审计：响应式 **121/121 PASS**——16 条路由 × 320/360/414/768/1024/1440 亮色 + 暗色抽查。
 - Windows 0.0.63 exe 在 Wine 12：24/24 路由 smoke PASS，axe 0 违规；Linux 干净机安装演练 14/14 PASS。
 
 ## 仓库结构

@@ -55,10 +55,10 @@ const tools = JSON.parse(read("contracts/tools.json")).tools;
 const errors = JSON.parse(read("contracts/errors.json")).errors;
 const schemas = fs.readdirSync(path.join(root, "contracts/schemas")).filter((name) => name.endsWith(".json"));
 
-if (commands.length !== 74) fail(`commands: expected 74, got ${commands.length}`);
+if (commands.length !== 79) fail(`commands: expected 79, got ${commands.length}`);
 if (tools.length !== 23) fail(`tools: expected 23, got ${tools.length}`);
 if (errors.length !== 21) fail(`errors: expected 21, got ${errors.length}`);
-if (schemas.length !== 97) fail(`schemas: expected 97, got ${schemas.length}`);
+if (schemas.length !== 102) fail(`schemas: expected 102, got ${schemas.length}`);
 notes.push(`contracts: ${commands.length} commands, ${tools.length} tools, ${schemas.length} schemas, ${errors.length} errors`);
 
 const commandNames = new Set();
@@ -145,6 +145,32 @@ const generate = spawnSync(process.execPath, ["tools/generate.mjs", "--check"], 
 });
 if (generate.status !== 0) {
   fail(`contracts are stale:\n${generate.stdout || generate.stderr}`);
+}
+
+// R6 · C-21: hand-written fixtures must conform to the schemas they claim to satisfy,
+// and the two hand-maintained version strings (Cargo workspace / web package) must agree.
+const fixtures = spawnSync(process.execPath, ["tools/contract-check.mjs"], {
+  cwd: root,
+  encoding: "utf8",
+});
+if (fixtures.status !== 0) {
+  fail(`contract fixtures invalid:\n${fixtures.stdout || fixtures.stderr}`);
+} else {
+  const lines = (fixtures.stdout || "")
+    .split("\n")
+    .map((line) => line.replace(/^- /, "").trim())
+    .filter((line) => line.startsWith("mock fixtures:") || line.startsWith("schemas validated:"));
+  for (const line of lines) notes.push(line);
+}
+
+const cargoVersion = (read("Cargo.toml").match(/^version\s*=\s*"([^"]+)"/m) || [])[1];
+const webVersion = (JSON.parse(read("web/package.json")) || {}).version;
+if (!cargoVersion || !webVersion) {
+  fail(`version missing: Cargo.toml=${cargoVersion} web/package.json=${webVersion}`);
+} else if (cargoVersion !== webVersion) {
+  fail(`version drift: Cargo.toml=${cargoVersion} != web/package.json=${webVersion}`);
+} else {
+  notes.push(`version lock: Cargo.toml == web/package.json (${cargoVersion})`);
 }
 
 if (failures.length) {

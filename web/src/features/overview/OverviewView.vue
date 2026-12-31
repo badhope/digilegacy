@@ -1091,9 +1091,16 @@ onMounted(() => {
 
 .demo-panel.is-welcome {
   display: grid;
-  grid-template-columns: 132px minmax(0, 1fr) auto;
+  grid-template-columns: 132px minmax(0, 1fr);
   align-items: center;
-  gap: 18px;
+  gap: 14px 18px;
+}
+
+/* R6: with five actions the old third `auto` column (max-content) squeezed the copy
+   column to zero width on wide screens; actions now wrap under the copy instead. */
+.demo-panel.is-welcome .demo-actions {
+  grid-column: 2;
+  justify-self: start;
 }
 
 .demo-welcome-art {
@@ -2637,6 +2644,10 @@ onMounted(() => {
 
   .demo-panel.is-welcome {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .demo-panel.is-welcome .demo-actions {
+    grid-column: auto;
   }
 
   .demo-welcome-art {

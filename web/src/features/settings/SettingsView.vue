@@ -11,7 +11,7 @@ import { useI18n } from "@/platform/i18n";
 import { useResource } from "@/platform/useResource";
 import { formatDateTime } from "@/shared/format";
 import { loadAudit, loadConnections, loadSecurity } from "./api";
-import type { AuditItem, ConnectionItem, ConnectionKind, ConnectionStatus, ConnectionUpsertInput } from "@/platform/types";
+import type { AuditItem, AuditVerifyResult, ConnectionItem, ConnectionKind, ConnectionStatus, ConnectionUpsertInput } from "@/platform/types";
 
 const route = useRoute();
 const router = useRouter();
@@ -93,6 +93,68 @@ async function loadMoreAudit() {
     auditMoreBusy.value = false;
   }
 }
+const auditVerify = ref<AuditVerifyResult | null>(null);
+const auditVerifyBusy = ref(false);
+const auditVerifyError = ref("");
+const auditVerifyIssue = computed(
+  () => !!auditVerify.value && (!auditVerify.value.chainValid || auditVerify.value.anchorStatus === "rollback"),
+);
+const auditVerifyRollback = computed(
+  () => !!auditVerify.value && auditVerify.value.chainValid && auditVerify.value.anchorStatus === "rollback",
+);
+const auditVerifyLine = computed(() => {
+  const result = auditVerify.value;
+  if (!result) return "";
+  if (!result.chainValid) {
+    return t("settings.audit.verifyBroken", { id: result.brokenAt ?? "?" });
+  }
+  if (result.anchorStatus === "rollback") {
+    return t("settings.audit.verifyRollback", { anchor: result.anchorId ? `#${result.anchorId}` : "—" });
+  }
+  const head = result.headId ? `#${result.headId}` : "—";
+  const line = t("settings.audit.verifyPass", { checked: result.checked, head });
+  if (!result.anchorId || result.anchorStatus === "none") return line;
+  const anchor = `#${result.anchorId}`;
+  const suffix =
+    result.anchorStatus === "reanchored"
+      ? t("settings.audit.reanchored", { anchor })
+      : t("settings.audit.anchored", { anchor });
+  return `${line} · ${suffix}`;
+});
+async function verifyAuditChain() {
+  if (auditVerifyBusy.value) return;
+  auditVerifyBusy.value = true;
+  auditVerifyError.value = "";
+  try {
+    const envelope = await platformClient.verifyAudit();
+    if (envelope.success && envelope.data) {
+      auditVerify.value = envelope.data;
+    } else {
+      auditVerifyError.value = envelope.message || t("settings.audit.verifyFail");
+    }
+  } finally {
+    auditVerifyBusy.value = false;
+  }
+}
+async function acceptAuditAnchor() {
+  if (auditVerifyBusy.value) return;
+  auditVerifyBusy.value = true;
+  auditVerifyError.value = "";
+  try {
+    const envelope = await platformClient.reanchorAudit();
+    if (envelope.success && envelope.data) {
+      auditVerify.value = envelope.data;
+      auditMore.value = [];
+      auditNextCursor.value = "";
+      auditMoreLoaded.value = false;
+      void audit.reload();
+    } else {
+      auditVerifyError.value = envelope.message || t("settings.audit.verifyFail");
+    }
+  } finally {
+    auditVerifyBusy.value = false;
+  }
+}
 const {
   data: connections,
   loading: connectionsLoading,
@@ -103,6 +165,7 @@ const {
 const LocalModelsPanel = defineAsyncComponent(() => import("./LocalModelsPanel.vue"));
 const HarnessPanel = defineAsyncComponent(() => import("./HarnessPanel.vue"));
 const BackupPanel = defineAsyncComponent(() => import("./BackupPanel.vue"));
+const SharesPanel = defineAsyncComponent(() => import("./SharesPanel.vue"));
 const CONNECTION_KIND_LABELS: Record<ConnectionKind, { zh: string; en: string }> = {
   llm: { zh: "LLM", en: "LLM" },
   policy: { zh: "政策", en: "Policy" },
@@ -836,6 +899,8 @@ function go(section: Section) {
 
           <BackupPanel />
 
+          <SharesPanel />
+
           <SectionCard :title="t('settings.audit.title')" :subtitle="t('settings.tab.audit.note')">
             <div class="audit-toolbar">
               <label class="select-field">
@@ -845,7 +910,39 @@ function go(section: Section) {
                   <option v-for="kind in AUDIT_KINDS" :key="kind" :value="kind">{{ kind }}</option>
                 </select>
               </label>
-              <span class="mono audit-total">{{ t("settings.audit.count", { count: audit.data.value?.total ?? 0 }) }}</span>
+              <div style="display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px">
+                <span class="mono audit-total">{{ t("settings.audit.count", { count: audit.data.value?.total ?? 0 }) }}</span>
+                <button
+                  type="button"
+                  class="link-button"
+                  data-testid="audit-verify"
+                  :disabled="auditVerifyBusy"
+                  @click="verifyAuditChain"
+                >
+                  {{ auditVerifyBusy ? t("settings.audit.verifying") : t("settings.audit.verify") }}
+                </button>
+              </div>
+            </div>
+            <div v-if="auditVerifyError" class="empty-note" role="alert" style="color: var(--danger)">{{ auditVerifyError }}</div>
+            <div
+              v-if="auditVerify"
+              class="empty-note"
+              role="status"
+              data-testid="audit-verify-result"
+              :style="auditVerifyIssue ? { color: 'var(--danger)' } : undefined"
+            >
+              {{ auditVerifyLine }}
+              <button
+                v-if="auditVerifyRollback"
+                type="button"
+                class="link-button"
+                data-testid="audit-reanchor"
+                :disabled="auditVerifyBusy"
+                @click="acceptAuditAnchor"
+                style="margin-left: 10px"
+              >
+                {{ auditVerifyBusy ? t("settings.audit.reanchoring") : t("settings.audit.reanchor") }}
+              </button>
             </div>
             <div v-if="audit.loading.value" class="empty-note">{{ t("common.loading") }}</div>
             <div v-else-if="audit.error.value" class="empty-note">{{ audit.error.value }}</div>

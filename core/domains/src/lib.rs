@@ -9,6 +9,7 @@
 pub mod approvals;
 pub mod assets;
 pub mod audit;
+pub mod checkin;
 pub mod checkup;
 pub mod claim;
 pub mod connections;

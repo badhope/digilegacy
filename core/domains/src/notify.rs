@@ -280,6 +280,166 @@ pub fn enqueue_verifiers(
     Ok(inserted)
 }
 
+/// 持有人提醒的提前档位（`enqueue_holder_reminder` 的 bucket）。
+pub const REMIND_LEAD_7D: &str = "7d";
+pub const REMIND_LEAD_1D: &str = "1d";
+pub const REMIND_DUE: &str = "due";
+
+fn holder_email(conn: &Connection) -> rusqlite::Result<String> {
+    let email: Option<String> = conn
+        .query_row(
+            "SELECT coalesce(email,'') FROM user_profile WHERE id=1",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(email.unwrap_or_default().trim().to_string())
+}
+
+fn holder_display(conn: &Connection) -> rusqlite::Result<String> {
+    let name: Option<String> = conn
+        .query_row(
+            "SELECT coalesce(full_name,'') FROM user_profile WHERE id=1",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let name = name.unwrap_or_default();
+    let name = name.trim();
+    Ok(if name.is_empty() {
+        "持有人".to_string()
+    } else {
+        name.to_string()
+    })
+}
+
+/// 到期前 / 到期时的持有人提醒：只发给持有人本人（`user_profile.email`）。
+/// 邮件里带一次性签到链接（打开页面不会自动签到，必须点确认按钮）。
+/// `INSERT OR IGNORE` 借助 `(trigger_event_id, recipient)` 唯一约束保持幂等。
+pub fn enqueue_holder_reminder(
+    conn: &Connection,
+    at: &str,
+    event_id: i64,
+    bucket: &str,
+    checkin_token: Option<&str>,
+) -> rusqlite::Result<usize> {
+    let holder = holder_display(conn)?;
+    let recipient = holder_email(conn)?;
+    let interval: i64 = conn
+        .query_row(
+            "SELECT check_in_interval_days FROM dms_config WHERE id=1",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?
+        .unwrap_or(30);
+    let (kind, subject, lead) = match bucket {
+        REMIND_LEAD_7D => (
+            "trigger.remind",
+            "DigiLegacy 签到提醒：距离下次签到还有 7 天",
+            "距离下次签到还有 7 天。",
+        ),
+        REMIND_LEAD_1D => (
+            "trigger.remind",
+            "DigiLegacy 签到提醒：明天就是最后期限",
+            "距离下次签到还有 1 天。",
+        ),
+        _ => (
+            "trigger.overdue",
+            "DigiLegacy 签到已超期：请尽快确认",
+            "您的签到已经超期，触发链已按登记的计划启动。",
+        ),
+    };
+    let link_block = match checkin_token {
+        Some(token) => {
+            let base = crate::handoff::public_base_url();
+            let url = crate::checkin::checkin_url(&base, token);
+            if base.is_empty() {
+                format!(
+                    "\n\n快捷签到路径（需接在平台对外地址之后）：{url}\n注意：平台尚未配置对外地址（DIGILEGACY_PUBLIC_URL），请先登录控制台完成签到。"
+                )
+            } else {
+                format!(
+                    "\n\n快捷签到链接（打开后点「确认签到」按钮才算完成，打开页面不会自动签到）：{url}"
+                )
+            }
+        }
+        None => String::new(),
+    };
+    let body = format!(
+        "{holder}，您好：\n\n{lead}\n\n您设定的签到间隔是 {interval} 天。若一切安好，请尽快完成签到：签到后触发计时会重新开始，等待中的交接流程也会一并撤回。{link_block}\n\n如果这不是您本人操作，请忽略本邮件并尽快检查账户安全。"
+    );
+    let (status, error) = if recipient.is_empty() {
+        (
+            "blocked",
+            "未配置持有人邮箱：请在「规划 → 持有人资料」中填写邮箱",
+        )
+    } else {
+        ("pending", "")
+    };
+    let changed = conn.execute(
+        "INSERT OR IGNORE INTO notification_outbox
+         (created_at, trigger_event_id, kind, recipient, recipient_role, subject, body, status, last_error)
+         VALUES (?1,?2,?3,?4,'持有人',?5,?6,?7,?8)",
+        params![at, event_id, kind, recipient, subject, body, status, error],
+    )?;
+    Ok(changed)
+}
+
+/// 触发链进入第 1/2/3 阶段时通知继承人 / 紧急联系人（阶梯式告知，不含任何
+/// 领取链接或秘密）。同样依靠 `(trigger_event_id, recipient)` 唯一约束去重。
+pub fn enqueue_stage(
+    conn: &Connection,
+    at: &str,
+    event_id: i64,
+    stage: i64,
+) -> rusqlite::Result<usize> {
+    let holder = holder_display(conn)?;
+    let (kind, subject, body) = match stage {
+        1 => (
+            "trigger.stage1",
+            format!("DigiLegacy 阶段通知 1/3：{holder} 未能按时签到"),
+            format!(
+                "{holder} 的数字遗产触发链已启动（{at}）：持有人未在约定时间内完成签到，现处于第一等待阶段。\n\n请先通过电话或其他方式确认 {holder} 是否安好。如果只是忘记签到，提醒其登录控制台或使用签到提醒邮件里的链接完成签到，触发流程会自动重置；如果确实无法回应，请按你们之间的约定处理，无需回复本邮件。\n\n后续阶段仍会按登记的等待期依次推进，最终交付前平台会再次通知。本邮件不包含任何资产、密码或领取链接。"
+            ),
+        ),
+        2 => (
+            "trigger.stage2",
+            format!("DigiLegacy 阶段通知 2/3：{holder} 的等待期仍在继续"),
+            format!(
+                "第一等待期已结束（{at}），{holder} 仍未完成签到，触发链进入第二等待阶段。\n\n如果此前还没联系上 {holder}，请再尝试一次电话或当面确认；确认安好时请让 {holder} 尽快签到，签到会立即重置全部计时。\n\n目前尚未交付任何资产，本邮件也不包含密码、私钥、恢复码或领取链接。"
+            ),
+        ),
+        _ => (
+            "trigger.stage3",
+            "DigiLegacy 阶段通知 3/3：等待期即将结束".to_string(),
+            format!(
+                "第二等待期已结束（{at}），{holder} 仍未完成签到，触发链进入第三阶段。\n\n第三等待期结束后，平台将按 {holder} 登记的计划进入最终交付；若配置了见证人，还需见证人确认并经过冷却期。最终阶段会单独发送领取通知，本阶段不包含任何领取链接。"
+            ),
+        ),
+    };
+    let mut recipients = recipient_rows(conn)?;
+    if recipients.is_empty() {
+        recipients.push((String::new(), "未配置接收人".to_string()));
+    }
+    let mut inserted = 0;
+    for (recipient, role) in recipients {
+        let (status, error) = if recipient.is_empty() {
+            ("blocked", "未配置紧急联系人或继承人")
+        } else {
+            ("pending", "")
+        };
+        let changed = conn.execute(
+            "INSERT OR IGNORE INTO notification_outbox
+             (created_at, trigger_event_id, kind, recipient, recipient_role, subject, body, status, last_error)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+            params![at, event_id, kind, recipient, role, subject, body, status, error],
+        )?;
+        inserted += changed;
+    }
+    Ok(inserted)
+}
+
 pub fn list(store: &Store, input: &ListInput) -> Result<Page, DomainError> {
     let limit = input.limit.unwrap_or(20).clamp(1, 100);
     let status = input.status.as_deref().unwrap_or("all");

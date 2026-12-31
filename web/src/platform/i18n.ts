@@ -10,7 +10,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
 
 const stored = typeof localStorage === "undefined" ? null : localStorage.getItem("digilegacy.locale");
 const initial: Locale = stored === "en-US" ? "en-US" : "zh-CN";
-const locale = ref<Locale>(initial);
+export const locale = ref<Locale>(initial);
 
 function applyDocumentLocale(value: Locale) {
   if (typeof document !== "undefined") {
