@@ -112,18 +112,44 @@ fn active_port(config: &ActiveConfig) -> Option<u16> {
 }
 
 fn terminate_pid(pid: u32) {
-    if sidecar_process(pid) {
-        let _ = Command::new("kill")
-            .arg("-TERM")
-            .arg(pid.to_string())
-            .status();
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let Ok(mut system) = System::new() else {
+        return;
+    };
+    let target = Pid::from_u32(pid);
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[target]),
+        true,
+        ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always),
+    );
+    if let Some(process) = system.process(target) {
+        let is_sidecar = process
+            .cmd()
+            .iter()
+            .any(|arg| arg.to_string_lossy().contains("local_model_server.py"));
+        if is_sidecar {
+            let _ = process.kill();
+        }
     }
 }
 
 fn sidecar_process(pid: u32) -> bool {
-    fs::read_to_string(format!("/proc/{pid}/cmdline"))
-        .map(|command| command.contains("local_model_server.py"))
-        .unwrap_or(false)
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let Ok(mut system) = System::new() else {
+        return false;
+    };
+    let target = Pid::from_u32(pid);
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[target]),
+        true,
+        ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always),
+    );
+    system.process(target).is_some_and(|process| {
+        process
+            .cmd()
+            .iter()
+            .any(|arg| arg.to_string_lossy().contains("local_model_server.py"))
+    })
 }
 
 fn runtime_context() -> u32 {
@@ -831,11 +857,15 @@ fn http_get_local(
     {
         return None;
     }
-    let bytes = response.bytes().ok()?;
+    let mut bytes = Vec::new();
+    response
+        .take(MAX_PROBE_BODY as u64 + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
     if bytes.len() > MAX_PROBE_BODY {
         return None;
     }
-    Some((status, bytes.to_vec()))
+    Some((status, bytes))
 }
 
 fn non_empty_str(value: Option<&serde_json::Value>) -> Option<String> {

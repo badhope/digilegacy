@@ -161,9 +161,7 @@ pub fn parse_kdf_params(salt_str: &str) -> Result<KdfParams, String> {
         {
             return Err("Argon2id 参数超出产品安全上限".to_string());
         }
-        let salt = BASE64
-            .decode(salt_b64)
-            .map_err(|_| "盐格式无效".to_string())?;
+        let salt = validated_salt(BASE64.decode(salt_b64))?;
         Ok(KdfParams::Argon2id {
             salt,
             m_cost,
@@ -171,20 +169,26 @@ pub fn parse_kdf_params(salt_str: &str) -> Result<KdfParams, String> {
             p_cost,
         })
     } else if let Some(rest) = salt_str.strip_prefix(SALT_PREFIX_V2) {
-        let salt = BASE64.decode(rest).map_err(|_| "盐格式无效".to_string())?;
+        let salt = validated_salt(BASE64.decode(rest))?;
         Ok(KdfParams::Pbkdf2 {
             salt,
             iterations: PBKDF2_ITERATIONS_V2,
         })
     } else {
-        let salt = BASE64
-            .decode(salt_str)
-            .map_err(|_| "盐格式无效".to_string())?;
+        let salt = validated_salt(BASE64.decode(salt_str))?;
         Ok(KdfParams::Pbkdf2 {
             salt,
             iterations: PBKDF2_ITERATIONS_V1,
         })
     }
+}
+
+fn validated_salt(decoded: Result<Vec<u8>, base64::DecodeError>) -> Result<Vec<u8>, String> {
+    let salt = decoded.map_err(|_| "盐格式无效".to_string())?;
+    if salt.is_empty() || salt.len() > 64 {
+        return Err("盐长度无效".to_string());
+    }
+    Ok(salt)
 }
 
 /// 按盐前缀解析出真实盐字节与应使用的迭代数（无前缀 = v1 裸 base64 盐）
@@ -451,5 +455,26 @@ mod tests {
         let key = derive_key_bytes("master-pw", &[7u8; 16]);
         let ct = encrypt_with_key("", &key).unwrap();
         assert_eq!(decrypt_with_key(&ct, &key).unwrap(), "");
+    }
+
+    #[test]
+    fn test_kdf_rejects_empty_and_oversized_salts_across_versions() {
+        let empty = BASE64.encode([]);
+        let oversized = BASE64.encode([3u8; 65]);
+        let max = BASE64.encode([3u8; 64]);
+        for bad in [
+            empty.clone(),
+            format!("v2.{empty}"),
+            format!("v3.19456.2.1.{empty}"),
+            oversized.clone(),
+            format!("v2.{oversized}"),
+            format!("v3.19456.2.1.{oversized}"),
+            "!!!not-base64!!!".to_string(),
+        ] {
+            assert!(parse_kdf_params(&bad).is_err(), "非法盐必须拒绝: {}", bad);
+        }
+        assert!(parse_kdf_params(&max).is_ok(), "64 字节盐是合法上限");
+        assert!(parse_kdf_params(&format!("v2.{max}")).is_ok());
+        assert!(parse_kdf_params(&format!("v3.19456.2.1.{max}")).is_ok());
     }
 }

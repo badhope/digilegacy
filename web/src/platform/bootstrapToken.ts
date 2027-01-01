@@ -31,8 +31,21 @@ export function consumeTokenFromLocation(
   const rawSearch = locationLike.search.startsWith("?") ? locationLike.search.slice(1) : "";
   const hashParams = new URLSearchParams(rawHash.includes("=") ? rawHash : "");
   const searchParams = new URLSearchParams(rawSearch);
-  const token = (hashParams.get("token") ?? searchParams.get("token") ?? "").trim();
-  if (!token) return null;
+  const token = (hashParams.get("token") ?? "").trim();
+  if (!token) {
+    // A `?token=` query is never trusted: it leaks via request logs, history
+    // and referrers before the page can scrub it. Drop it defensively.
+    if (searchParams.has("token")) {
+      searchParams.delete("token");
+      const nextSearch = searchParams.toString();
+      historyLike.replaceState(
+        null,
+        "",
+        `${locationLike.pathname}${nextSearch ? `?${nextSearch}` : ""}${locationLike.hash}`,
+      );
+    }
+    return null;
+  }
   persistWriteToken(token);
   hashParams.delete("token");
   searchParams.delete("token");

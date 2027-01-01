@@ -10,7 +10,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::vault::{derive_domain_key, DOMAIN_BACKUP};
@@ -71,17 +71,31 @@ fn mac_for(m: &BackupManifest, dek: &[u8; 32]) -> Result<String, String> {
     Ok(hex(&mac.finalize().into_bytes()))
 }
 
-fn private_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("创建备份目录失败: {e}"))?;
-    }
-    fs::write(path, bytes).map_err(|e| format!("写入备份失败: {e}"))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
-    }
+/// Atomically write a private file: a 0600 temp file in the same directory is
+/// synced and then renamed over the destination, so a crash never leaves a
+/// half-written manifest/anchor/checkpoint marker behind.
+pub fn write_private_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent).map_err(|e| format!("创建目录失败: {e}"))?;
+    let mut tmp = tempfile::Builder::new()
+        .prefix(".digilegacy-")
+        .tempfile_in(parent)
+        .map_err(|e| format!("创建临时文件失败: {e}"))?;
+    tmp.write_all(bytes)
+        .map_err(|e| format!("写入备份失败: {e}"))?;
+    tmp.as_file()
+        .sync_all()
+        .map_err(|e| format!("同步文件失败: {e}"))?;
+    tmp.persist(path)
+        .map_err(|e| format!("替换文件失败: {}", e.error))?;
     Ok(())
+}
+
+fn private_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    write_private_atomic(path, bytes)
 }
 
 /// Copy a checkpointed DB file and write a hash/MAC manifest beside it.
@@ -100,13 +114,18 @@ pub fn create_backup(
     let manifest_path = backup_dir.join(format!("digilegacy-{stamp}.backup.json"));
     fs::create_dir_all(backup_dir).map_err(|e| format!("创建备份目录失败: {e}"))?;
 
-    // Stream the database through the OS instead of reading it into memory.
-    fs::copy(db_path, &db_target).map_err(|e| format!("写入备份失败: {e}"))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&db_target, fs::Permissions::from_mode(0o600));
-    }
+    // Stream the database into a private temp file and publish it atomically.
+    let mut source = fs::File::open(db_path).map_err(|e| format!("读取备份失败: {e}"))?;
+    let mut tmp = tempfile::Builder::new()
+        .prefix(".digilegacy-backup-")
+        .tempfile_in(backup_dir)
+        .map_err(|e| format!("创建备份临时文件失败: {e}"))?;
+    std::io::copy(&mut source, &mut tmp).map_err(|e| format!("写入备份失败: {e}"))?;
+    tmp.as_file()
+        .sync_all()
+        .map_err(|e| format!("同步备份失败: {e}"))?;
+    tmp.persist(&db_target)
+        .map_err(|e| format!("写入备份失败: {}", e.error))?;
     let db_sha256 = sha256_file(&db_target)?;
     let size = fs::metadata(&db_target)
         .map_err(|e| format!("读取备份失败: {e}"))?
@@ -176,10 +195,22 @@ pub fn restore_backup(
     dek: Option<&[u8; 32]>,
 ) -> Result<BackupManifest, String> {
     let manifest = verify_backup(db_path, manifest_path, dek)?;
-    if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("创建目标目录失败: {e}"))?;
-    }
-    fs::copy(db_path, target).map_err(|e| format!("恢复数据库失败: {e}"))?;
+    let parent = target
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent).map_err(|e| format!("创建目标目录失败: {e}"))?;
+    let mut source = fs::File::open(db_path).map_err(|e| format!("读取备份失败: {e}"))?;
+    let mut tmp = tempfile::Builder::new()
+        .prefix(".digilegacy-restore-")
+        .tempfile_in(parent)
+        .map_err(|e| format!("创建恢复临时文件失败: {e}"))?;
+    std::io::copy(&mut source, &mut tmp).map_err(|e| format!("恢复数据库失败: {e}"))?;
+    tmp.as_file()
+        .sync_all()
+        .map_err(|e| format!("同步恢复数据库失败: {e}"))?;
+    tmp.persist(target)
+        .map_err(|e| format!("恢复数据库失败: {}", e.error))?;
     Ok(manifest)
 }
 

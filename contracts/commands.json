@@ -399,7 +399,7 @@
       "name": "policies.provenance.set",
       "domain": "policy",
       "summary": "记录政策来源的核实状态与备注",
-      "permission": "draft",
+      "permission": "write",
       "requiresUnlock": false,
       "idempotent": true,
       "input": "schemas/policy.provenance.input.json",
@@ -408,10 +408,10 @@
         "ipc": true,
         "cli": "policies provenance",
         "http": "PATCH /api/v1/policies/{id}/provenance",
-        "mcp": true,
+        "mcp": false,
         "agent": true
       },
-      "agentApproval": "none",
+      "agentApproval": "required",
       "audit": true,
       "errors": [
         "INVALID_ARGS",

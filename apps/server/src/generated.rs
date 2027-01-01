@@ -142,7 +142,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
         name: "policies.provenance.set",
         domain: "policy",
-        permission: "draft",
+        permission: "write",
         http: "PATCH /api/v1/policies/{id}/provenance",
         requires_unlock: false,
         audit: true,

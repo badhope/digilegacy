@@ -95,9 +95,9 @@ cargo run -p digilegacy-server
 
 ## 验证
 
-当前 0.0.63 的发布证据见 [release-0.0.63-2026-12-28.json](docs/operations/measurements/release-0.0.63-2026-12-28.json)，验证入口见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。R1–R7 对标批次之后的最新全量门禁记录见 [R7-regression-closure.md](docs/benchmark/R7-regression-closure.md)。
+当前 0.0.63 的发布证据见 [release-0.0.63-2026-12-28.json](docs/operations/measurements/release-0.0.63-2026-12-28.json)，验证入口见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。R1–R9 对标与深度审计批次之后的最新全量门禁记录见 [R9-deep-audit.md](docs/benchmark/R9-deep-audit.md)。
 
-- `./tools/verify.sh` 通过：**300 Rust + 172 Web 测试（33 文件）**、严格 `fmt` / `clippy`、契约检查（**79 命令 / 23 工具 / 102 schema / 21 错误码**，mock 样例 56/79 覆盖且 56/56 符合，Cargo/web 版本锁 0.0.63）、Web 预算通过（入口 186.04/188 KB，JS gzip 257.44/260 KB，CSS gzip 52.01/53 KB，总 gzip 309.46/312 KB）、浏览器门禁 15 条路由 PASS（WebGL 与回退、备份导入、口令限流、无 Key 本地模型 E2E、手机 Agent 入口）。
+- `./tools/verify.sh` 通过：**307 Rust + 173 Web 测试（33 文件）**、严格 `fmt` / `clippy`、契约检查（**79 命令 / 23 工具 / 102 schema / 21 错误码**，mock 样例 56/79 覆盖且 56/56 符合，Cargo/web 版本锁 0.0.63）、Web 预算通过（入口 186.21/188 KB，JS gzip 257.49/260 KB，CSS gzip 52.01/53 KB，总 gzip 309.50/312 KB）、浏览器门禁 15 条路由 PASS（WebGL 与回退、备份导入、口令限流、无 Key 本地模型 E2E、手机 Agent 入口）。
 - 0.0.63 发布审计：响应式 **121/121 PASS**——16 条路由 × 320/360/414/768/1024/1440 亮色 + 暗色抽查。
 - Windows 0.0.63 exe 在 Wine 12：24/24 路由 smoke PASS，axe 0 违规；Linux 干净机安装演练 14/14 PASS。
 

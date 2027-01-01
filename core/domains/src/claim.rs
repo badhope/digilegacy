@@ -516,6 +516,15 @@ pub fn ensure_family_secret(store: &Store, link_id: i64) -> Result<String, Domai
         .map_err(DomainError::from)
 }
 
+/// Remove every per-link claim action secret. Called whenever the family
+/// passcode changes, so pages rendered under the old gate stop accepting updates.
+pub fn clear_family_secrets(conn: &Connection) -> rusqlite::Result<usize> {
+    conn.execute(
+        "DELETE FROM app_settings WHERE key LIKE 'claim.action.%'",
+        [],
+    )
+}
+
 fn secret_matches(store: &Store, link_id: i64, secret: &str) -> Result<bool, DomainError> {
     let key = format!("claim.action.{link_id}");
     let expected: Option<String> = store

@@ -4,9 +4,12 @@
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use digilegacy_security::backup::{create_backup, restore_backup, verify_backup, BackupManifest};
+use digilegacy_security::backup::{
+    create_backup, restore_backup, verify_backup, write_private_atomic, BackupManifest,
+};
 
 use crate::{Result, Store, StoreError};
 
@@ -62,7 +65,7 @@ pub fn create_checkpoint(
     };
     let bytes = serde_json::to_vec_pretty(&meta)
         .map_err(|e| StoreError::State(format!("序列化检查点失败: {e}")))?;
-    fs::write(meta_path(dir, &id), bytes)?;
+    write_private_atomic(&meta_path(dir, &id), &bytes).map_err(StoreError::State)?;
     prune(dir)?;
     Ok(meta)
 }
@@ -89,21 +92,39 @@ pub fn import_checkpoint(
     fs::create_dir_all(&checkpoint_dir)
         .map_err(|e| StoreError::State(format!("创建检查点目录失败: {e}")))?;
     let id = Utc::now().format("%Y%m%d-%H%M%S-%f").to_string();
-    let temp_db = checkpoint_dir.join(format!(".import-{id}.db.tmp"));
-    let temp_manifest = checkpoint_dir.join(format!(".import-{id}.json.tmp"));
     let manifest_bytes = serde_json::to_vec_pretty(manifest)
         .map_err(|e| StoreError::State(format!("序列化导入清单失败: {e}")))?;
-    fs::write(&temp_db, db_bytes)?;
-    fs::write(&temp_manifest, &manifest_bytes)?;
-    if let Err(error) = verify_backup(&temp_db, &temp_manifest, dek) {
-        let _ = fs::remove_file(&temp_db);
-        let _ = fs::remove_file(&temp_manifest);
+    let mut temp_db = tempfile::Builder::new()
+        .prefix(".import-")
+        .suffix(".db")
+        .tempfile_in(&checkpoint_dir)
+        .map_err(|e| StoreError::State(format!("创建导入临时文件失败: {e}")))?;
+    temp_db.write_all(db_bytes)?;
+    temp_db
+        .as_file()
+        .sync_all()
+        .map_err(|e| StoreError::State(format!("同步导入备份失败: {e}")))?;
+    let mut temp_manifest = tempfile::Builder::new()
+        .prefix(".import-")
+        .suffix(".json")
+        .tempfile_in(&checkpoint_dir)
+        .map_err(|e| StoreError::State(format!("创建导入清单临时文件失败: {e}")))?;
+    temp_manifest.write_all(&manifest_bytes)?;
+    temp_manifest
+        .as_file()
+        .sync_all()
+        .map_err(|e| StoreError::State(format!("同步导入清单失败: {e}")))?;
+    if let Err(error) = verify_backup(temp_db.path(), temp_manifest.path(), dek) {
         return Err(StoreError::State(format!("导入备份校验失败: {error}")));
     }
     let db_path = checkpoint_dir.join(format!("imported-{id}.db"));
     let manifest_path = checkpoint_dir.join(format!("imported-{id}.backup.json"));
-    fs::rename(&temp_db, &db_path)?;
-    fs::rename(&temp_manifest, &manifest_path)?;
+    temp_db
+        .persist(&db_path)
+        .map_err(|e| StoreError::State(format!("保存导入备份失败: {}", e.error)))?;
+    temp_manifest
+        .persist(&manifest_path)
+        .map_err(|e| StoreError::State(format!("保存导入清单失败: {}", e.error)))?;
     let meta = CheckpointMeta {
         id: id.clone(),
         label: label.chars().take(80).collect(),
@@ -116,7 +137,7 @@ pub fn import_checkpoint(
     };
     let bytes = serde_json::to_vec_pretty(&meta)
         .map_err(|e| StoreError::State(format!("序列化检查点失败: {e}")))?;
-    fs::write(meta_path(dir, &id), bytes)?;
+    write_private_atomic(&meta_path(dir, &id), &bytes).map_err(StoreError::State)?;
     prune(dir)?;
     Ok(meta)
 }
@@ -215,19 +236,19 @@ pub fn schedule_restore(meta: &CheckpointMeta, dir: &Path) -> Result<RestorePend
     let bytes = serde_json::to_vec_pretty(&pending)
         .map_err(|e| StoreError::State(format!("序列化恢复请求失败: {e}")))?;
     fs::create_dir_all(dir)?;
-    let path = pending_path(dir);
-    fs::write(&path, bytes)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
-    }
+    write_private_atomic(&pending_path(dir), &bytes).map_err(StoreError::State)?;
     Ok(pending)
 }
 
 pub fn pending_restore(dir: &Path) -> Option<RestorePending> {
     let bytes = fs::read(pending_path(dir)).ok()?;
     serde_json::from_slice(&bytes).ok()
+}
+
+fn sqlite_sidecar_path(db_path: &Path, suffix: &str) -> PathBuf {
+    let mut name = db_path.as_os_str().to_os_string();
+    name.push(suffix);
+    PathBuf::from(name)
 }
 
 /// Apply a scheduled restore into `db_path`. Must run before the live DB is
@@ -252,8 +273,8 @@ pub fn apply_pending_restore(
         })?;
     verify_checkpoint(&meta, dek)?;
     if db_path != Path::new(":memory:") {
-        let _ = fs::remove_file(PathBuf::from(format!("{}-wal", db_path.display())));
-        let _ = fs::remove_file(PathBuf::from(format!("{}-shm", db_path.display())));
+        let _ = fs::remove_file(sqlite_sidecar_path(db_path, "-wal"));
+        let _ = fs::remove_file(sqlite_sidecar_path(db_path, "-shm"));
         restore_checkpoint(&meta, db_path, dek)?;
     }
     let _ = fs::remove_file(&path);

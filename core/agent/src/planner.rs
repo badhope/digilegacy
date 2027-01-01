@@ -6,6 +6,7 @@
 
 use std::env;
 use std::fs;
+use std::io::Read;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,7 @@ use serde_json::{json, Value};
 use digilegacy_contracts::{resolve_tool, TOOLS};
 
 const MAX_STEPS: usize = 20;
+const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -381,15 +383,20 @@ pub fn plan_with_config_and_skills(
             { "role": "user", "content": task.trim() }
         ]
     });
-    let mut builder = reqwest::blocking::Client::builder().timeout(config.timeout);
-    if is_local_endpoint(&config.base_url) {
-        // A system HTTP(S)_PROXY must never swallow loopback / home-LAN calls.
-        builder = builder.no_proxy();
-    }
-    let client = builder
+    // Match every other outbound client: validate the URL (scheme, allowlist,
+    // metadata/private IPs), pin DNS answers against rebinding, ignore system
+    // proxies and never follow redirects to an unvalidated host.
+    let resolved = digilegacy_security::resolve_external_url(&url).map_err(|message| {
+        PlannerError::Network(format!("规划器端点未通过出站安全校验: {message}"))
+    })?;
+    let client = reqwest::blocking::Client::builder()
+        .timeout(config.timeout)
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .resolve_to_addrs(&resolved.host, &resolved.addrs)
         .build()
         .map_err(|e| PlannerError::Network(format!("创建规划器客户端失败: {e}")))?;
-    let mut request = client.post(&url).json(&body);
+    let mut request = client.post(&resolved.url).json(&body);
     if !config.api_key.trim().is_empty() {
         request = request.bearer_auth(config.api_key.trim());
     }
@@ -401,9 +408,26 @@ pub fn plan_with_config_and_skills(
         }
     })?;
     let status = response.status();
-    let text = response
-        .text()
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_RESPONSE_BYTES as u64)
+    {
+        return Err(PlannerError::Provider(format!(
+            "规划器响应超过 {} 字节上限",
+            MAX_RESPONSE_BYTES
+        )));
+    }
+    let mut text = String::new();
+    response
+        .take(MAX_RESPONSE_BYTES as u64 + 1)
+        .read_to_string(&mut text)
         .map_err(|e| PlannerError::Network(format!("读取规划器响应失败: {e}")))?;
+    if text.len() > MAX_RESPONSE_BYTES {
+        return Err(PlannerError::Provider(format!(
+            "规划器响应超过 {} 字节上限",
+            MAX_RESPONSE_BYTES
+        )));
+    }
     if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
         return Err(PlannerError::Auth(format!(
             "规划器拒绝认证（HTTP {}）",
@@ -608,5 +632,50 @@ mod tests {
         .unwrap();
         assert_eq!(steps[0].tool, "assets.list");
         assert_eq!(steps[0].args["status"], "all");
+    }
+
+    #[test]
+    fn refuses_redirects_instead_of_following_them() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0u8; 4096];
+            let _ = stream.read(&mut request);
+            let response = "HTTP/1.1 302 Found\r\nLocation: http://169.254.169.254/latest/meta-data\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            let _ = stream.write_all(response.as_bytes());
+        });
+        let config = PlannerConfig {
+            base_url: format!("http://{address}/v1"),
+            api_key: "test-key".to_string(),
+            model: "test-model".to_string(),
+            timeout: Duration::from_secs(5),
+            input_cost_micros_per_million: 0,
+            output_cost_micros_per_million: 0,
+        };
+        let error = plan_with_config(&config, "读取概览", 3).unwrap_err();
+        assert!(
+            matches!(error, PlannerError::Provider(ref message) if message.contains("302")),
+            "unexpected error: {error:?}"
+        );
+    }
+
+    #[test]
+    fn refuses_non_http_and_unsafe_endpoints_before_connecting() {
+        let config = PlannerConfig {
+            base_url: "http://169.254.169.254/latest/meta-data".to_string(),
+            api_key: String::new(),
+            model: "m".to_string(),
+            timeout: Duration::from_secs(1),
+            input_cost_micros_per_million: 0,
+            output_cost_micros_per_million: 0,
+        };
+        let error = plan_with_config(&config, "读取概览", 3).unwrap_err();
+        assert!(
+            matches!(error, PlannerError::Network(ref message) if message.contains("出站安全校验")),
+            "unexpected error: {error:?}"
+        );
     }
 }

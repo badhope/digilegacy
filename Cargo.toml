@@ -51,3 +51,5 @@ chrono = { version = "0.4", features = ["serde"] }
 thiserror = "1.0"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
+tempfile = "3"
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }

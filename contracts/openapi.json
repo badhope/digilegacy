@@ -1836,12 +1836,12 @@
           "policy"
         ],
         "x-command": "policies.provenance.set",
-        "x-permission": "draft",
+        "x-permission": "write",
         "x-requires-unlock": false,
         "x-audit": true,
         "x-cli": "policies provenance",
         "x-tool": "policies.provenance.set",
-        "x-mcp": true,
+        "x-mcp": false,
         "x-agent": true,
         "responses": {
           "200": {
@@ -1897,6 +1897,16 @@
               }
             }
           },
+          "401": {
+            "description": "DigiLegacy error envelope: AUTH_REQUIRED — send `Authorization: Bearer <DIGILEGACY_API_TOKEN>`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "404": {
             "description": "DigiLegacy error envelope: NOT_FOUND",
             "content": {
@@ -1928,6 +1938,11 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",

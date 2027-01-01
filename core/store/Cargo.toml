@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+tempfile.workspace = true
 rusqlite.workspace = true
 data-encoding.workspace = true
 chrono.workspace = true

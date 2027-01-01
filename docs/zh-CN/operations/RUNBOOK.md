@@ -16,8 +16,13 @@
 | `DIGILEGACY_API_TOKEN` | 写入需要 | 写路由的 Bearer token。未配置时写路由保持关闭。 |
 | `DIGILEGACY_ALLOW_PRIVATE_NETWORK` | 仅 LAN 集成 | `1`、`true` 或 `yes` 放行 DNS 解析后的私网地址；云元数据始终拒绝。 |
 | `DIGILEGACY_OUTBOUND_ALLOWLIST` | 可选 | 逗号分隔的主机 allowlist，例如 `smtp.example.com,*.feishu.cn`；设置后其他出站主机在 DNS 解析前即拒绝。 |
+| `DIGILEGACY_ALLOWED_HOSTS` | 域名或反向代理访问需要 | 除 `localhost` / `*.localhost` 和 IP 字面量之外，允许出现在 HTTP `Host` 头里的主机名，逗号分隔，例如 `legacy.example.com`；`DIGILEGACY_PUBLIC_URL` 的主机自动放行。其他 `Host` 一律返回 `403 FORBIDDEN`（防 DNS 重绑定）。 |
 | `DIGILEGACY_POLICY_URL` / `TOKEN` | 可选 | 远端政策 feed 回退；优先使用已保存的 `policy` 连接。 |
 | `DIGILEGACY_SMTP_*`、`DIGILEGACY_WEBHOOK_*` | 可选 | 通知回退；优先使用已保存连接。 |
+
+### Host 头校验（防 DNS 重绑定）
+
+读接口无需写令牌，本机服务不能对任意域名都作出响应，否则恶意网页可通过 DNS 重绑定指向 `127.0.0.1` 读取数据。`Host` 为 `localhost`、`*.localhost`、IPv4/IPv6 字面量，或列在 `DIGILEGACY_ALLOWED_HOSTS` / `DIGILEGACY_PUBLIC_URL` 中的主机才放行，其他 `Host` 返回 `403 FORBIDDEN`。nginx 配置了 `proxy_set_header Host $host` 时，必须把公网域名加入 `DIGILEGACY_ALLOWED_HOSTS`（或设置 `DIGILEGACY_PUBLIC_URL`），否则所有经代理的请求都会失败。不带 `Host` 的请求（HTTP/1.0）交给路由处理；浏览器请求总会带 `Host`。
 
 ### 出站网络
 
@@ -62,7 +67,7 @@ curl -fsS http://127.0.0.1:8787/api/v1/health
 本机/便携包适合整理、体检、演练和导出离线交接包；**电脑关机、休眠或断网时，家人领取页打不开，签到过期也不会被评估**。要让“自动触发 + 家人领取”成立，必须把同一个 `digilegacy-server` 常驻在一直开机的设备或云服务器上：
 
 1. **常驻运行**：用 systemd / 进程守护启动 `digilegacy-server`，数据目录挂持久盘并定期做检查点备份；不要只在本机双击运行。
-2. **HTTPS 与外网入口**：服务只监听 `127.0.0.1:8787`，由 nginx/Caddy 终止 TLS，反代 `/api/`、`/family/` 与静态 Web；在反向代理层加请求限速与访问日志。把 `DIGILEGACY_PUBLIC_URL=https://your-domain` 设成外部可访问地址（不带末尾斜杠）。
+2. **HTTPS 与外网入口**：服务只监听 `127.0.0.1:8787`，由 nginx/Caddy 终止 TLS，反代 `/api/`、`/family/` 与静态 Web；在反向代理层加请求限速与访问日志。把 `DIGILEGACY_PUBLIC_URL=https://your-domain` 设成外部可访问地址（不带末尾斜杠），其主机会自动放行，也可用 `DIGILEGACY_ALLOWED_HOSTS` 列出域名。
 3. **首次设置保险库**：通过带 `#token=…` 的管理入口打开控制台，在“首次设置保险库”里设主密码并离线保存恢复码；或继续用 `digilegacy security init`。
 4. **通知渠道**：在“设置 → 连接”配置 SMTP 或飞书/企业微信/Webhook，点测试；再在规划页发一条测试通知，确认家人邮箱真的收得到。最终通知正文里有家人领取链接，链接明文只发一次，控制台不再显示。
 5. **触发链与签到**：启用 DMS，设置签到间隔和阶段等待；每次签到会撤销旧领取链接并重新布防。持有人长期不签到后，后台线程按阶段推进到最终交付并发通知。

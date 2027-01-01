@@ -4,6 +4,8 @@
 
 ### 新增
 
+- **深度安全检查与第二轮库替换（R9）。** 规划器端点接入与 integrations 相同的出站策略（`resolve_external_url`、固定解析、禁重定向、禁系统代理、4 MiB 响应上限）；MCP 探测、模型列表、政策同步与本地模型探测的 HTTP 读取全部有界（2/8 MiB 及本地上限）。服务端对非白名单 `Host` 返回 `403 FORBIDDEN` 防 DNS 重绑定（放行 `localhost`、`*.localhost`、IP 字面量、`DIGILEGACY_ALLOWED_HOSTS` 与 `DIGILEGACY_PUBLIC_URL` 的主机）；导出下载增加 `no-store`/`nosniff`/`no-referrer`/CSP 响应头并清洗 `Content-Disposition` 文件名；控制台不再接受 `?token=` 查询串令牌（发现即清除、不保存）。`policies.provenance.set` 从 `draft` 收紧为 `write`、强制 Agent 人工审批、不再通过 MCP 暴露（MCP 工具 20→19、写 3→4、草稿 2→1；生成物、harness mock 计数、内置目录与 MCP 分页测试同步）。修改/清除家人领取口令后轮换全部按链接的 `claim.action.*` 凭证；KDF 解析在 v1/v2/v3 均拒绝空盐与超过 64 字节的盐。密钥环首次启动改用 `tempfile` + `persist_noclobber`；备份/恢复/锚点/检查点均为私有临时文件原子写入；检查点 sidecar 路径保留非 UTF-8 文件名；表名引用按 SQL 双引号规则转义；十六进制统一 `HEXLOWER`；本地模型侧车进程识别/终止改用 `sysinfo`，不再读 `/proc` 或调用外部 `kill`。跨 crate `test_lock()` 串行化进程级保险库测试（修复 PR #82 的 CI 偶发失败）；rustls 测试辅助改用 `ServerConfig::builder()`（修复 PR #84 的 clippy 失败）。完整报告：`docs/benchmark/R9-deep-audit.md`。
+
 - **Shamir 恢复份额成为完整可用流程（补齐 SEC-03）。** `security.shares.create` 把保险库数据密钥拆成 2–10 份可打印份额（可选共享口令），一次返回份额码与可打印恢复包 HTML；数据库只保存恢复元数据（门限、份数、批次指纹、生成时间、口令标记、KDF 盐）——份额不落库。`security.shares.recover` 用任意门限份份额重建密钥，经保险库校验器确认后解锁会话，与恢复码共用同一把解锁限速器。已接入契约（76 命令 / 100 schema）、`POST /api/v1/security/shares` 与 `POST /api/v1/security/shares/recover`、CLI（`digilegacy-cli security shares create|recover`）、设置 → 安全与数据 新增「恢复份额（Shamir 恢复包）」面板（份额只显示一次、可打印/下载 HTML），以及锁屏新增「使用恢复份额」解锁模式。
 
 - **签到提醒与阶梯式继承人通知（R2 对标批次）。** `plan::evaluate` 现在会给持有人入队签到提醒（`trigger.remind`，到期前 7 天 / 1 天两档）并在触发启动时发超期通知（`trigger.overdue`）；每个签到周期靠 `trigger_events`（`remind.7d` / `remind.1d`）与 `(trigger_event_id, recipient)` 唯一键去重，不改 schema。stage 1–3 会向继承人 / 紧急联系人入队 `trigger.stage1..3` 阶梯通知，正文只说明阶段，不含链接、口令或资产信息。
@@ -26,6 +28,7 @@
 
 ### 改进
 
+- **R9 带来的安全行为变化。** 非本机 `Host` 头只有在主机名列入 `DIGILEGACY_ALLOWED_HOSTS` 或 `DIGILEGACY_PUBLIC_URL` 时才放行；反向代理转发 `proxy_set_header Host $host` 时必须配置其一（见 RUNBOOK / INSTALL）。`policies.provenance.set` 现在需要写令牌与人工审批，且不能通过 MCP 调用。`?token=` 链接会被忽略并从地址栏清除而不会保存（请使用 `#token=`）。
 - **恢复份额口令升级强化档 Argon2id（ADR-0005）。** 保险库解锁保持 `m=19 MiB, t=2, p=1`；恢复包共享口令改用 `m=64 MiB, t=3, p=1`，仍在同一个自描述的 `v3.<m>.<t>.<p>.<salt>` 格式内，旧恢复包照常可用、解析上限不变。
 - **恢复包 HTML 自带说明。** 新增 5 步恢复步骤、批次指纹核对、整包校验和（全部份额码 SHA-256 的前 16 位，印在每张卡上），并按是否设置口令给出对应步骤。
 - **领取页口令限速改为持久化，不再放内存（R3）。** 失败计数从进程内 `PasscodeGuard` 表（重启即清零）搬到 `app_settings` 的 `handoff.passcode.guard.<linkId>`（`{failures, windowStart, blockedUntil}`）。`handoff::attempt_passcode` 在一个 SQLite 写事务内完成「判封锁 → 验口令 → 记账」（15 分钟窗口 5 次失败 → 封锁 15 分钟；封锁中连正确口令也返回 `RATE_LIMITED` + `retryAfterSeconds`/`Retry-After`；成功清零；改口令/关口令清全部计数）。删除 `Application.passcode_guard` 字段与 5 处构造；schema 不变（仍 v22 / 34 表）。
@@ -41,6 +44,7 @@
 
 ### 验证
 
+- R9：`cargo audit` 0 漏洞（1 条警告：`chrono 0.4.45` unmaintained，无修复版本）；`web/` `npm audit` 0 漏洞；`ruff check tools/ --select F,E9,B023` 干净；`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings` 与 `cargo test --workspace` **307 passed / 0 failed**；`vue-tsc --noEmit` 干净；`vitest run` **33 文件 / 173 测试**全过；`npm run build` + `web-budget` OK（入口 186.21/188 KB，JS gzip 257.49/260 KB，CSS gzip 52.01/53 KB，总 gzip 309.50/312 KB）；浏览器门禁 15 路由 0 失败；完整 `./tools/verify.sh` 退出码 0。详见 `docs/benchmark/R9-deep-audit.md`。
 - R8：`cargo audit` 0 漏洞（1 条警告：`chrono 0.4.45` unmaintained，上游无修复版本）；`web/` `npm audit` 0 漏洞；`ruff check tools/ --select F,E9,B023` 干净；`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace` 300 通过 / 0 失败（23 个测试二进制）；`vue-tsc --noEmit` 干净；`vitest run` 33 文件 / 172 测试通过；`npm run build` + `web-budget` OK（entry 186.04/188 KB、JS gzip 257.44/260 KB、CSS gzip 52.01/53 KB、总 gzip 309.46/312 KB）；浏览器门禁 15 条路由 / 0 失败（`webgl`、`fallbacks`、`api`、`localModel`、`mobileAgent` 全 true；Chromium 146 在旧参数 `--use-gl=angle --use-angle=swiftshader` 下只加载 16 张纹理中的 6 张，改为 `--use-gl=swiftshader --enable-unsafe-swiftshader` 后通过）；完整 `./tools/verify.sh` 退出 0（`verify: OK`）。无头 Chromium 抽查：点击打开命令面板后焦点进入搜索框，Shift+Tab 在面板内回绕，Escape 关闭后焦点回到「搜索或命令」按钮；桌面/手机总览截图显示 WebGL 场景 `ready`。报告：`docs/benchmark/R8-full-audit.md`。
 - `node tools/generate.mjs --check`、`node tools/arch-check.mjs` 通过（R4：79 命令 / 23 工具 / 102 schema / 21 错误码；README 计数同步）。
 - R5：`cargo test -p digilegacy-mcp` 10 通过（全部新增）；`cargo test -p digilegacy-integrations` 12 通过（+1 `llm_models_url`）；`cargo test -p digilegacy-server` 41 通过（+5 本机模型探测 mock：Ollama 原生、llama.cpp 加载中、需要 Key、health 回落、不跟随重定向）；`cargo clippy -p digilegacy-mcp -p digilegacy-server -p digilegacy-integrations --all-targets -- -D warnings` 无告警；`generate --check`、`arch-check` 仍为 79 命令 / 23 工具 / 102 schema / 21 错误码；`vue-tsc` 干净；`web-budget` OK（entry 165.23/166、JS gzip 247.03/248、CSS 51.99/52、总 299.03/300）。

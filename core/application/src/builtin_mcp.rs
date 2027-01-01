@@ -13,7 +13,7 @@ pub const BUILTIN_MCP: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
         "bundled",
         "stdio",
         "digilegacy-mcp",
-        "随安装包提供的平台 MCP server，暴露 20 个只读/草稿工具；3 个写工具不通过 MCP 暴露，仍走平台审批。把 bin 目录加入 PATH 后即可被 Claude Desktop、Cursor 等 stdio 客户端调用。",
+        "随安装包提供的平台 MCP server，暴露 19 个只读/草稿工具；4 个写工具（含政策溯源）不通过 MCP 暴露，仍走平台审批。把 bin 目录加入 PATH 后即可被 Claude Desktop、Cursor 等 stdio 客户端调用。",
         "https://github.com/Morningstar202604/DigiLegacy",
     ),
     (

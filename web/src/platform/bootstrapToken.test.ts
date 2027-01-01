@@ -17,15 +17,26 @@ describe("local quick-start token bootstrap", () => {
     expect(replaceState).toHaveBeenCalledWith(null, "", "/overview");
   });
 
-  it("also accepts a query token and preserves unrelated query parameters", () => {
+  it("ignores and scrubs a legacy query token instead of storing it", () => {
     const replaceState = vi.fn();
     const token = consumeTokenFromLocation(
-      { pathname: "/assets", search: "?tab=all&token=query-secret", hash: "" },
+      { pathname: "/assets", search: "?tab=all&token=query-secret", hash: "#section" },
       { replaceState },
     );
-    expect(token).toBe("query-secret");
-    expect(window.sessionStorage.getItem("digilegacy.writeToken")).toBe("query-secret");
-    expect(replaceState).toHaveBeenCalledWith(null, "", "/assets?tab=all");
+    expect(token).toBeNull();
+    expect(window.sessionStorage.getItem("digilegacy.writeToken")).toBeNull();
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/assets?tab=all#section");
+  });
+
+  it("prefers the fragment token and removes any query token alongside it", () => {
+    const replaceState = vi.fn();
+    const token = consumeTokenFromLocation(
+      { pathname: "/overview", search: "?tab=all&token=query-secret", hash: "#token=fragment-secret" },
+      { replaceState },
+    );
+    expect(token).toBe("fragment-secret");
+    expect(window.sessionStorage.getItem("digilegacy.writeToken")).toBe("fragment-secret");
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/overview?tab=all");
   });
 
   it("does nothing when no token is present", () => {

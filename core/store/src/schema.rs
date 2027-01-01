@@ -9,8 +9,7 @@ pub const SCHEMA_SQL: &str = include_str!("schema.sql");
 pub const EXPECTED_TABLES: i64 = 34;
 
 fn checksum() -> String {
-    let digest = Sha256::digest(SCHEMA_SQL.as_bytes());
-    digest.iter().map(|b| format!("{b:02x}")).collect()
+    data_encoding::HEXLOWER.encode(&Sha256::digest(SCHEMA_SQL.as_bytes()))
 }
 
 fn has_column(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {

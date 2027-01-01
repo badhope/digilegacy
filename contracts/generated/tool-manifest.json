@@ -130,14 +130,14 @@
   {
     "name": "policies.provenance.set",
     "command": "policies.provenance.set",
-    "permission": "draft",
-    "approval": "none",
+    "permission": "write",
+    "approval": "required",
     "audit": true,
     "availableTo": [
       "builtin",
       "external"
     ],
-    "mcp": true,
+    "mcp": false,
     "inputSchema": "schemas/policy.provenance.input.json",
     "outputSchema": "schemas/policy.output.json",
     "rateLimit": "60/min",

@@ -57,9 +57,11 @@ server {
 }
 ```
 
+由于 nginx 转发了 `Host $host`，必须把公网域名加入 `DIGILEGACY_ALLOWED_HOSTS`（或设置 `DIGILEGACY_PUBLIC_URL=https://digilegacy.example.com`）；服务会对未知 `Host` 返回 `403 FORBIDDEN`，用于阻止针对本机回环端口的 DNS 重绑定。本机用 `localhost` 或 IP 访问无需配置。
+
 控制台按同源 `/api` 调用；除非明确补了 CORS，不要把 `VITE_API_BASE` 指向另一个源。示例已在 nginx 1.18.0 实测：`/`、`/settings`、`/api/v1/health` 与哈希资源均返回 200，安全/缓存头与样例一致；证据 `docs/operations/measurements/proxy-2026-11-20.json`。
 
-> 安全提示：`#token=` 片段不会发往服务端，且前端读取后会从地址栏移除；但它仍会短暂出现在浏览器地址栏/历史与终端输出中。只在受信任的本机终端使用 `digilegacy-start` 打印的登录链接，不要放进聊天群、工单或截屏。若部署在无法信任本机其他用户的共享主机，请关闭自动打开并使用设置页手动粘贴令牌。
+> 安全提示：`#token=` 片段不会发往服务端，且前端读取后会从地址栏移除（`?token=` 查询串不再被接受，读取时会直接从地址栏清除且不保存）；但它仍会短暂出现在浏览器地址栏/历史与终端输出中。只在受信任的本机终端使用 `digilegacy-start` 打印的登录链接，不要放进聊天群、工单或截屏。若部署在无法信任本机其他用户的共享主机，请关闭自动打开并使用设置页手动粘贴令牌。
 
 ## 导出与检查点
 

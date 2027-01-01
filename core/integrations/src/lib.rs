@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 use digilegacy_security::{resolve_external_url, resolve_tcp_endpoint, resolve_tcp_host};
+use std::io::Read;
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
@@ -14,6 +15,31 @@ use serde::Serialize;
 
 pub const MODULE_FAMILY: &str = "INT";
 pub const STATUS: &str = "m5-health";
+
+const MAX_PROBE_RESPONSE_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_POLICY_FEED_BYTES: u64 = 8 * 1024 * 1024;
+
+fn read_bounded_body(
+    response: reqwest::blocking::Response,
+    limit: u64,
+    what: &str,
+) -> Result<String, String> {
+    if response
+        .content_length()
+        .is_some_and(|length| length > limit)
+    {
+        return Err(format!("{what}超过 {limit} 字节上限"));
+    }
+    let mut body = String::new();
+    response
+        .take(limit + 1)
+        .read_to_string(&mut body)
+        .map_err(|error| format!("{what}失败: {error}"))?;
+    if body.len() as u64 > limit {
+        return Err(format!("{what}超过 {limit} 字节上限"));
+    }
+    Ok(body)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnectionKind {
@@ -209,7 +235,10 @@ fn mcp_probe_inner(endpoint: &str, token: Option<&str>, timeout: Duration) -> Pr
         .get("mcp-session-id")
         .and_then(|value| value.to_str().ok())
         .map(str::to_string);
-    let body = response.text().unwrap_or_default();
+    let body = match read_bounded_body(response, MAX_PROBE_RESPONSE_BYTES, "MCP 初始化响应") {
+        Ok(body) => body,
+        Err(message) => return result(false, "degraded", started, message),
+    };
     if !code.is_success() {
         let status = if code.is_client_error() {
             "degraded"
@@ -267,13 +296,14 @@ fn mcp_probe_inner(endpoint: &str, token: Option<&str>, timeout: Duration) -> Pr
         list = list.header("mcp-session-id", session);
     }
     let tools = match list.send() {
-        Ok(response) if response.status().is_success() => response
-            .text()
-            .ok()
-            .and_then(|body| mcp_payload(&body))
-            .and_then(|payload| payload.pointer("/result/tools").cloned())
-            .and_then(|tools| tools.as_array().map(|items| items.len()))
-            .unwrap_or(0),
+        Ok(response) if response.status().is_success() => {
+            read_bounded_body(response, MAX_PROBE_RESPONSE_BYTES, "MCP 工具清单")
+                .ok()
+                .and_then(|body| mcp_payload(&body))
+                .and_then(|payload| payload.pointer("/result/tools").cloned())
+                .and_then(|tools| tools.as_array().map(|items| items.len()))
+                .unwrap_or(0)
+        }
         _ => 0,
     };
     result(true, "ok", started, format!("MCP 已连接 · {tools} 个工具"))
@@ -397,9 +427,12 @@ pub fn list_llm_models(endpoint: &str, token: Option<&str>) -> Vec<String> {
             Ok(response) if response.status().is_success() => response,
             _ => return Vec::new(),
         };
-        let body: serde_json::Value = match response.json() {
-            Ok(value) => value,
-            Err(_) => return Vec::new(),
+        let Ok(text) = read_bounded_body(response, MAX_PROBE_RESPONSE_BYTES, "模型列表响应")
+        else {
+            return Vec::new();
+        };
+        let Ok(body) = serde_json::from_str::<serde_json::Value>(&text) else {
+            return Vec::new();
         };
         let mut ids = body
             .get("data")
@@ -724,11 +757,8 @@ mod tests {
         cert: rustls::pki_types::CertificateDer<'static>,
         key: PrivateKeyDer<'static>,
     ) -> Arc<rustls::ServerConfig> {
-        let provider = rustls::crypto::ring::default_provider();
         Arc::new(
-            rustls::ServerConfig::builder_with_provider(Arc::new(provider))
-                .with_safe_default_protocol_versions()
-                .unwrap()
+            rustls::ServerConfig::builder()
                 .with_no_client_auth()
                 .with_single_cert(vec![cert], key)
                 .unwrap(),
@@ -1091,9 +1121,7 @@ fn fetch_policy_sync_inner(
         .and_then(|value| value.to_str().ok())
         .unwrap_or_default()
         .to_string();
-    let body = response
-        .text()
-        .map_err(|error| format!("读取政策同步响应失败: {error}"))?;
+    let body = read_bounded_body(response, MAX_POLICY_FEED_BYTES, "读取政策同步响应")?;
     Ok(PolicyFetch {
         status,
         body,

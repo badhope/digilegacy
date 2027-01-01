@@ -1134,9 +1134,9 @@ const MOCK_DATA: Record<string, unknown> = {
     },
     "tools": {
       "total": 23,
-      "mcp": 20,
-      "write": 3,
-      "draft": 2
+      "mcp": 19,
+      "write": 4,
+      "draft": 1
     },
     "mcp": {
       "servers": 0,
@@ -1154,7 +1154,7 @@ const MOCK_DATA: Record<string, unknown> = {
         "source": "bundled",
         "transport": "stdio",
         "command": "digilegacy-mcp",
-        "description": "随安装包提供的平台 MCP server，暴露 20 个只读/草稿工具；3 个写工具不通过 MCP 暴露，仍走平台审批。把 bin 目录加入 PATH 后即可被 Claude Desktop、Cursor 等 stdio 客户端调用。",
+        "description": "随安装包提供的平台 MCP server，暴露 19 个只读/草稿工具；4 个写工具（含政策溯源）不通过 MCP 暴露，仍走平台审批。把 bin 目录加入 PATH 后即可被 Claude Desktop、Cursor 等 stdio 客户端调用。",
         "docsUrl": "https://github.com/Morningstar202604/DigiLegacy"
       },
       {

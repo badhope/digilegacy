@@ -64,6 +64,7 @@ impl Application {
             .write(|conn| {
                 let enabled = handoff::set_passcode(conn, value, &at)?;
                 handoff::clear_passcode_throttle(conn)?;
+                claim::clear_family_secrets(conn)?;
                 Ok(enabled)
             })
             .map_err(map_store)?;
@@ -381,6 +382,32 @@ mod tests {
         app.checkin().unwrap();
         let error = app.family_handoff(&token).unwrap_err();
         assert_eq!(error.code, "NOT_FOUND");
+    }
+
+    #[test]
+    fn changing_passcode_rotates_per_link_claim_secrets() {
+        let app = app();
+        enable(&app);
+        app.assets_create(json!({ "name": "主账户", "kind": "account" }))
+            .unwrap();
+        let token = issue(&app);
+        let html = app.family_handoff(&token).unwrap();
+        let extract = |html: &str| {
+            html.split("name=\"claimSecret\" value=\"")
+                .nth(1)
+                .and_then(|rest| rest.split('"').next())
+                .map(str::to_string)
+        };
+        let old_secret = extract(&html).expect("claim secret rendered in family page");
+        app.handoff_set_passcode(json!({ "passcode": "246810" }))
+            .unwrap();
+        let new_html = app.family_handoff_verify(&token, "246810").unwrap();
+        let new_secret = extract(&new_html).expect("claim secret rendered after passcode");
+        assert_ne!(old_secret, new_secret);
+        let error = app
+            .family_claim_submit(&token, "1", "done", "旧页面提交", &old_secret)
+            .unwrap_err();
+        assert_eq!(error.code, "CONFLICT");
     }
 
     #[test]

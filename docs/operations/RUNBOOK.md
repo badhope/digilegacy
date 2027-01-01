@@ -19,8 +19,21 @@ in a repository, shell history or the unit file.
 | `DIGILEGACY_API_TOKEN` | For writes | Bearer token required by write routes. Without it, write routes stay closed. |
 | `DIGILEGACY_ALLOW_PRIVATE_NETWORK` | Only for LAN integrations | `1`, `true` or `yes` allows private-network outbound URLs after DNS resolution. Cloud metadata remains blocked. |
 | `DIGILEGACY_OUTBOUND_ALLOWLIST` | Optional | Comma-separated host allowlist, e.g. `smtp.example.com,*.feishu.cn`. When set, all other outbound hosts are refused before DNS resolution. |
+| `DIGILEGACY_ALLOWED_HOSTS` | For domain or reverse-proxy access | Comma-separated hostnames accepted in the HTTP `Host` header besides `localhost` / `*.localhost` and IP literals, e.g. `legacy.example.com`. The host in `DIGILEGACY_PUBLIC_URL` is allowed automatically. Any other `Host` gets `403 FORBIDDEN` (DNS-rebinding guard). |
 | `DIGILEGACY_POLICY_URL` / `TOKEN` | Optional | Fallback remote policy feed. Prefer a saved `policy` connection. |
 | `DIGILEGACY_SMTP_*`, `DIGILEGACY_WEBHOOK_*` | Optional | Fallback notification endpoints. Prefer saved connections. |
+
+### Host header guard (DNS rebinding)
+
+Read APIs require no bearer token, so a local server must not answer arbitrary
+hostnames that an attacker page can point at `127.0.0.1` via DNS rebinding.
+Requests whose `Host` is `localhost`, `*.localhost`, an IPv4/IPv6 literal, or a
+host listed in `DIGILEGACY_ALLOWED_HOSTS` / `DIGILEGACY_PUBLIC_URL` are served;
+any other `Host` is rejected with `403 FORBIDDEN`. When nginx forwards
+`proxy_set_header Host $host`, add the public domain to
+`DIGILEGACY_ALLOWED_HOSTS` (or set `DIGILEGACY_PUBLIC_URL`) or every proxied
+request will fail. Requests without a `Host` header (HTTP/1.0) are left to the
+route handlers; browsers always send one.
 
 ### Outbound network
 
@@ -84,7 +97,7 @@ should still terminate TLS and proxy both `/api/` and `/family/`.
 Local/portable packages are for organizing, checkups, drills and exporting the offline handoff pack. **If the computer is off, asleep or offline, the family page is unreachable and missed check-ins are not evaluated.** For an automatic trigger + family claim flow, run the same `digilegacy-server` on an always-on device or cloud host:
 
 1. Run it under systemd or another supervisor with a persistent data directory and scheduled checkpoint backups.
-2. Bind only `127.0.0.1:8787`, terminate TLS at nginx/Caddy and proxy `/api/`, `/family/` and the static Web; add rate limiting at the proxy. Set `DIGILEGACY_PUBLIC_URL=https://your-domain` (no trailing slash).
+2. Bind only `127.0.0.1:8787`, terminate TLS at nginx/Caddy and proxy `/api/`, `/family/` and the static Web; add rate limiting at the proxy. Set `DIGILEGACY_PUBLIC_URL=https://your-domain` (no trailing slash); its host is automatically accepted, or list the domain in `DIGILEGACY_ALLOWED_HOSTS`.
 3. Open the console with the `#token=…` link and complete “Set up the vault” (or run `digilegacy security init`), then store the recovery code offline.
 4. Configure SMTP or Feishu/WeCom/Webhook under Settings → Connections and send a test; send a test final notification. The family link plaintext appears only in that notification, never again in the console.
 5. Enable DMS, set the check-in interval and stage waits; every check-in revokes old links and re-arms. The background worker advances stages and delivers the final notification when check-ins lapse.

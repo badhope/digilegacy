@@ -29,7 +29,7 @@ impl Store {
             let mut out = serde_json::Map::new();
             for name in names {
                 // 表名来自 sqlite_master 自身，不是外部输入。
-                let sql = format!("SELECT count(*) FROM \"{}\"", name.replace('"', ""));
+                let sql = format!("SELECT count(*) FROM \"{}\"", name.replace('"', "\"\""));
                 let n: i64 = conn.query_row(&sql, [], |r| r.get(0))?;
                 out.insert(name, json!(n));
             }

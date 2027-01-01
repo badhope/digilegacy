@@ -42,7 +42,7 @@ fn digest(prev: &str, at: &str, kind: &str, subject: &str, outcome: &str, detail
     h.update(outcome.as_bytes());
     h.update(b"\n");
     h.update(detail.as_bytes());
-    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+    data_encoding::HEXLOWER.encode(&h.finalize())
 }
 
 impl Store {

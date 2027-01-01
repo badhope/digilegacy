@@ -40,11 +40,11 @@ pub const DOMAIN_KIT: &[u8] = b"digilegacy/kit/v2";
 static MASTER_KEY: Lazy<Mutex<Option<Zeroizing<[u8; 32]>>>> = Lazy::new(|| Mutex::new(None));
 
 /// 测试串行锁：跨模块共享，避免并行测试互相污染全局状态
-#[cfg(test)]
-pub(crate) static TEST_SERIAL: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
+static TEST_SERIAL: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
-#[cfg(test)]
-pub(crate) fn test_lock() -> std::sync::MutexGuard<'static, ()> {
+/// 测试串行锁：供本 crate 与其他 crate 的测试串行化进程级会话密钥。
+#[doc(hidden)]
+pub fn test_lock() -> std::sync::MutexGuard<'static, ()> {
     TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner())
 }
 

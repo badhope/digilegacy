@@ -520,7 +520,10 @@ mod tests {
     fn tools_list_paginates_and_advertises_output_schemas() {
         let server = memory_server();
         let total = server.tools().len();
-        assert_eq!(total, 20, "manifest should still expose 20 MCP tools");
+        assert_eq!(
+            total, 19,
+            "manifest should expose 19 MCP tools after provenance moved behind write approval"
+        );
 
         let first = send(&server, request(1, "tools/list", json!({}))).expect("answered");
         let page = &first["result"];
@@ -535,7 +538,7 @@ mod tests {
         let second =
             send(&server, request(2, "tools/list", json!({ "cursor": "10" }))).expect("answered");
         let page = &second["result"];
-        assert_eq!(page["tools"].as_array().unwrap().len(), 10);
+        assert_eq!(page["tools"].as_array().unwrap().len(), 9);
         assert!(page.get("nextCursor").is_none());
 
         let seen: Vec<String> = first["result"]["tools"]
@@ -545,8 +548,9 @@ mod tests {
             .chain(second["result"]["tools"].as_array().unwrap().iter())
             .map(|tool| tool["name"].as_str().unwrap().to_string())
             .collect();
-        assert_eq!(seen.len(), 20);
+        assert_eq!(seen.len(), 19);
         assert!(seen.contains(&"security.status".to_string()));
+        assert!(!seen.contains(&"policies.provenance.set".to_string()));
 
         for tool in first["result"]["tools"].as_array().unwrap() {
             let output = &tool["outputSchema"];
@@ -558,6 +562,7 @@ mod tests {
         for cursor in [
             json!("abc"),
             json!("-1"),
+            json!("19"),
             json!("20"),
             json!("99"),
             json!(5),

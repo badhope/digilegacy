@@ -8,4 +8,5 @@ license.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 digilegacy-contracts = { path = "../contracts" }
+digilegacy-security = { path = "../security" }
 reqwest.workspace = true

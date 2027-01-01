@@ -36,9 +36,8 @@ pub fn read_anchor(dir: &Path) -> Option<AuditAnchor> {
 pub fn write_anchor(dir: &Path, anchor: &AuditAnchor) -> Result<()> {
     let bytes = serde_json::to_vec_pretty(anchor)
         .map_err(|e| StoreError::State(format!("序列化审计锚点失败: {e}")))?;
-    fs::create_dir_all(dir)?;
-    fs::write(anchor_path(dir), bytes)?;
-    Ok(())
+    digilegacy_security::backup::write_private_atomic(&anchor_path(dir), &bytes)
+        .map_err(StoreError::State)
 }
 
 #[cfg(test)]

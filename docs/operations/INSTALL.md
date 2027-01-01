@@ -77,6 +77,12 @@ server {
 }
 ```
 
+Because nginx forwards `Host $host`, add the public domain to
+`DIGILEGACY_ALLOWED_HOSTS` (or set `DIGILEGACY_PUBLIC_URL=https://digilegacy.example.com`);
+the server rejects unknown `Host` headers with `403 FORBIDDEN` to stop DNS
+rebinding against the loopback port. Local `localhost` / IP access needs no
+configuration.
+
 The console calls same-origin `/api`, so do not set `VITE_API_BASE` to a
 different origin unless CORS is added deliberately. The sample was checked with
 nginx 1.18.0: `/`, `/settings`, `/api/v1/health` and a hashed asset all returned
@@ -84,7 +90,8 @@ nginx 1.18.0: `/`, `/settings`, `/api/v1/health` and a hashed asset all returned
 `docs/operations/measurements/proxy-2026-11-20.json`.
 
 > Security note: the `#token=` fragment is never sent to the server and is
-> removed from the address bar after the console reads it, but it briefly
+> removed from the address bar after the console reads it (query `?token=`
+> links are ignored and scrubbed, never stored), but it briefly
 > appears in the browser/terminal. Only use the local link printed by
 > `digilegacy-start` on a trusted machine and never paste it into chats, tickets
 > or screenshots. On a shared host you do not trust, pass `--no-open` and paste

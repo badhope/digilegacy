@@ -24,25 +24,32 @@ impl FileKeyring {
         if self.path.exists() {
             return self.load();
         }
-        if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("创建密钥目录失败: {e}"))?;
-        }
+        let parent = self
+            .path
+            .parent()
+            .filter(|dir| !dir.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        fs::create_dir_all(parent).map_err(|e| format!("创建密钥目录失败: {e}"))?;
         let mut key = Zeroizing::new([0u8; 32]);
         rand::rng().fill_bytes(key.as_mut());
-        let tmp = self.path.with_extension("tmp");
-        let mut file = fs::File::create(&tmp).map_err(|e| format!("创建密钥文件失败: {e}"))?;
-        file.write_all(key.as_ref())
+        // `tempfile` creates the file exclusively with 0600 permissions on Unix.
+        // `persist_noclobber` refuses to replace an existing key, so two
+        // processes racing at first start converge on the same winner instead
+        // of silently overwriting each other's key.
+        let mut tmp = tempfile::Builder::new()
+            .prefix(".digilegacy-key-")
+            .tempfile_in(parent)
+            .map_err(|e| format!("创建密钥文件失败: {e}"))?;
+        tmp.write_all(key.as_ref())
             .map_err(|e| format!("写入密钥文件失败: {e}"))?;
-        file.sync_all()
+        tmp.as_file()
+            .sync_all()
             .map_err(|e| format!("同步密钥文件失败: {e}"))?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600))
-                .map_err(|e| format!("设置密钥文件权限失败: {e}"))?;
+        match tmp.persist_noclobber(&self.path) {
+            Ok(_) => Ok(key),
+            Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => self.load(),
+            Err(error) => Err(format!("替换密钥文件失败: {}", error.error)),
         }
-        fs::rename(&tmp, &self.path).map_err(|e| format!("替换密钥文件失败: {e}"))?;
-        Ok(key)
     }
 
     pub fn load(&self) -> Result<Zeroizing<[u8; 32]>, String> {

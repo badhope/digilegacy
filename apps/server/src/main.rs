@@ -39,6 +39,7 @@ pub struct AppState {
     pub write_token: Option<String>,
     pub metrics: Arc<Metrics>,
     pub web_dir: Option<PathBuf>,
+    pub allowed_hosts: Vec<String>,
 }
 
 const LATENCY_BOUNDS_MS: [u64; 12] = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000];
@@ -182,11 +183,13 @@ async fn main() {
     } else {
         info!("Web console static files not found; API-only mode");
     }
+    let allowed_hosts = configured_allowed_hosts();
     let app = router(AppState {
         app: application,
         write_token,
         metrics: Arc::new(Metrics::new()),
         web_dir,
+        allowed_hosts,
     });
     let addr: SocketAddr = std::env::var("DIGILEGACY_BIND")
         .unwrap_or_else(|_| "127.0.0.1:8787".to_string())
@@ -331,8 +334,93 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/invoke", post(invoke))
         .fallback(static_web_or_not_found)
         .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
+        .layer(middleware::from_fn_with_state(state.clone(), host_guard))
         .layer(middleware::from_fn_with_state(metrics, track_metrics))
         .with_state(state)
+}
+
+/// Normalize a `Host` header or env allowlist entry (host, host:port or URL)
+/// to a lowercase hostname (brackets kept for IPv6, trailing dot removed).
+fn normalize_host_token(value: &str) -> Option<String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let candidate = if trimmed.contains("://") {
+        trimmed.to_string()
+    } else {
+        format!("http://{trimmed}")
+    };
+    let parsed = url::Url::parse(&candidate).ok()?;
+    let host = parsed
+        .host_str()?
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    if host.is_empty() {
+        None
+    } else {
+        Some(host)
+    }
+}
+
+/// Hostnames / reverse-proxy domains explicitly allowed besides localhost and
+/// IP literals. Read from `DIGILEGACY_ALLOWED_HOSTS` (comma separated) and the
+/// host of `DIGILEGACY_PUBLIC_URL`.
+fn configured_allowed_hosts() -> Vec<String> {
+    let mut hosts = Vec::new();
+    if let Ok(raw) = std::env::var("DIGILEGACY_ALLOWED_HOSTS") {
+        for part in raw.split(',') {
+            if let Some(host) = normalize_host_token(part) {
+                hosts.push(host);
+            }
+        }
+    }
+    if let Ok(public_url) = std::env::var("DIGILEGACY_PUBLIC_URL") {
+        if let Some(host) = normalize_host_token(&public_url) {
+            hosts.push(host);
+        }
+    }
+    hosts.sort();
+    hosts.dedup();
+    hosts
+}
+
+fn host_allowed(host_header: &str, allowed: &[String]) -> bool {
+    let Some(normalized) = normalize_host_token(host_header) else {
+        return false;
+    };
+    let bare = normalized.trim_start_matches('[').trim_end_matches(']');
+    if bare == "localhost" || bare.ends_with(".localhost") {
+        return true;
+    }
+    if bare.parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    allowed
+        .iter()
+        .any(|entry| entry.trim_start_matches('[').trim_end_matches(']') == bare)
+}
+
+/// Reject requests whose `Host` is an arbitrary DNS name (DNS rebinding against
+/// a loopback-bound local server). Missing Host (HTTP/1.0, unit tests) is left
+/// to the route handlers; browsers always send Host on HTTP/1.1+.
+async fn host_guard(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    let hosts: Vec<_> = request.headers().get_all(header::HOST).iter().collect();
+    if !hosts.is_empty()
+        && !hosts.iter().all(|value| {
+            value
+                .to_str()
+                .ok()
+                .is_some_and(|host| host_allowed(host, &state.allowed_hosts))
+        })
+    {
+        let error = PlatformError::new(
+            "FORBIDDEN",
+            "请求 Host 不在允许列表中；通过域名或反向代理访问时请设置 DIGILEGACY_ALLOWED_HOSTS",
+        );
+        return error_response(error).into_response();
+    }
+    next.run(request).await
 }
 
 async fn track_metrics(
@@ -1236,17 +1324,41 @@ async fn download_export(State(state): State<AppState>, Path(job_id): Path<Strin
         Err(error) => return error_response(error).into_response(),
     }
     match state.app.read_export(&job_id) {
-        Ok((file_name, bytes)) => Response::builder()
+        Ok((file_name, bytes)) => {
+            let file_name = safe_download_name(&file_name);
+            Response::builder()
             .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
             .header(
                 header::CONTENT_DISPOSITION,
                 format!("attachment; filename=\"{file_name}\""),
             )
+            .header(header::CACHE_CONTROL, "no-store")
+            .header("x-content-type-options", "nosniff")
+            .header("referrer-policy", "no-referrer")
+            .header(
+                "content-security-policy",
+                "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+            )
             .body(Body::from(bytes))
             .unwrap_or_else(|error| {
                 error_response(PlatformError::new("INTERNAL", error.to_string())).into_response()
-            }),
+            })
+        }
         Err(error) => error_response(error).into_response(),
+    }
+}
+
+/// Restrict an export download filename to a small ASCII allowlist so it can
+/// never break out of the quoted Content-Disposition value.
+fn safe_download_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-'))
+        .collect();
+    if cleaned.is_empty() || cleaned.starts_with('.') || cleaned.len() > 128 {
+        "digilegacy-export.html".to_string()
+    } else {
+        cleaned
     }
 }
 
@@ -1756,6 +1868,7 @@ mod tests {
             write_token: token.map(str::to_string),
             metrics: Arc::new(Metrics::new()),
             web_dir: None,
+            allowed_hosts: Vec::new(),
         }
     }
 
@@ -2115,7 +2228,11 @@ mod tests {
     }
 
     #[tokio::test]
+    // The std guard deliberately serializes process-global vault state across
+    // tests; this single-threaded test runtime releases it before the worker exits.
+    #[allow(clippy::await_holding_lock)]
     async fn configured_vault_blocks_reads_until_password_unlocks() {
+        let _guard = digilegacy_security::test_lock();
         let state = test_app();
         let init = state.app.security_init("correct horse battery").unwrap();
         assert_eq!(init["configured"], true);
@@ -2421,14 +2538,15 @@ mod tests {
     }
 
     #[test]
-    fn draft_provenance_write_is_allowed_and_audited() {
-        let state = test_app();
-        let (status, envelope) = dispatch(
-            &state,
-            "policies.provenance.set",
-            json!({ "id": "1", "status": "verified", "sourceUrl": "https://example.com", "note": "test" }),
-            None,
-        );
+    fn provenance_write_requires_token_and_is_audited() {
+        let state = test_app_with_token(Some("test-token"));
+        let args = json!({ "id": "1", "status": "verified", "sourceUrl": "https://example.com", "note": "test" });
+        let (status, envelope) = dispatch(&state, "policies.provenance.set", args.clone(), None);
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(envelope.0.code, "AUTH_REQUIRED");
+
+        let headers = write_headers("test-token");
+        let (status, envelope) = dispatch(&state, "policies.provenance.set", args, Some(&headers));
         assert_eq!(status, StatusCode::OK);
         assert!(envelope.success);
         let data = envelope.0.data.clone().unwrap();
@@ -2998,5 +3116,83 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(stale.status(), StatusCode::GONE);
+    }
+
+    #[test]
+    fn host_allow_policy_blocks_dns_rebinding_names() {
+        let allowed = vec!["legacy.example.com".to_string(), "[fd00::10]".to_string()];
+        assert!(host_allowed("localhost:8787", &allowed));
+        assert!(host_allowed("LOCALHOST.", &allowed));
+        assert!(host_allowed("app.localhost:8787", &allowed));
+        assert!(host_allowed("127.0.0.1:8787", &allowed));
+        assert!(host_allowed("[::1]:8787", &allowed));
+        assert!(host_allowed("192.168.1.5:8787", &allowed));
+        assert!(host_allowed("legacy.example.com", &allowed));
+        assert!(host_allowed("legacy.example.com:443", &allowed));
+        assert!(host_allowed("[fd00::10]:8787", &allowed));
+        assert!(!host_allowed("evil.example:8787", &allowed));
+        assert!(!host_allowed("localhost.evil.example", &allowed));
+        assert!(!host_allowed("", &allowed));
+        assert!(!host_allowed("not a host", &allowed));
+    }
+
+    #[test]
+    fn export_download_filename_is_restricted_to_safe_ascii() {
+        assert_eq!(
+            safe_download_name("digilegacy-report-20260101.html"),
+            "digilegacy-report-20260101.html"
+        );
+        assert_eq!(
+            safe_download_name("bad\"; filename=evil.html\r\n"),
+            "badfilenameevil.html"
+        );
+        assert_eq!(
+            safe_download_name("../../etc/passwd"),
+            "digilegacy-export.html"
+        );
+        assert_eq!(safe_download_name(""), "digilegacy-export.html");
+        assert_eq!(safe_download_name(".hidden"), "digilegacy-export.html");
+    }
+
+    #[tokio::test]
+    async fn router_rejects_foreign_host_header_and_allows_local_hosts() {
+        let mut state = test_app();
+        state.allowed_hosts = vec!["legacy.example.com".to_string()];
+        let response = router(state.clone())
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/health")
+                    .header(header::HOST, "evil.example:8787")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["code"], "FORBIDDEN");
+        assert_eq!(body["success"], false);
+
+        for host in [
+            "localhost:8787",
+            "127.0.0.1:8787",
+            "[::1]:8787",
+            "legacy.example.com",
+        ] {
+            let response = router(state.clone())
+                .oneshot(
+                    Request::builder()
+                        .uri("/api/v1/health")
+                        .header(header::HOST, host)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK, "host={host}");
+        }
     }
 }

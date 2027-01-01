@@ -104,7 +104,7 @@ export const COMMAND_PERMISSION: Record<CommandName, Permission> = {
   "plan.heirs.set": "write",
   "policies.list": "read",
   "policies.get": "read",
-  "policies.provenance.set": "draft",
+  "policies.provenance.set": "write",
   "policies.sync": "write",
   "policies.candidates.list": "read",
   "policies.candidate.decide": "write",

@@ -2040,6 +2040,7 @@ mod tests {
 
     #[test]
     fn security_recovery_unlocks_with_one_time_code() {
+        let _guard = digilegacy_security::test_lock();
         let app = Application::new(Arc::new(Store::open_in_memory(None).unwrap()));
         let init = app.security_init("correct horse battery").unwrap();
         let code = init["recoveryCode"].as_str().unwrap().to_string();
@@ -2052,6 +2053,7 @@ mod tests {
 
     #[test]
     fn security_shares_create_and_recover_unlock_the_vault() {
+        let _guard = digilegacy_security::test_lock();
         let app = Application::new(Arc::new(Store::open_in_memory(None).unwrap()));
         app.security_init("correct horse battery").unwrap();
         let created = app
@@ -2108,6 +2110,7 @@ mod tests {
 
     #[test]
     fn security_shares_passphrase_protection_is_enforced() {
+        let _guard = digilegacy_security::test_lock();
         let app = Application::new(Arc::new(Store::open_in_memory(None).unwrap()));
         app.security_init("correct horse battery").unwrap();
         let created = app
@@ -2147,6 +2150,7 @@ mod tests {
 
     #[test]
     fn security_shares_recover_requires_a_generated_kit() {
+        let _guard = digilegacy_security::test_lock();
         let app = Application::new(Arc::new(Store::open_in_memory(None).unwrap()));
         app.security_init("correct horse battery").unwrap();
         digilegacy_security::session::lock();
@@ -2170,6 +2174,7 @@ mod tests {
 
     #[test]
     fn security_init_command_is_one_time_and_returns_recovery_code() {
+        let _guard = digilegacy_security::test_lock();
         let app = Application::new(Arc::new(Store::open_in_memory(None).unwrap()));
         let short = app
             .dispatch("security.init", json!({ "password": "short" }))
@@ -2195,6 +2200,7 @@ mod tests {
 
     #[test]
     fn security_init_rekeys_existing_connection_secrets() {
+        let _guard = digilegacy_security::test_lock();
         let app =
             Application::with_config_key(Arc::new(Store::open_in_memory(None).unwrap()), [3u8; 32]);
         let saved = app
