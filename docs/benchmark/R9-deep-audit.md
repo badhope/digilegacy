@@ -14,7 +14,7 @@
 | 权限完整性与 MCP | 逐条对照 `contracts/*.json` 的 draft 语义（“不落最终业务态”） | `policies.provenance.set` 可把政策标为 `verified` 却免令牌、免审批、MCP 暴露，已收紧为 `write` + `agentApproval: required` + `mcp: false`；同步生成物、mock、内置目录和 MCP 分页测试 |
 | 会话与家族凭证 | 审查口令修改/清除后的旧页面凭证失效路径 | 修改/清除口令后轮换全部 `claim.action.*` 凭证，旧页面提交返回 `CONFLICT` |
 | 进程与环境 | 审查 Unix-only `/proc` + 外部 `kill`、平台差异 | 本地模型侧车进程识别/终止改 `sysinfo` 跨平台 API；`System::new()` 的 `Result` 已适配 |
-| 测试稳定性 | 复核 Dependabot PR #82/#84 CI 日志 | 根因：进程级全局 `MASTER_KEY` 测试并行互相干扰（flaky）+ rustls 0.23.49 弃用 API 致 clippy 失败；分别以跨 crate 测试锁串行化、`ServerConfig::builder()` 修复 |
+| 测试稳定性 | 复核 Dependabot PR #82/#84 CI 日志 | 根因：进程级全局 `MASTER_KEY` 测试并行互相干扰（flaky）+ rustls 0.23.49 弃用 API 致 clippy 失败；分别以跨 crate 测试锁串行化、`builder_with_provider` + 窄范围 `allow(deprecated)` ring provider（兼容 0.23.46/0.23.49）修复 |
 | 回归 | `cargo fmt/clippy/test`、`vue-tsc`、`vitest`、`contract/arch/generate --check`、完整 `./tools/verify.sh`、`cargo audit`、`npm audit`、`ruff` | 见 §5 |
 
 ## 2. 依赖与手写实现替换
@@ -73,19 +73,19 @@
 
 ## 5. 验证结果
 
-- `cargo audit`：**0 vulnerabilities**（1 warning：`chrono 0.4.45` unmaintained，RUSTSEC-2026-0543，无修复版本）
+- `cargo audit`：**0 vulnerabilities**（1 warning：`chrono 0.4.46` unmaintained，RUSTSEC-2026-0543，无修复版本）
 - `npm audit`（web）：**0 vulnerabilities**
 - `ruff check tools/ --select F,E9,B023`：**All checks passed**
 - 契约：**79 命令 / 23 工具 / 102 schema / 21 错误码**；mock 56/79 覆盖、56/56 符合；版本锁 Cargo == web/package.json == 0.0.63；`node tools/generate.mjs --check`、`contract-check`、`arch-check` 均通过
 - Rust：`cargo fmt --all -- --check` 通过；`cargo clippy --workspace --all-targets -- -D warnings` 通过；`cargo test --workspace` **307 passed / 0 failed**（14 个测试二进制）
-- Web：`vue-tsc --noEmit` 干净；`vitest run` **33 文件 / 173 测试全过**；`npm run build` 通过；`web-budget` OK（entry 186.21/188 KB、JS gzip 257.49/260 KB、CSS gzip 52.01/53 KB、总 gzip 309.50/312 KB）
+- Web：`vue-tsc --noEmit` 干净；`vitest run` **33 文件 / 173 测试全过**；`npm run build` 通过；`web-budget` OK（全量 verify 时实测 entry 186.21/188 KB、JS gzip 257.49/260 KB、CSS gzip 52.01/53 KB、总 gzip 309.50/312 KB；合并 PR #82/#85 后 GitHub CI 在 `2bfbdb1` 实测 entry 185.76/188 KB、JS gzip 255.62/260 KB、CSS gzip 52.01/53 KB、总 gzip 307.63/312 KB）
 - 浏览器门禁：`tools/visual/gate.py` **15 路由 / 0 失败**，`webgl`、`fallbacks`、`api`、`localModel`、`mobileAgent` 全 true，`pass: true`
 - 无头 Chromium 自查（本机真实服务 + 临时保险库 + demo 数据）：
   - `/?tab=all&token=leaked-query-token#section` → 地址栏变为 `/overview?tab=all#section`，`sessionStorage` 无 token，`?token=` 未被保存，0 页面错误；
   - `/#token=<token>` → 地址栏变为 `/overview`，token 写入 `sessionStorage`，总览页正常渲染（h1 正常、无横向溢出），0 页面错误；1440×1000 截图 `/tmp/r9_query_token_scrub.png`、`/tmp/r9_fragment_token.png` 已人工查看确认布局正常；
   - 同一服务上 `Host: evil.example` 返回 `403` 且正文含 `FORBIDDEN`，`Host: localhost:<port>` 与 `Host: 127.0.0.1:<port>` 返回 `200`。
 
-### 5.1 最终门禁输出（`./tools/verify.sh`）
+### 5.1 最终门禁输出（`./tools/verify.sh`，在 `2ae5a44` 上运行；合并 PR #82/#85 后的 Web 预算与 CI 见 §5 与 §6）
 
 ```
 == contracts ==
@@ -105,4 +105,5 @@ EXIT:0
 
 - **PR #82**（`web/package.json` + `web/package-lock.json`，7 项依赖更新）：Web 与 Contracts job 通过，Rust job 失败根因是 `core/application` 测试并行操作进程级 `MASTER_KEY` 导致 `VAULT_LOCKED`（flaky）。本轮的跨 crate `test_lock()` 串行化修复已进 main；PR 合并后 Web 变更与当前代码无冲突。
 - **PR #84 / #85**（`Cargo.lock` 更新：chrono 0.4.46、rcgen 0.14.12、rustls 0.23.49、sha2 0.11.3、tokio 1.55.1、tracing 系列、windows 系列）：Rust job 失败在 rustls 0.23.49 弃用 `crypto::ring::default_provider()`；首版改成 `ServerConfig::builder()` 后 rebase 出的 PR #85 又在 0.23.49 因 `builder()` 弃用失败。最终方案见 §2/§3.2（`builder_with_provider` + 窄范围 `allow(deprecated)`），已用 0.23.46 与 0.23.49 双版本本地 clippy 验证，并再次 `@dependabot rebase`。
-- 两个 PR 的 `Dependabot auto-merge` workflow 均为既有 `startup_failure`（与代码无关），`mergeable_state` 为 blocked；待 main 推送后通过 `@dependabot rebase` / `recreate` 处理。
+- **最终处理结果**：PR #82 rebase 到 `d80fd71` 后三项 CI 全绿，已 squash 合并为 `1376842`（main CI / Pages success）；PR #84 由 Dependabot 重建为 PR #85，`2ae5a44` 的兼容 helper 推上 main 后通过 GitHub `update-branch` 把 main 合入 PR 分支，PR #85 三项 CI 全绿并 squash 合并为 `2bfbdb1`（chrono 0.4.46、rustls 0.23.49、tokio 1.55.1 等；main CI / Pages success，无开放 PR）。合并后在 `2bfbdb1` 本地复跑 `cargo clippy --workspace --all-targets -- -D warnings` 与 `cargo test --workspace` 均通过（307 passed / 0 failed）。
+- 两个 PR 的 `Dependabot auto-merge` workflow 均为既有 `startup_failure`（与代码无关），因此用 GitHub API 手动 squash 合并。

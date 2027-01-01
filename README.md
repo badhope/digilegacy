@@ -97,7 +97,7 @@ In another terminal: `cd web && npm install && npm run dev`, then open `http://1
 
 Release evidence for 0.0.63 is in [release-0.0.63-2026-12-28.json](docs/operations/measurements/release-0.0.63-2026-12-28.json); gates are described in [docs/VERIFICATION.md](docs/VERIFICATION.md). The latest full gate run after the R1–R9 benchmark and audit batches is recorded in [R9-deep-audit.md](docs/benchmark/R9-deep-audit.md).
 
-- `./tools/verify.sh` exits 0: **307 Rust + 173 Web tests (33 files)**, strict `fmt` / `clippy`, contract checks (**79 commands / 23 tools / 102 schemas / 21 errors**, 56/79 mock fixtures with 56/56 conforming, Cargo/web version lock 0.0.63), web budget PASS (entry 186.21/188 KB, JS gzip 257.49/260 KB, CSS gzip 52.01/53 KB, total gzip 309.50/312 KB), and a 15-route browser gate PASS (WebGL and fallback, backup import, passcode throttle, keyless local-model E2E, mobile Agent entry).
+- `./tools/verify.sh` exits 0: **307 Rust + 173 Web tests (33 files)**, strict `fmt` / `clippy`, contract checks (**79 commands / 23 tools / 102 schemas / 21 errors**, 56/79 mock fixtures with 56/56 conforming, Cargo/web version lock 0.0.63), web budget PASS (entry 185.76/188 KB, JS gzip 255.62/260 KB, CSS gzip 52.01/53 KB, total gzip 307.63/312 KB), and a 15-route browser gate PASS (WebGL and fallback, backup import, passcode throttle, keyless local-model E2E, mobile Agent entry).
 - 0.0.63 release audit: responsive check **121/121 PASS** across 16 routes at 320/360/414/768/1024/1440 px in light mode plus dark spot checks.
 - Windows 0.0.63 exe under Wine 12: 24/24 route smoke PASS, 0 axe violations; Linux clean-host install drill 14/14 PASS.
 
