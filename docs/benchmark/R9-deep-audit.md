@@ -28,7 +28,7 @@
 | `core/store/src/{schema,audit}.rs` | 手写 `format!("{:02x}")` 十六进制 | `data_encoding::HEXLOWER` |
 | `core/store/src/diagnostics.rs` | 表名 SQL 引用靠删除引号 | 标准双引号转义（`"` → `""`） |
 | `apps/server/src/local_models.rs` | `/proc/<pid>/cmdline` + 外部 `kill` 命令（Unix-only） | `sysinfo 0.40` 进程表读取 cmdline + `Process::kill()`，跨平台且不再启动子进程 |
-| `core/integrations/src/lib.rs` | 测试 TLS 配置用已弃用的 `crypto::ring::default_provider()` + `builder_with_provider` | 公共 `ServerConfig::builder().with_no_client_auth().with_single_cert(...)`，兼容 rustls 0.23.46–0.23.49 |
+| `core/integrations/src/lib.rs` | 测试 TLS 配置在 rustls 0.23.48+ 因 `crypto::ring::default_provider()` 弃用而 clippy 失败；改 `ServerConfig::builder()` 后 0.23.49 又把 `builder()` 弃用 | 抽出 `test_crypto_provider()`（仅该函数 `#[allow(deprecated)]` 调 `ring::default_provider()`）+ `ServerConfig::builder_with_provider(...).with_safe_default_protocol_versions()`，在 0.23.46 与 0.23.49 下 clippy `-D warnings` 均干净 |
 | 新增 workspace 依赖 | — | `tempfile = "3"`（security/store）、`sysinfo = { version = "0.40", default-features = false, features = ["system"] }`（server）；`digilegacy-agent` 新增 path 依赖 `digilegacy-security` |
 
 ## 3. 发现的缺陷与加固
@@ -48,7 +48,7 @@
 ### 3.2 稳定性与测试基础设施
 
 - **跨 crate 测试锁修复 CI 偶发失败（`core/security/src/vault.rs`、`lib.rs`）**：Dependabot PR #82 的 Rust job 失败在 `security_init_rekeys_existing_connection_secrets`（panic `VAULT_LOCKED`），根因是多个测试并行操作进程级 `MASTER_KEY`。`TEST_SERIAL`/`test_lock()` 改为无条件编译并 `#[doc(hidden)] pub` 导出，`core/application` 6 个安全测试与 `apps/server` 的 `configured_vault_blocks_reads_until_password_unlocks` 首行取锁串行化；异步测试按 Clippy 要求标注 `#[allow(clippy::await_holding_lock)]` 并注释原因。
-- **rustls 弃用 API 修复（`core/integrations/src/lib.rs`）**：Dependabot PR #84 升级 rustls 0.23.49 后 clippy `-D warnings` 失败；`test_server_config` 改用 `ServerConfig::builder()` 公共 API，同时兼容旧版。
+- **rustls 弃用 API 修复（`core/integrations/src/lib.rs`）**：Dependabot PR #84 升级 rustls 0.23.49 后 clippy `-D warnings` 失败（0.23.48 起 `ring::default_provider()` 因无后量子算法被弃用；若改用 `ServerConfig::builder()` 在 0.23.49 又被弃用）。最终 `test_crypto_provider()` 仅在自身 `#[allow(deprecated)]` 调 `ring::default_provider()`，`test_server_config` 用 `ServerConfig::builder_with_provider(...).with_safe_default_protocol_versions()`；本地分别以 rustls 0.23.46 与临时 `cargo update --precise 0.23.49` 跑 `cargo clippy -p digilegacy-integrations --all-targets -- -D warnings` 均通过。
 - **原子写入与崩溃安全**：见 §2；`sync_all` + 同目录 `persist` 避免断电留下半截文件；备份恢复不再直接覆盖正在使用的数据库文件内容。
 - **`diagnostics` SQL 引用**：标准 SQL 双引号转义替换裸删引号，避免表名含引号时生成非法 SQL。
 - **Checkpoint sidecar 路径**：以 `OsString` 拼接 `-wal`/`-shm`，非 UTF-8 路径不再被 `display()` 破坏。
@@ -104,5 +104,5 @@ EXIT:0
 ## 6. CI 与 Dependabot PR 复核
 
 - **PR #82**（`web/package.json` + `web/package-lock.json`，7 项依赖更新）：Web 与 Contracts job 通过，Rust job 失败根因是 `core/application` 测试并行操作进程级 `MASTER_KEY` 导致 `VAULT_LOCKED`（flaky）。本轮的跨 crate `test_lock()` 串行化修复已进 main；PR 合并后 Web 变更与当前代码无冲突。
-- **PR #84**（`Cargo.lock` 更新：chrono 0.4.46、rcgen 0.14.12、rustls 0.23.49、sha2 0.11.3、tokio 1.55.1、tracing 系列、windows 系列）：Rust job 失败在 `test_server_config` 使用 rustls 0.23.49 已弃用的 `crypto::ring::default_provider()` + `builder_with_provider`，本轮的 `ServerConfig::builder()` 已修复。注意本轮新增 `tempfile`/`sysinfo` 也会改 `Cargo.lock`，PR #84 可能需要 rebase/recreate 后再合并。
+- **PR #84 / #85**（`Cargo.lock` 更新：chrono 0.4.46、rcgen 0.14.12、rustls 0.23.49、sha2 0.11.3、tokio 1.55.1、tracing 系列、windows 系列）：Rust job 失败在 rustls 0.23.49 弃用 `crypto::ring::default_provider()`；首版改成 `ServerConfig::builder()` 后 rebase 出的 PR #85 又在 0.23.49 因 `builder()` 弃用失败。最终方案见 §2/§3.2（`builder_with_provider` + 窄范围 `allow(deprecated)`），已用 0.23.46 与 0.23.49 双版本本地 clippy 验证，并再次 `@dependabot rebase`。
 - 两个 PR 的 `Dependabot auto-merge` workflow 均为既有 `startup_failure`（与代码无关），`mergeable_state` 为 blocked；待 main 推送后通过 `@dependabot rebase` / `recreate` 处理。

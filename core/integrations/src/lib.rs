@@ -753,12 +753,23 @@ mod tests {
         )
     }
 
+    // `ring::default_provider()` is deprecated since rustls 0.23.48 (no
+    // post-quantum support) while `ServerConfig::builder()` is deprecated since
+    // 0.23.49; build explicitly with the provider and allow only that call so
+    // the workspace compiles warning-free on both 0.23.46 and 0.23.49+.
+    #[allow(deprecated)]
+    fn test_crypto_provider() -> Arc<rustls::crypto::CryptoProvider> {
+        Arc::new(rustls::crypto::ring::default_provider())
+    }
+
     fn test_server_config(
         cert: rustls::pki_types::CertificateDer<'static>,
         key: PrivateKeyDer<'static>,
     ) -> Arc<rustls::ServerConfig> {
         Arc::new(
-            rustls::ServerConfig::builder()
+            rustls::ServerConfig::builder_with_provider(test_crypto_provider())
+                .with_safe_default_protocol_versions()
+                .unwrap()
                 .with_no_client_auth()
                 .with_single_cert(vec![cert], key)
                 .unwrap(),
