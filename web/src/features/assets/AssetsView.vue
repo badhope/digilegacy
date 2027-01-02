@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppButton from "@/shared/ui/AppButton.vue";
 import AppIcon from "@/shared/icons/AppIcon.vue";
 import BarList from "@/shared/ui/BarList.vue";
@@ -20,6 +20,7 @@ import { platformClient } from "@/platform/client";
 import { readAssetDraft, clearAssetDraft } from "./draftStorage";
 import { platformEntry, platformJump, platformText } from "./platformLinks";
 
+const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const pj = computed(() => platformJump(locale.value));
@@ -205,7 +206,7 @@ function closeAddMenu(event: MouseEvent) {
 
 onMounted(() => {
   document.addEventListener("click", closeAddMenu);
-  if (readAssetDraft()) createOpen.value = true;
+  if (route.query.new === "1" || readAssetDraft()) createOpen.value = true;
 });
 onBeforeUnmount(() => document.removeEventListener("click", closeAddMenu));
 
@@ -1306,12 +1307,33 @@ async function createAsset(draft: AssetDraft, options: { continue: boolean }) {
 }
 
 @media (max-width: 760px) {
+  /* Phones: show the list (or empty state) before the kind chart so the
+     first viewport is about the user's own items, not aggregate stats. */
+  .assets-page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .assets-page > * { order: 3; }
+
   .assets-head {
+    order: 1;
     align-items: flex-start;
     flex-direction: column;
     gap: 18px;
     padding-bottom: 18px;
   }
+
+  .asset-tabs { order: 2; }
+
+  .asset-toolbar { order: 4; }
+
+  .assets-body,
+  .load-more,
+  .empty-state,
+  .error-state { order: 5; }
+
+  .asset-overview { order: 6; }
 
   .assets-head h1 {
     font-size: clamp(29px, 8vw, 36px);

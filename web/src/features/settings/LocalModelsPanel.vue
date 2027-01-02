@@ -35,7 +35,7 @@ const copy = computed(() =>
   locale.value === "zh-CN"
     ? {
         title: "本地模型与 API 兼容",
-        intro: "小电脑也能离线跑：Ollama / LM Studio / llama.cpp / vLLM 等 OpenAI 兼容服务会自动发现，一键设为 Agent 规划模型。云端 API 也可在这里配置，API Key 由你自己保管。",
+        intro: "想让智能助手在本机离线工作？我们会自动扫描 Ollama / LM Studio / llama.cpp / vLLM 等本机服务，一键设为规划模型；也可以在这里填云端 API。密钥由你自己保管。",
         servicesTitle: "本机模型服务（推荐）",
         servicesNote: "自动扫描本机常用端口，不下载权重、不依赖 Python。",
         scan: "扫描本机服务",
@@ -62,7 +62,7 @@ const copy = computed(() =>
         builtinTitle: "内置离线 GGUF（可选）",
         note: "内置目录只预置元数据与下载地址，权重按需下载、不随安装包分发。启用需要本机已有 Python 3 + fastapi、uvicorn、jinja2、llama-cpp-python。",
         builtinGuideTitle: "内置推理依赖与模型目录",
-        runtimeHint: "启用会启动本地推理 sidecar，默认 8K 运行时上下文，可用 DIGILEGACY_LOCAL_MODEL_CTX 调整。已保存的 LLM 连接（含上面的本机服务）优先于内置模型。",
+        runtimeHint: "启用后会在这台电脑启动本地模型服务，默认上下文 8K；已保存的连接（含上面的本机服务）优先于内置模型。",
         pythonHint: "安装依赖：pip install fastapi uvicorn jinja2 llama-cpp-python；也可直接使用上面的 Ollama / LM Studio 服务，无需 Python 依赖。",
         root: "模型目录",
         download: "下载",
@@ -99,7 +99,7 @@ const copy = computed(() =>
       }
     : {
         title: "Local models & API compatibility",
-        intro: "Runs on a small computer, even offline: OpenAI-compatible servers such as Ollama / LM Studio / llama.cpp / vLLM are discovered automatically and become the Agent planner model in one click. Cloud APIs use the same form; you keep your own API key.",
+        intro: "Want the assistant to work offline on this computer? We scan Ollama / LM Studio / llama.cpp / vLLM services and can make one your planner in a click; cloud APIs use the same form. Your keys stay with you.",
         servicesTitle: "Local model servers (recommended)",
         servicesNote: "Scans common loopback ports — no weights to download, no Python dependency.",
         scan: "Scan local servers",

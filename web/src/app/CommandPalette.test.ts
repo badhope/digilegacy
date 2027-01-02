@@ -46,7 +46,7 @@ describe("command palette", () => {
     wrapper.unmount();
   });
 
-  it("opens the Agent drawer from the mobile-accessible command palette", async () => {
+  it("opens the assistant drawer from the mobile-accessible command palette", async () => {
     const router = createRouter({ history: createMemoryHistory(), routes });
     await router.push("/overview");
     await router.isReady();
@@ -55,7 +55,7 @@ describe("command palette", () => {
     const wrapper = mount(CommandPalette, { attachTo: document.body, global: { plugins: [router] } });
     await nextTick();
     const rows = [...document.body.querySelectorAll<HTMLButtonElement>(".palette-row")];
-    const agent = rows.find((row) => (row.textContent || "").includes("Agent"));
+    const agent = rows.find((row) => (row.textContent || "").includes("打开智能助手"));
     expect(agent).toBeTruthy();
     agent!.click();
     await nextTick();

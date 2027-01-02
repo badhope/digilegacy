@@ -41,7 +41,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
             <div class="head-copy">
               <span class="agent-sign"><AppIcon name="agent" :size="19" /></span>
               <div>
-                <span class="eyebrow">AGENT / WORKBENCH</span>
+                <span class="eyebrow">{{ t("agent.drawer.eyebrow") }}</span>
                 <h2>{{ t("agent.drawer.title") }}</h2>
               </div>
             </div>
@@ -53,7 +53,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
           <div class="drawer-status">
             <StatusPill tone="ready" :label="t('overview.agent.online')" />
             <StatusPill tone="planned" :label="t('overview.agent.readonly')" />
-            <span class="mono status-num">{{ toolCount }} TOOLS</span>
+            <span class="mono status-num">{{ t("agent.drawer.toolsCount", { count: toolCount }) }}</span>
           </div>
 
           <p class="drawer-note">{{ t("agent.drawer.subtitle") }}</p>

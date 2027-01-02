@@ -39,7 +39,7 @@ const primaryTabs: Array<{ path: string; labelKey: string }> = [
   { path: "/planning", labelKey: "nav.planning" },
   { path: "/deliverables", labelKey: "nav.deliverables" },
   { path: "/quick-check", labelKey: "nav.emergency" },
-  { path: "/settings/connections", labelKey: "nav.settings" },
+  { path: "/settings/security", labelKey: "nav.settings" },
 ];
 
 const dockTabs: Array<{ path: string; labelKey: string; icon: IconName }> = [
@@ -78,7 +78,7 @@ const navGroups: Array<{ id: string; labelKey: string; items: Array<{ path: stri
   {
     id: "system",
     labelKey: "nav.group.system",
-    items: [{ path: "/settings/connections", labelKey: "nav.settings", icon: "settings" }],
+    items: [{ path: "/settings/security", labelKey: "nav.settings", icon: "settings" }],
   },
 ];
 
@@ -90,14 +90,14 @@ const prefetchNames: Record<string, string> = {
   "/first-day": "first-day",
   "/procedures": "procedures",
   "/automation": "automation",
-  "/settings/connections": "settings",
+  "/settings/security": "settings",
 };
 
 function isActive(path: string) {
   if (path === "/overview") return route.path === "/overview";
   if (path === "/assets") return route.path.startsWith("/assets") || route.path === "/policies";
   if (path === "/quick-check") return ["/quick-check", "/first-day", "/procedures"].includes(route.path);
-  if (path === "/settings/connections") return route.path.startsWith("/settings");
+  if (path === "/settings/security") return route.path.startsWith("/settings");
   return route.path.startsWith(path);
 }
 
@@ -360,7 +360,7 @@ onBeforeUnmount(() => {
               <AppIcon name="lock" :size="16" />
             </button>
 
-            <button class="avatar-button" type="button" :aria-label="t('topbar.settings')" @click="go('/settings/connections')">
+            <button class="avatar-button" type="button" :aria-label="t('topbar.settings')" @click="go('/settings/security')">
               <AppIcon name="settings" :size="16" />
             </button>
           </div>

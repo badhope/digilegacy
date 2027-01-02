@@ -93,7 +93,7 @@ def main() -> int:
         pg.goto(args.base + "/overview", wait_until="networkidle")
         pg.wait_for_selector("text=交接健康分", timeout=15000)
         pg.wait_for_timeout(400)
-        pg.get_by_role("button", name="让 Agent 修复 1 项").click()
+        pg.get_by_role("button", name="让智能助手修复 1 项").click()
         pg.wait_for_selector("text=Agent 已生成修改，等待你审批", timeout=15000)
         pg.wait_for_timeout(300)
         pg.screenshot(path=str(shots / "03-overview-ai-approval.png"), full_page=True)

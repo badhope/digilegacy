@@ -105,7 +105,7 @@ describe("visible text in accessible names", () => {
     const wrapper = await mountWithRouter(AppShell, router);
     wrappers.push(wrapper);
     const search = wrapper.find(".search-trigger");
-    expect(search.attributes("aria-label")).toContain("搜索或命令");
+    expect(search.attributes("aria-label")).toContain("搜索页面或操作");
     expect(search.attributes("aria-label")).toContain("⌘K");
     const locale = wrapper.find(".locale-button");
     expect(locale.attributes("aria-label")).toContain(locale.text());

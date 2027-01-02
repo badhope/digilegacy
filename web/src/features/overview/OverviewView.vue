@@ -56,12 +56,25 @@ const gradeLabel = computed(() => {
 const checkupSummary = computed(() => {
   const value = checkup.value;
   if (!value) return "";
-  return t("overview.checkup.summary", {
+  const params = {
     ready: value.assetsReady,
     total: value.assetsScanned,
     count: value.findings.length,
     fixable: value.findings.filter((finding) => finding.autoFixable).length,
-  });
+  };
+  return params.fixable > 0
+    ? t("overview.checkup.summary", params)
+    : t("overview.checkup.summaryNoFix", params);
+});
+
+// Brand-new workspace: lead with a calm three-step start instead of an empty
+// dashboard, a low score and editor-only controls. Sample mode always shows the
+// full console so the walkthrough stay intact.
+const isFirstRun = computed(() => {
+  const value = data.value;
+  if (!value) return false;
+  if (demo.value?.demoMode) return false;
+  return value.assetsTotal === 0 && value.heirsTotal === 0 && !value.profileReady;
 });
 
 const demoSteps = computed(() => {
@@ -128,6 +141,9 @@ const nextItems = computed(() => {
   }
   return items.slice(0, 3);
 });
+
+const primaryNext = computed(() => nextItems.value.find((item) => item.key !== "overview.next.approval") ?? null);
+const primaryNextPath = computed(() => primaryNext.value?.path ?? "/planning");
 
 const stages = computed(() => {
   const current = data.value;
@@ -568,34 +584,6 @@ onMounted(() => {
       <p v-if="demoError" class="inline-error" role="alert">{{ demoError }}</p>
     </section>
 
-    <section v-else-if="demo && !demo.hasData && data?.assetsTotal === 0" class="demo-panel is-welcome" aria-labelledby="demo-welcome-title">
-      <img v-art-tilt class="demo-welcome-art" src="/illustrations/handoff-hero.webp" alt="" width="1200" height="900" loading="lazy" />
-      <div>
-        <span class="demo-kicker">{{ t("overview.demo.eyebrow") }}</span>
-        <h2 id="demo-welcome-title">{{ t("overview.demo.welcomeTitle") }}</h2>
-        <p>{{ t("overview.demo.welcomeDesc") }}</p>
-        <p v-if="!hasWriteToken" class="demo-auth-hint">{{ t("overview.demo.authMissing") }}</p>
-        <p v-if="demoError" class="inline-error" role="alert">{{ demoError }}</p>
-      </div>
-      <div class="demo-actions">
-        <AppButton variant="primary" @click="router.push('/quick-check')">
-          {{ t("overview.demo.quickCheck") }}
-        </AppButton>
-        <AppButton variant="secondary" :disabled="demoBusy !== ''" @click="loadSample">
-          {{ demoBusy === "load" ? t("overview.demo.loading") : t("overview.demo.load") }}
-        </AppButton>
-        <button type="button" class="visual-link" @click="router.push('/first-day')">
-          {{ t("overview.demo.firstDayLink") }}
-        </button>
-        <button type="button" class="visual-link" @click="router.push('/assets')">
-          {{ t("overview.demo.startOwn") }}
-        </button>
-        <button v-if="!hasWriteToken" type="button" class="visual-link" @click="router.push('/settings/security')">
-          {{ t("overview.demo.openSettings") }}
-        </button>
-      </div>
-    </section>
-
     <div v-if="loading" class="overview-loading" aria-busy="true">
       <div class="skeleton-hero">
         <SkeletonBlock width="140px" height="12px" />
@@ -618,6 +606,83 @@ onMounted(() => {
     />
 
     <template v-else-if="data">
+      <section v-if="isFirstRun" class="firstrun" aria-labelledby="firstrun-title">
+        <div class="firstrun-main">
+          <div class="firstrun-copy">
+            <div class="firstrun-eyebrow">
+              <i class="dot" aria-hidden="true" />
+              <span>{{ t("overview.firstrun.eyebrow") }}</span>
+            </div>
+            <h1 id="firstrun-title">
+              <span>{{ t("overview.hero.titleLine1") }}</span><br />
+              <span>{{ t("overview.hero.titleBefore") }}<em>{{ t("overview.hero.titleEm") }}</em>{{ t("overview.hero.titleAfter") }}</span>
+            </h1>
+            <p class="firstrun-lead">{{ t("overview.firstrun.lead") }}</p>
+            <div class="firstrun-actions">
+              <AppButton variant="primary" @click="router.push('/assets?new=1')">
+                {{ t("overview.demo.startOwn") }}
+                <AppIcon name="arrow-right" :size="15" />
+              </AppButton>
+              <AppButton variant="ghost" @click="router.push('/quick-check')">
+                {{ t("overview.demo.quickCheck") }}
+                <AppIcon name="arrow-right" :size="14" />
+              </AppButton>
+            </div>
+            <ul class="firstrun-trust">
+              <li><AppIcon name="check" :size="14" />{{ t("overview.firstrun.trust.local") }}</li>
+              <li><AppIcon name="check" :size="14" />{{ t("overview.firstrun.trust.nopass") }}</li>
+              <li><AppIcon name="check" :size="14" />{{ t("overview.firstrun.trust.export") }}</li>
+            </ul>
+          </div>
+
+          <aside class="firstrun-steps" aria-labelledby="firstrun-steps-title">
+            <h2 id="firstrun-steps-title">{{ t("overview.firstrun.stepsTitle") }}</h2>
+            <ol class="firstrun-step-list">
+              <li>
+                <span class="firstrun-step-num" aria-hidden="true">1</span>
+                <div>
+                  <strong>{{ t("overview.firstrun.step1Title") }}</strong>
+                  <p>{{ t("overview.firstrun.step1Note") }}</p>
+                </div>
+              </li>
+              <li>
+                <span class="firstrun-step-num" aria-hidden="true">2</span>
+                <div>
+                  <strong>{{ t("overview.firstrun.step2Title") }}</strong>
+                  <p>{{ t("overview.firstrun.step2Note") }}</p>
+                </div>
+              </li>
+              <li>
+                <span class="firstrun-step-num" aria-hidden="true">3</span>
+                <div>
+                  <strong>{{ t("overview.firstrun.step3Title") }}</strong>
+                  <p>{{ t("overview.firstrun.step3Note") }}</p>
+                </div>
+              </li>
+            </ol>
+            <p class="firstrun-more">{{ t("overview.firstrun.more") }}</p>
+          </aside>
+        </div>
+
+        <section class="firstrun-sample" aria-labelledby="firstrun-sample-title">
+          <div class="firstrun-sample-copy">
+            <strong id="firstrun-sample-title">{{ t("overview.firstrun.sampleTitle") }}</strong>
+            <p>{{ t("overview.firstrun.sampleNote") }}</p>
+            <p v-if="!hasWriteToken" class="demo-auth-hint">{{ t("overview.demo.authMissing") }}</p>
+            <p v-if="demoError" class="inline-error" role="alert">{{ demoError }}</p>
+          </div>
+          <div class="firstrun-sample-actions">
+            <AppButton variant="secondary" :disabled="demoBusy !== ''" @click="loadSample">
+              {{ demoBusy === "load" ? t("overview.demo.loading") : t("overview.demo.load") }}
+            </AppButton>
+            <button type="button" class="firstrun-link" @click="router.push('/first-day')">
+              {{ t("overview.demo.firstDayLink") }}
+            </button>
+          </div>
+        </section>
+      </section>
+
+      <template v-else>
       <section class="hero">
         <div class="hero-copy">
           <div class="hero-eyebrow">
@@ -630,11 +695,11 @@ onMounted(() => {
           </h1>
           <p class="hero-desc">{{ t("overview.hero.desc", { assets: data.assetsTotal, heirs: data.heirsTotal }) }}</p>
           <div class="hero-actions">
-            <AppButton variant="primary" @click="router.push('/planning')">
+            <AppButton variant="primary" @click="router.push(primaryNextPath)">
               {{ t("overview.action.plan") }}
               <AppIcon name="arrow-right" :size="15" />
             </AppButton>
-            <AppButton variant="ghost" @click="router.push('/automation?tab=approvals')">
+            <AppButton v-if="data.approvalsPending > 0" variant="ghost" @click="router.push('/automation?tab=approvals')">
               {{ t("overview.action.review") }}
             </AppButton>
           </div>
@@ -1066,6 +1131,7 @@ onMounted(() => {
           <p v-else class="empty-copy">{{ t("overview.activity.empty") }}</p>
         </article>
       </section>
+      </template>
     </template>
   </div>
 </template>
@@ -1076,7 +1142,291 @@ onMounted(() => {
   margin: 0 auto;
 }
 
-/* ---------- demo mode / welcome ---------- */
+/* ---------- first run ---------- */
+
+.firstrun {
+  display: grid;
+  gap: 18px;
+}
+
+.firstrun-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 368px;
+  gap: clamp(24px, 4vw, 56px);
+  align-items: center;
+  padding: 8px 0 6px;
+}
+
+.firstrun-copy { min-width: 0; }
+
+.firstrun-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.firstrun-eyebrow .dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sage);
+}
+
+.firstrun h1 {
+  margin: 16px 0 0;
+  font-size: clamp(38px, 4.4vw, 56px);
+  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: -0.04em;
+}
+
+.firstrun h1 em {
+  position: relative;
+  display: inline-block;
+  color: var(--accent);
+  font-style: normal;
+}
+
+.firstrun h1 em::after {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--accent) 42%, transparent);
+  content: "";
+}
+
+.firstrun-lead {
+  max-width: 600px;
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+.firstrun-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 10px;
+  margin-top: 24px;
+}
+
+.firstrun-trust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 20px 0 0;
+  padding: 0;
+  color: var(--muted-strong);
+  font-size: 12.5px;
+  list-style: none;
+}
+
+.firstrun-trust li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.firstrun-trust svg {
+  flex: none;
+  color: var(--sage);
+}
+
+.firstrun-steps {
+  padding: 26px 26px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.firstrun-steps h2 {
+  margin: 0 0 18px;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+
+.firstrun-step-list {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.firstrun-step-list li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.firstrun-step-num {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  place-items: center;
+}
+
+.firstrun-step-list strong {
+  display: block;
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.firstrun-step-list p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.firstrun-more {
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.firstrun-sample {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
+.firstrun-sample-copy {
+  min-width: 0;
+  max-width: 720px;
+}
+
+.firstrun-sample-copy strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.firstrun-sample-copy p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.firstrun-sample-copy .demo-auth-hint {
+  margin-top: 9px;
+  padding: 8px 11px;
+  border-left: 3px solid var(--amber);
+  border-radius: 6px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.firstrun-sample-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.firstrun-link {
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.firstrun-link:hover { text-decoration: underline; }
+
+@media (max-width: 980px) {
+  .firstrun-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    padding-top: 2px;
+  }
+
+  .firstrun-steps { max-width: 560px; }
+}
+
+@media (max-width: 760px) {
+  .firstrun { gap: 14px; }
+
+  .firstrun-main { gap: 18px; }
+
+  .firstrun h1 {
+    margin-top: 12px;
+    font-size: clamp(32px, 9vw, 40px);
+  }
+
+  .firstrun-lead {
+    margin-top: 14px;
+    font-size: 13.5px;
+    line-height: 1.8;
+  }
+
+  .firstrun-actions {
+    align-items: stretch;
+    flex-direction: column;
+    margin-top: 18px;
+  }
+
+  .firstrun-actions .app-button { width: 100%; }
+
+  .firstrun-trust {
+    gap: 7px 14px;
+    margin-top: 16px;
+    font-size: 12px;
+  }
+
+  .firstrun-steps {
+    max-width: none;
+    padding: 20px 18px 18px;
+    border-radius: var(--radius-md);
+  }
+
+  .firstrun-step-list { gap: 15px; }
+
+  .firstrun-sample { padding: 14px; }
+
+  .firstrun-sample-actions {
+    align-items: flex-start;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .firstrun-sample-actions .app-button { width: 100%; }
+}
+
+/* ---------- demo mode / legacy welcome ---------- */
 
 .demo-panel {
   display: grid;

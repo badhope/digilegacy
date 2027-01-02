@@ -241,7 +241,7 @@ pub fn run(store: &Store) -> Result<CheckupReport, DomainError> {
                         tool: "assets.update".to_string(),
                         args: Value::Object(args),
                     }),
-                    format!("请 Agent 按主要执行人{}补全", heir.name.trim()),
+                    format!("请智能助手按主要执行人{}补全", heir.name.trim()),
                 )
             } else {
                 (None, String::new())
@@ -255,7 +255,7 @@ pub fn run(store: &Store) -> Result<CheckupReport, DomainError> {
                     detail: "发生交付时，家人无法确认这项资产应由谁接手。".to_string(),
                     suggestion: if fixable {
                         format!(
-                            "可由 Agent 按主要执行人「{}」补全受益人姓名与联系方式，写入前需要你审批。",
+                            "可由智能助手按主要执行人「{}」补全受益人姓名与联系方式，写入前需要你审批。",
                             executor.map(|heir| heir.name.trim()).unwrap_or("")
                         )
                     } else {
@@ -378,7 +378,7 @@ pub fn run(store: &Store) -> Result<CheckupReport, DomainError> {
         .filter(|heir| !trim(&heir.email).is_empty())
         .count() as i64;
     let summarized = format!(
-        "{} 项资产中 {} 项资料完整；发现 {} 个待完善点，其中 {} 项可由 Agent 在你审批后修复。",
+        "{} 项资产中 {} 项资料完整；发现 {} 个待完善点，其中 {} 项可由智能助手在你审批后修复。",
         assets.len(),
         assets_ready,
         findings.len(),

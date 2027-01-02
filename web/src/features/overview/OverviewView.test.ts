@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
-import type { Envelope, HandoffStatus, Overview } from "@/platform/types";
+import type { DemoStatus, Envelope, HandoffCheckup, HandoffStatus, Overview } from "@/platform/types";
 import { platformClient } from "@/platform/client";
 import { clearQueryCache } from "@/platform/queryCache";
 import OverviewView from "./OverviewView.vue";
@@ -55,7 +55,7 @@ describe("OverviewView", () => {
     expect(wrapper.text()).toContain("18");
     expect(wrapper.text()).toContain("73");
     expect(wrapper.text()).toContain("交接健康分");
-    expect(wrapper.text()).toContain("让 Agent 修复 1 项");
+    expect(wrapper.text()).toContain("让智能助手修复 1 项");
     expect(wrapper.text()).toContain("家人演练");
     expect(wrapper.text()).toContain("0 / 1 次");
   });
@@ -114,8 +114,105 @@ describe("OverviewView", () => {
     const rows = wrapper.findAll(".next-row").map((row) => row.text());
     expect(rows.length).toBe(2);
     expect(rows[0]).toContain("给继承人补上邮箱");
-    expect(rows[1]).toContain("启用触发链（DMS）");
+    expect(rows[1]).toContain("开启安全签到");
     expect(wrapper.text()).not.toContain("完成本季度安全签到");
   });
 
+  it("shows a calm three-step start instead of an empty dashboard on a brand-new workspace", async () => {
+    clearQueryCache();
+    const emptyOverview: Overview = {
+      workspace: "默认工作区",
+      completion: 0,
+      assetsTotal: 0,
+      heirsTotal: 0,
+      approvalsPending: 0,
+      alerts: 0,
+      drillsTotal: 0,
+      drillsPassed: 0,
+      lastDrillAt: "",
+      triggerEnabled: false,
+      heirsMissingEmail: 0,
+      profileReady: false,
+      assetKinds: [],
+      modules: [],
+      activity: [],
+    };
+    vi.spyOn(platformClient, "getOverview").mockResolvedValue({
+      success: true,
+      code: "OK",
+      message: "mock",
+      data: emptyOverview,
+      details: null,
+      traceId: "test",
+    } as Envelope<Overview>);
+    vi.spyOn(platformClient, "getDemo").mockResolvedValue({
+      success: true,
+      code: "OK",
+      message: "mock",
+      data: {
+        demoMode: false,
+        hasData: false,
+        seededAt: "",
+        triggered: false,
+        familyPath: "",
+        holderName: "",
+        sampleAssets: 0,
+        sampleHeirs: 0,
+        releasedAt: "",
+      } as DemoStatus,
+      details: null,
+      traceId: "test",
+    } as Envelope<DemoStatus>);
+    vi.spyOn(platformClient, "handoffStatus").mockResolvedValue({
+      success: true,
+      code: "OK",
+      message: "mock",
+      data: {
+        released: false,
+        triggerEnabled: false,
+        heirsWithEmail: 0,
+        channelConfigured: false,
+        publicBaseUrl: "",
+        passcodeEnabled: false,
+        links: [],
+      } as HandoffStatus,
+      details: null,
+      traceId: "test",
+    } as Envelope<HandoffStatus>);
+    vi.spyOn(platformClient, "handoffCheckup").mockResolvedValue({
+      success: true,
+      code: "OK",
+      message: "mock",
+      data: {
+        score: 0,
+        grade: "",
+        summary: "",
+        checkedAt: "",
+        assetsReady: 0,
+        assetsScanned: 0,
+        heirsReady: 0,
+        heirsTotal: 0,
+        criticalCount: 0,
+        warningCount: 0,
+        infoCount: 0,
+        findings: [],
+        fixSteps: [],
+      } as HandoffCheckup,
+      details: null,
+      traceId: "test",
+    } as Envelope<HandoffCheckup>);
+
+    const wrapper = mount(OverviewView, { global: { plugins: [router] } });
+    await flushPromises();
+
+    expect(wrapper.find(".firstrun").exists()).toBe(true);
+    expect(wrapper.text()).toContain("第一次使用");
+    expect(wrapper.text()).toContain("从空白开始：登记第一项资产");
+    expect(wrapper.text()).toContain("三步就够");
+    expect(wrapper.find(".firstrun-steps").text()).toContain("先记下一项资产");
+    expect(wrapper.find(".firstrun-sample").text()).toContain("载入样例家庭");
+    expect(wrapper.text()).not.toContain("继续完善清单");
+    expect(wrapper.text()).not.toContain("交接健康分");
+    expect(wrapper.text()).not.toContain("比赛演示模式");
+  });
 });

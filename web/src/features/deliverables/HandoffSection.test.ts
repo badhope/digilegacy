@@ -53,7 +53,7 @@ describe("HandoffSection", () => {
 
     expect(wrapper.text()).toContain("家人领取页");
     expect(wrapper.text()).toContain("尚未触发");
-    expect(wrapper.text()).toContain("启用触发链（DMS）");
+    expect(wrapper.text()).toContain("开启安全签到：到期未签到才会通知家人、进入最终交付");
     expect(wrapper.text()).toContain("至少一位继承人填了邮箱");
     expect(wrapper.text()).toContain("配置通知渠道");
     expect(wrapper.text()).toContain("DIGILEGACY_PUBLIC_URL");

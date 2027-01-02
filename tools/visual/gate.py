@@ -398,7 +398,7 @@ def check_mobile_agent(base: str, token: str, chromium: str, result: dict) -> bo
         labels = rows.all_inner_texts()
         agent_row = None
         for index, label in enumerate(labels):
-            if "Agent" in label:
+            if any(token in label for token in ("Agent", "打开智能助手", "Open assistant")):
                 agent_row = index
                 break
         opened = False

@@ -99,7 +99,7 @@ const checklist = computed(() => {
       ok: current.channelConfigured,
       label: t("handoff.ready.channel"),
       fix: t("handoff.fix.settings"),
-      path: "/settings",
+      path: "/settings/connections",
     },
     {
       key: "baseUrl",

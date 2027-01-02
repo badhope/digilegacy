@@ -17,8 +17,8 @@ const skills = useResource(() => platformClient.listSkills());
 const copy = computed(() =>
   locale.value === "zh-CN"
     ? {
-        overview: "Harness 总览",
-        overviewNote: "只读聚合：规划器来源、运行、审批、用量、工具目录与 MCP/Skill 计数。",
+        overview: "智能助手总览",
+        overviewNote: "查看规划模型来自哪里、运行与待审批数量、用量，以及工具和 Skill 数量。",
         builtinBadge: "内置",
         catalogTitle: "MCP 目录",
         docs: "文档",
@@ -67,7 +67,7 @@ const copy = computed(() =>
         testing: "测试中…",
         remove: "删除",
         deleteConfirm: "确定删除这条 MCP 配置？",
-        tokenMissing: "缺少平台写令牌：到“安全与数据”填写 DIGILEGACY_API_TOKEN。",
+        tokenMissing: "还没有填写修改授权：请到“安全与数据”粘贴平台写令牌。",
         mcpOnly: "当前只支持 HTTP JSON-RPC MCP 服务器；stdio 服务需先自建 HTTP 网关。",
         skillsTitle: "Skill 注册表",
         skillsNote: "启用的 Skill 指令会追加到规划器系统提示词；平台不执行 Skill 里的脚本。",
@@ -88,8 +88,8 @@ const copy = computed(() =>
         source: "来源",
       }
     : {
-        overview: "Harness overview",
-        overviewNote: "Read-only totals: planner source, runs, approvals, usage, tool catalog and MCP/Skill counts.",
+        overview: "Assistant overview",
+        overviewNote: "See where the planner model comes from, runs, pending approvals, usage, and tool/Skill counts.",
         builtinBadge: "Built-in",
         catalogTitle: "MCP catalog",
         docs: "Docs",
@@ -138,7 +138,7 @@ const copy = computed(() =>
         testing: "Testing…",
         remove: "Delete",
         deleteConfirm: "Delete this MCP config?",
-        tokenMissing: "Missing platform write token: fill DIGILEGACY_API_TOKEN in Security & data.",
+        tokenMissing: "Write access is not set up yet: paste your platform write token in Security & data.",
         mcpOnly: "Only HTTP JSON-RPC MCP servers are supported; wrap stdio servers in an HTTP gateway first.",
         skillsTitle: "Skill registry",
         skillsNote: "Enabled skill instructions are appended to the planner system prompt; scripts inside skills are never executed.",

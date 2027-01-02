@@ -22,7 +22,7 @@ const navItems: Array<{ path: string; labelKey: string; icon: IconName }> = [
   { path: "/planning", labelKey: "nav.planning", icon: "planning" },
   { path: "/deliverables", labelKey: "nav.deliverables", icon: "deliverables" },
   { path: "/automation", labelKey: "nav.automation", icon: "automation" },
-  { path: "/settings/connections", labelKey: "nav.settings", icon: "settings" },
+  { path: "/settings/security", labelKey: "nav.settings", icon: "settings" },
 ];
 
 const utilityItems: Array<{ path: string; labelKey: string; icon: IconName }> = [

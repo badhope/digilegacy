@@ -79,12 +79,12 @@ function mockCheckupReport(score: number, fixed: boolean): HandoffCheckup {
           category: "asset",
           title: "「云端家庭照片」未指定受益人",
           detail: "发生交付时，家人无法确认这项资产应由谁接手。",
-          suggestion: "可由 Agent 按主要执行人「林晓梅」补全受益人姓名与联系方式，写入前需要你审批。",
+          suggestion: "可由智能助手按主要执行人「林晓梅」补全受益人姓名与联系方式，写入前需要你审批。",
           targetType: "asset",
           targetId: "ast_01",
           targetName: "云端家庭照片",
           autoFixable: true,
-          fixLabel: "请 Agent 按主要执行人林晓梅补全",
+          fixLabel: "请智能助手按主要执行人林晓梅补全",
           actionRoute: "/assets/ast_01",
         },
         {
@@ -92,7 +92,7 @@ function mockCheckupReport(score: number, fixed: boolean): HandoffCheckup {
           severity: "warning" as const,
           category: "heir",
           title: "继承人「林晓峰」缺少邮箱",
-          detail: "触发后无法直接通知这位家人；家人领取链接需要由其他继承人转达。",
+          detail: "到期后无法直接通知这位家人；家人领取链接需要由其他继承人转达。",
           suggestion: "在规划页补充接收邮箱；这是家人能否独立打开领取页的关键一环。",
           targetType: "heir",
           targetId: "2",
@@ -120,8 +120,8 @@ function mockCheckupReport(score: number, fixed: boolean): HandoffCheckup {
     score,
     grade: score >= 85 ? "交接就绪" : score >= 60 ? "基本稳妥" : "需要完善",
     summary: fixed
-      ? "6 项资产中 6 项资料完整；发现 2 个待完善点，其中 0 项可由 Agent 在你审批后修复。"
-      : "6 项资产中 5 项资料完整；发现 3 个待完善点，其中 1 项可由 Agent 在你审批后修复。",
+      ? "6 项资产中 6 项资料完整；发现 2 个待完善点，目前没有需要智能助手代改的项目。"
+      : "6 项资产中 5 项资料完整；发现 3 个待完善点，其中 1 项可由智能助手在你审批后修复。",
     checkedAt: new Date().toISOString(),
     assetsScanned: 6,
     assetsReady: fixed ? 6 : 5,

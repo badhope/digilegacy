@@ -189,7 +189,7 @@ const connectionCopy = computed(() =>
     ? {
         test: "测试",
         testing: "测试中…",
-        tokenRequired: "缺少平台写令牌：到“安全与数据”填写 DIGILEGACY_API_TOKEN。",
+        tokenRequired: "还没有填写修改授权：请到“安全与数据”粘贴平台写令牌。",
         add: "新增连接",
         edit: "编辑",
         remove: "删除",
@@ -225,7 +225,7 @@ const connectionCopy = computed(() =>
     : {
         test: "Test",
         testing: "Testing…",
-        tokenRequired: "Missing platform write token: fill DIGILEGACY_API_TOKEN in Security & data.",
+        tokenRequired: "Write access is not set up yet: paste your platform write token in Security & data.",
         add: "Add connection",
         edit: "Edit",
         remove: "Delete",
@@ -600,7 +600,7 @@ async function testConnection(item: ConnectionItem) {
   }
 }
 
-const sections = ["connections", "security", "harness"] as const;
+const sections = ["security", "connections", "harness"] as const;
 type Section = (typeof sections)[number];
 const sectionLabels: Record<Section, string> = {
   connections: "settings.tab.connections",
@@ -609,7 +609,7 @@ const sectionLabels: Record<Section, string> = {
 };
 const active = computed<Section>(() => {
   const value = route.params.section;
-  return typeof value === "string" && sections.includes(value as Section) ? (value as Section) : "connections";
+  return typeof value === "string" && sections.includes(value as Section) ? (value as Section) : "security";
 });
 
 function go(section: Section) {
@@ -791,8 +791,6 @@ function go(section: Section) {
 
           </div>
 
-          <LocalModelsPanel @changed="reloadConnections()" />
-
           <div class="connection-guide">
             <div class="connection-guide-head">
               <div>
@@ -825,6 +823,8 @@ function go(section: Section) {
             </div>
             <p v-if="guideNotice" class="connection-notice">{{ guideNotice }}</p>
           </div>
+
+          <LocalModelsPanel @changed="reloadConnections()" />
         </SectionCard>
 
         <HarnessPanel v-else-if="active === 'harness'" />
